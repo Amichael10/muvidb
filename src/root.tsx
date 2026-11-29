@@ -182,7 +182,7 @@ function AppChrome({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-bg text-text-primary">
       {!hideLayout && <Navbar />}
-      <main className={`flex-grow ${!hideLayout ? 'pt-24 pb-20 lg:pb-0' : ''}`}>
+      <main className={`flex-grow ${!hideLayout ? 'pt-[72px] pb-20 lg:pb-0' : ''}`}>
         {children}
       </main>
       {!hideLayout && <Footer />}

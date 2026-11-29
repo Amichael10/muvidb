@@ -92,7 +92,7 @@ export default function HomeCommandHero({
   const trailerModalYtId = getYouTubeId(trailerFilm);
 
   return (
-    <section className="relative pt-16 md:pt-[72px] border-b border-hairline bg-bg overflow-x-clip">
+    <section className="relative border-b border-hairline bg-bg overflow-x-clip">
       {/* ─── FULL-BLEED MINIMALIST EDITORIAL HERO ─── */}
       <div
         onMouseEnter={() => setIsPaused(true)}
