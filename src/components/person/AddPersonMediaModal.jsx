@@ -394,8 +394,8 @@ export default function AddPersonMediaModal({
                         className="h-16 w-16 object-cover rounded-lg border border-border shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-text-primary truncate">Uploaded to Cloudflare</p>
-                        <p className="text-[11px] text-text-muted truncate">{url}</p>
+                        <p className="text-xs font-medium text-text-primary truncate">Photo uploaded</p>
+                        <p className="text-[11px] text-text-muted truncate">Ready to submit</p>
                       </div>
                       <button
                         type="button"
@@ -494,7 +494,7 @@ export default function AddPersonMediaModal({
                     {isUploadingVideo ? (
                       <>
                         <Icon icon="solar:spinner-bold" width="18" className="animate-spin text-brand" />
-                        <span>Uploading directly to Cloudflare R2...</span>
+                        <span>Uploading video...</span>
                       </>
                     ) : (
                       <>
@@ -509,7 +509,7 @@ export default function AddPersonMediaModal({
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Icon icon="solar:check-circle-bold" width="16" className="text-emerald-500" />
-                          <span className="text-xs font-semibold text-text-primary">Uploaded to Cloudflare R2</span>
+                          <span className="text-xs font-semibold text-text-primary">Video uploaded</span>
                         </div>
                         <button
                           type="button"
@@ -524,7 +524,6 @@ export default function AddPersonMediaModal({
                         controls
                         className="w-full max-h-48 rounded-lg bg-black object-contain"
                       />
-                      <p className="text-[10px] text-text-muted truncate">{url}</p>
                     </div>
                   )}
                 </div>
