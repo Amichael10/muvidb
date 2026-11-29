@@ -21,6 +21,7 @@ import MobileNav from './components/layout/MobileNav';
 import SmoothScroll from './components/layout/SmoothScroll';
 import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
+import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
 import ErrorPage from './components/ErrorPage';
 
 import './index.css';
@@ -227,6 +228,7 @@ export default function Root() {
             />
             <CookieConsent />
             <QuickViewModal />
+            <PostSignupWhatsAppModal />
             {/* Signature: subtle film grain over the whole app */}
             <div className="film-grain" aria-hidden="true" />
             <AppChrome>

@@ -125,6 +125,7 @@ import MobileNav from './components/layout/MobileNav';
 import SmoothScroll from './components/layout/SmoothScroll';
 import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
+import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
 
 // Protected Route Wrapper
 function ProtectedRoute({ children, allowedRoles = [] }) {
@@ -340,6 +341,7 @@ export default function App() {
             />
             <CookieConsent />
             <QuickViewModal />
+            <PostSignupWhatsAppModal />
             {/* Signature: subtle film grain over the whole app */}
             <div className="film-grain" aria-hidden="true" />
             <Layout>

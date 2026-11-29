@@ -108,7 +108,7 @@ export async function handleWhatsApp(req: VercelRequest, res: VercelResponse) {
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
-    const { phone, enabled = true, personId, name } = req.body || {};
+    const { phone, enabled = true, personId, personIds, name, markOnboardingSeen } = req.body || {};
     const normalizedPhone = phone ? normalizeWhatsAppNumber(phone) : null;
 
     if (phone && (!normalizedPhone || normalizedPhone.length < 9)) {
@@ -145,22 +145,30 @@ export async function handleWhatsApp(req: VercelRequest, res: VercelResponse) {
           name: resolvedName,
           ...(normalizedPhone ? { whatsapp_phone: normalizedPhone } : {}),
           whatsapp_enabled: Boolean(enabled),
+          ...(markOnboardingSeen ? { whatsapp_onboarding_seen_at: new Date().toISOString() } : {}),
         },
       });
     } catch (metaErr) {
       console.warn('[WhatsApp Opt-In] Meta update warning:', metaErr);
     }
 
-    // If personId was provided, ensure follows record exists with notify_whatsapp: true
-    if (personId) {
+    // Ensure follows records exist for any provided personId / personIds
+    const targetIds = Array.from(
+      new Set([
+        ...(Array.isArray(personIds) ? personIds : []),
+        ...(personId ? [personId] : []),
+      ].filter((id) => typeof id === 'string' && id.trim().length > 0))
+    ).slice(0, 30);
+
+    if (targetIds.length > 0) {
       await supabase
         .from('follows')
         .upsert(
-          {
+          targetIds.map((pid) => ({
             user_id: user.id,
-            person_id: personId,
-            notify_whatsapp: true,
-          },
+            person_id: pid,
+            notify_whatsapp: Boolean(enabled && (normalizedPhone || user.user_metadata?.whatsapp_phone)),
+          })),
           { onConflict: 'user_id,person_id' }
         );
     }

@@ -508,6 +508,7 @@ export function AuthProvider({ children }) {
     career_passport_welcome_seen_at: user.user_metadata?.career_passport_welcome_seen_at || null,
     whatsapp_phone: authState.profile?.whatsapp_phone || user.user_metadata?.whatsapp_phone || null,
     whatsapp_enabled: authState.profile?.whatsapp_enabled !== false && user.user_metadata?.whatsapp_enabled !== false,
+    created_at: user.created_at || null,
     user_metadata: user.user_metadata || {},
     onboarded: user.user_metadata?.onboarded || (role && role !== 'new_user' && role !== 'admin' && role !== 'professional') || role === 'admin'
   } : null;
