@@ -9,8 +9,6 @@ import {
   isRouteErrorResponse,
   useLocation,
 } from 'react-router';
-import { Toaster } from 'react-hot-toast';
-
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { QuickViewProvider } from './context/QuickViewContext';
@@ -22,6 +20,7 @@ import SmoothScroll from './components/layout/SmoothScroll';
 import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
 import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
+import AppToaster from './components/ui/AppToaster';
 import ErrorPage from './components/ErrorPage';
 
 import './index.css';
@@ -216,16 +215,7 @@ export default function Root() {
       <ThemeProvider>
         <QuickViewProvider>
           <SmoothScroll>
-            <Toaster
-              position="top-center"
-              toastOptions={{
-                style: {
-                  background: '#1A1A1A',
-                  color: '#F2F2F2',
-                  border: '1px solid #333333',
-                },
-              }}
-            />
+            <AppToaster />
             <CookieConsent />
             <QuickViewModal />
             <PostSignupWhatsAppModal />

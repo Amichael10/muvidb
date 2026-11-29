@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { friendlyError } from '../../lib/friendlyError';
 
 const NEW_USER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -165,7 +166,7 @@ export default function PostSignupWhatsAppModal() {
       setIsOpen(false);
     } catch (err) {
       console.error('Post-signup onboarding save error:', err);
-      toast.error(err.message || 'Could not save preferences');
+      toast.error(friendlyError(err, 'Could not save your preferences. Please try again.'));
     } finally {
       setSubmitting(false);
     }

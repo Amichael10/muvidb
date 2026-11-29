@@ -1,7 +1,6 @@
 import { useState, useEffect, lazy, Suspense, Component } from 'react';
 import type { ReactNode, ComponentType } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { QuickViewProvider } from './context/QuickViewContext';
@@ -126,6 +125,7 @@ import SmoothScroll from './components/layout/SmoothScroll';
 import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
 import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
+import AppToaster from './components/ui/AppToaster';
 
 // Protected Route Wrapper
 function ProtectedRoute({ children, allowedRoles = [] }) {
@@ -328,17 +328,7 @@ export default function App() {
           <Router>
             <PageTitleHandler />
             <SmoothScroll>
-              <Toaster 
-              position="top-center" 
-              toastOptions={{
-                style: {
-                  background: '#1A1A1A',
-                  color: '#F2F2F2',
-                  border: '1px solid #333333',
-                },
-              }} 
-              
-            />
+            <AppToaster />
             <CookieConsent />
             <QuickViewModal />
             <PostSignupWhatsAppModal />

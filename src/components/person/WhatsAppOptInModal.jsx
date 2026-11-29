@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'react-hot-toast';
+import { friendlyError } from '../../lib/friendlyError';
 
 export default function WhatsAppOptInModal({
   isOpen,
@@ -55,7 +56,7 @@ export default function WhatsAppOptInModal({
       onClose();
     } catch (err) {
       console.error('WhatsApp opt-in error:', err);
-      toast.error(err.message || 'Could not save phone number');
+      toast.error(friendlyError(err, 'Could not save your WhatsApp number. Please try again.'));
     } finally {
       setSubmitting(false);
     }
