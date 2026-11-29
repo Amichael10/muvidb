@@ -194,12 +194,12 @@ export default function HomeIndustryTools({ isAuthenticated = false }) {
             )}
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 scrollbar-none lg:grid lg:grid-cols-4 lg:gap-4 lg:mx-0 lg:px-0 lg:overflow-visible">
             {INDUSTRY_TOOLS.map((tool) => (
               <Link
                 key={tool.title}
                 to={tool.to}
-                className="group rounded-2xl border border-border/80 bg-surface p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 hover:border-brand/50 transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
+                className="w-[225px] shrink-0 snap-start lg:w-auto group rounded-2xl border border-border/80 bg-surface p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 hover:border-brand/50 transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
               >
                 <div className="space-y-2 sm:space-y-3">
                   <div className="flex items-center justify-between gap-1.5">

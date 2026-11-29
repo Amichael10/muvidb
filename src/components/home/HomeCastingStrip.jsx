@@ -60,14 +60,14 @@ export default function HomeCastingStrip() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-3.5 sm:mx-0 sm:px-0 sm:overflow-visible">
         {calls.map((item) => {
           const roleCount = Array.isArray(item.roles) ? item.roles.length : Number(item.role_count || 0);
           return (
             <Link
               key={item.id}
               to={`/casting-calls/${item.slug || item.id}`}
-              className="group flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 hover:border-brand/50 transition-all"
+              className="w-[260px] shrink-0 snap-start sm:w-auto group flex flex-col justify-between rounded-2xl border border-border bg-surface p-3.5 sm:p-4 hover:border-brand/50 transition-all"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">

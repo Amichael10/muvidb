@@ -43,8 +43,8 @@ const CompanyCard = ({ company, metrics }) => {
       to={`/companies/${company.slug || company.id}`}
       className="group bg-surface/70 hover:bg-surface rounded-xl border border-border/70 hover:border-brand/40 transition-all duration-300 shadow-sm hover:shadow-md flex flex-col justify-between hover:-translate-y-0.5"
     >
-      <div className="p-5">
-        <div className="flex items-start gap-3.5">
+      <div className="p-3.5 sm:p-5">
+        <div className="flex items-center sm:items-start gap-3 sm:gap-3.5">
           <div className="w-12 h-12 rounded-xl border border-border/80 overflow-hidden bg-surface-2 shrink-0 p-1 group-hover:border-brand/30 transition-colors">
             <ImageWithFallback
               src={company.logo_url}
@@ -78,14 +78,14 @@ const CompanyCard = ({ company, metrics }) => {
         </div>
 
         {company.description && (
-          <p className="text-text-muted text-xs mt-3 line-clamp-2 leading-relaxed opacity-80">
+          <p className="hidden sm:line-clamp-2 text-text-muted text-xs mt-3 leading-relaxed opacity-80">
             {toSentenceCase(company.description)}
           </p>
         )}
 
         {/* Commercial Highlights */}
         {(boxOffice > 0 || views > 0) && (
-          <div className="mt-3 pt-3 border-t border-border/40 flex items-center gap-3 text-xs">
+          <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-border/40 flex items-center gap-3 text-xs">
             {boxOffice > 0 && (
               <span className="inline-flex items-center gap-1 font-semibold text-amber-400">
                 <Icon icon="solar:ticket-bold" className="w-3.5 h-3.5 text-amber-400/80" />
@@ -103,7 +103,7 @@ const CompanyCard = ({ company, metrics }) => {
 
         {/* Top Hit */}
         {topHit && (
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-text-muted">
+          <div className="hidden sm:flex mt-2.5 items-center justify-between text-[11px] text-text-muted">
             <span className="truncate pr-2">
               Hit: <span className="text-text-primary font-medium">{formatFilmTitle(topHit.title)}</span>
             </span>
@@ -115,7 +115,7 @@ const CompanyCard = ({ company, metrics }) => {
       </div>
 
       {/* Card Footer */}
-      <div className="px-5 py-3 border-t border-border/40 flex items-center justify-between text-xs text-text-muted">
+      <div className="px-3.5 py-2.5 sm:px-5 sm:py-3 border-t border-border/40 flex items-center justify-between text-xs text-text-muted">
         <div className="flex items-center gap-1.5 font-medium">
           <Icon icon="solar:clapperboard-play-linear" className="w-3.5 h-3.5 text-brand/70" />
           <span>{filmCount} {filmCount === 1 ? 'Film' : 'Films'}</span>
@@ -562,7 +562,7 @@ export default function Companies() {
       {/* ─── 3. COMPANIES DIRECTORY GRID ─── */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <CompanySkeleton key={i} />
             ))}
@@ -581,7 +581,7 @@ export default function Companies() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
             {filtered.map((company) => (
               <CompanyCard
                 key={company.id}
