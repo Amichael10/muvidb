@@ -92,38 +92,38 @@ export default function HomeCommandHero({
   const trailerModalYtId = getYouTubeId(trailerFilm);
 
   return (
-    <section className="relative pt-[72px] border-b border-hairline bg-bg overflow-x-clip">
+    <section className="relative pt-16 md:pt-[72px] border-b border-hairline bg-bg overflow-x-clip">
       {/* ─── FULL-BLEED MINIMALIST EDITORIAL HERO ─── */}
       <div
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full h-[64vh] min-h-[420px] max-h-[680px] sm:min-h-[520px] lg:min-h-[600px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
+        className="relative w-full h-[76vh] min-h-[540px] max-h-[760px] md:h-[64vh] md:min-h-[520px] md:max-h-[680px] lg:min-h-[600px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
       >
         {isLoadingHero && !activeFilm ? (
           <div className="absolute inset-0 bg-surface-2 animate-pulse" />
         ) : activeFilm ? (
           <>
-            {/* Mobile (< sm): Portrait poster_url */}
+            {/* Mobile (< md): Portrait poster_url */}
             <ImageWithFallback
               src={activeFilm.poster_url || getFilmBackdrop(activeFilm)}
               alt={activeTitle}
               fallbackType="film"
               name={activeTitle}
-              className="sm:hidden absolute inset-0 w-full h-full object-cover object-top"
+              className="md:hidden absolute inset-0 w-full h-full object-cover object-top"
               width={800}
               sizes="100vw"
               fetchPriority="high"
             />
 
-            {/* Tablet & Desktop (sm+): Edge-to-edge widescreen backdrop */}
+            {/* Tablet & Desktop (md+): Edge-to-edge widescreen backdrop */}
             <ImageWithFallback
               src={getFilmBackdrop(activeFilm) || activeFilm.poster_url}
               alt={activeTitle}
               fallbackType="film"
               name={activeTitle}
-              className="hidden sm:block absolute inset-0 w-full h-full object-cover object-center transition-transform duration-1000 group-hover:scale-[1.02]"
+              className="hidden md:block absolute inset-0 w-full h-full object-cover object-center transition-transform duration-1000 group-hover:scale-[1.02]"
               width={1600}
               sizes="100vw"
               fetchPriority="high"
@@ -131,7 +131,7 @@ export default function HomeCommandHero({
 
             {/* Always-dark Cinematic Scrims so photography & white text stay crisp in both Light & Dark mode */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/20" />
-            <div className="hidden sm:block absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
+            <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
 
             {/* Desktop Hover Prev / Next Controls */}
             {slides.length > 1 && (
