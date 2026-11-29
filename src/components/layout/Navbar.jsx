@@ -27,6 +27,7 @@ export default function Navbar() {
   const searchInputRef = useRef(null);
   const moreMenuRef = useRef(null);
   const isHome = location.pathname === '/';
+  const hasBottomMobileNav = !/^\/(films?|plays)\/[^/]+(\/)?$/.test(location.pathname);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -551,16 +552,18 @@ export default function Navbar() {
               </Link>
             )}
 
-            {/* Mobile Hamburger Drawer Button (lg:hidden) */}
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen((open) => !open)}
-              className="lg:hidden w-10 h-10 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-xl border border-border/70 transition-all active:scale-90 cursor-pointer"
-              aria-label={isMobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
-              aria-expanded={isMobileMenuOpen}
-            >
-              <Icon icon={isMobileMenuOpen ? 'solar:close-circle-bold' : 'solar:hamburger-menu-linear'} width="22" height="22" className={isMobileMenuOpen ? 'text-brand' : ''} />
-            </button>
+            {/* Mobile Hamburger Drawer Button (only shown when MobileNav bottom bar is hidden, e.g. film/play detail pages) */}
+            {!hasBottomMobileNav && (
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen((open) => !open)}
+                className="lg:hidden w-10 h-10 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-xl border border-border/70 transition-all active:scale-90 cursor-pointer"
+                aria-label={isMobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
+                aria-expanded={isMobileMenuOpen}
+              >
+                <Icon icon={isMobileMenuOpen ? 'solar:close-circle-bold' : 'solar:hamburger-menu-linear'} width="22" height="22" className={isMobileMenuOpen ? 'text-brand' : ''} />
+              </button>
+            )}
           </div>
         </div>
       </nav>
