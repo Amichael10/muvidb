@@ -18,6 +18,7 @@ import {
 import { signedContributionUrl, publishContributionImage, deleteContributionImage } from '../../lib/imageUpload';
 import { fetchChannelData } from '../../lib/youtube';
 import { authHeaders } from '../../lib/apiAuth';
+import PendingMediaReview from '../../components/admin/PendingMediaReview';
 
 // Map a single submitted social URL to the right people.* column.
 function socialField(url = '') {
@@ -1064,6 +1065,8 @@ export default function AdminContributions() {
           </div>
         </div>
       </header>
+
+      <PendingMediaReview />
 
       {items.length === 0 ? (
         <div className="card-cal flex flex-col items-center justify-center py-24 text-center border border-border rounded-2xl">

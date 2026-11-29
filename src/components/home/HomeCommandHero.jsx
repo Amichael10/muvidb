@@ -92,14 +92,14 @@ export default function HomeCommandHero({
   const trailerModalYtId = getYouTubeId(trailerFilm);
 
   return (
-    <section className="relative border-b border-hairline bg-bg overflow-x-clip">
+    <section className="relative border-b border-hairline bg-bg overflow-x-clip -mt-[72px]">
       {/* ─── FULL-BLEED MINIMALIST EDITORIAL HERO ─── */}
       <div
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full h-[76vh] min-h-[540px] max-h-[760px] md:h-[64vh] md:min-h-[520px] md:max-h-[680px] lg:min-h-[600px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
+        className="relative w-full h-[calc(76vh+72px)] min-h-[612px] max-h-[832px] md:h-[calc(64vh+72px)] md:min-h-[592px] md:max-h-[752px] lg:min-h-[672px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
       >
         {isLoadingHero && !activeFilm ? (
           <div className="absolute inset-0 bg-surface-2 animate-pulse" />
