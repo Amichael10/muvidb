@@ -46,7 +46,7 @@ async function testFirecrawlMap() {
   console.log('\n2. Testing Firecrawl Map/Crawl on itsawrapng.com...');
   for (const apiKey of FIRECRAWL_KEYS) {
     try {
-      const res = await fetch('https://api.firecrawl.dev/v1/map', {
+      const res = await fetch('https://api.firecrawl.dev/v2/map', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

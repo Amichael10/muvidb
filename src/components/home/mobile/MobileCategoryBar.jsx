@@ -27,7 +27,7 @@ export default function MobileCategoryBar({ activeCategory = 'all', onSelectCate
   return (
     <nav
       aria-label="Mobile Browse Categories"
-      className="sticky top-14 z-30 w-full bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/5 py-2 px-3 shadow-md shadow-black/40"
+      className="sticky top-14 z-30 w-full bg-bg/95 backdrop-blur-md border-b border-hairline py-2 px-3 shadow-sm"
     >
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5">
         {CATEGORIES.map((cat) => {

@@ -440,6 +440,46 @@ export default defineConfig(({ mode, isSsrBuild }) => {
             return false;
           }
         },
+        '/api/marketplace': {
+          target: 'http://localhost:3001',
+          bypass: async (req, res) => {
+            try {
+              const parsedUrl = new URL(req.url || '/', 'http://localhost:3001');
+              const query = Object.fromEntries(parsedUrl.searchParams.entries());
+              let body = {};
+              if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'DELETE') {
+                const chunks = [];
+                for await (const chunk of req) chunks.push(chunk);
+                const raw = Buffer.concat(chunks).toString('utf8');
+                if (raw) body = JSON.parse(raw);
+              }
+              const { default: handler } = await import('./api/marketplace.js');
+              await handler(
+                { headers: req.headers, query, body, method: req.method, url: req.url },
+                {
+                  statusCode: 200,
+                  status: function (code) {
+                    this.statusCode = code;
+                    res.statusCode = code;
+                    return this;
+                  },
+                  json: (data) => {
+                    res.statusCode = res.statusCode || 200;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(data));
+                  },
+                  setHeader: (k, v) => res.setHeader(k, v),
+                  end: (chunk) => res.end(chunk),
+                }
+              );
+            } catch (err) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: err.message }));
+            }
+            return false;
+          }
+        },
         '/api/scrape-imdb-actor': {
           target: 'http://localhost:3001',
           bypass: async (req, res) => {

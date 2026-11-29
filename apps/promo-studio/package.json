@@ -1,0 +1,13 @@
+{
+  "name": "promo-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "node studio.mjs",
+    "generate": "node generate.mjs",
+    "dev": "npx --yes hyperframes@0.9.96 preview",
+    "check": "npx --yes hyperframes@0.9.96 check",
+    "render": "npx --yes hyperframes@0.9.96 render",
+    "publish": "npx --yes hyperframes@0.9.96 publish"
+  }
+}

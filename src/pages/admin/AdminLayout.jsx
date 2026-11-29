@@ -48,44 +48,94 @@ export default function AdminLayout() {
     setMobileSearchOpen(false);
   }, [location.pathname]);
 
+  const NAV_GROUP_ORDER = useMemo(() => [
+    'Daily Core & Catalog',
+    'Editorial & Social',
+    'Cinemas, Stage & Channels',
+    'Community & Moderation',
+    'Automation & Alerts',
+    'System & Developer',
+  ], []);
+
   const navItems = useMemo(() => [
-    { path: '/admin', label: 'Overview', icon: 'solar:graph-up-linear', exact: true, category: 'Core' },
-    { path: '/admin/films', label: 'Films', icon: 'solar:clapperboard-play-linear', category: 'Catalog' },
-    { path: '/admin/intake', label: 'Social Intake', icon: 'solar:import-linear', category: 'Catalog' },
-    { path: '/admin/people', label: 'People', icon: 'solar:user-linear', category: 'Catalog' },
-    { path: '/admin/people-enrichment', label: 'People Enrichment', icon: 'solar:user-check-linear', category: 'Catalog' },
-    { path: '/admin/credits', label: 'Credits', icon: 'solar:case-linear', category: 'Catalog' },
-    { path: '/admin/credits/harvest', label: 'Credit Harvest', icon: 'solar:magnifer-zoom-in-linear', category: 'Catalog' },
-    { path: '/admin/companies', label: 'Companies', icon: 'solar:buildings-linear', category: 'Catalog' },
-    { path: '/admin/claims', label: 'Pending Claims', icon: 'solar:clipboard-list-linear', badge: isSuperAdmin ? claimCount : 0, category: 'Moderation' },
-    { path: '/admin/actor-credits', label: 'Actor Credit Requests', icon: 'solar:clapperboard-edit-linear', category: 'Moderation' },
-    { path: '/admin/outreach', label: 'Artist Outreach', icon: 'solar:chat-round-line-linear', category: 'Moderation' },
-    { path: '/admin/contributions', label: 'Contributions', icon: 'solar:users-group-rounded-linear', category: 'Moderation' },
-    { path: '/admin/users', label: 'Users', icon: 'solar:users-group-two-rounded-linear', category: 'Moderation' },
-    { path: '/admin/cinemas', label: 'Cinemas', icon: 'solar:buildings-2-linear', category: 'Cinemas & Theatres' },
-    { path: '/admin/channels', label: 'Channels', icon: 'solar:videocamera-record-linear', category: 'Media' },
-    { path: '/admin/critics', label: 'Film Critics', icon: 'solar:chat-round-bold-linear', category: 'Editorial' },
-    { path: '/admin/critic-videos', label: 'Video Reviews', icon: 'solar:video-library-bold-linear', category: 'Editorial' },
-    { path: '/admin/plays', label: 'Theatre Plays', icon: 'solar:mask-hamsa-linear', category: 'Cinemas & Theatres' },
-    { path: '/admin/countries', label: 'Countries', icon: 'solar:global-linear', category: 'Catalog' },
-    { path: '/admin/cinema-films', label: 'Cinema Films', icon: 'solar:ticket-linear', badge: isSuperAdmin ? cinemaCount : 0, category: 'Cinemas & Theatres' },
-    { path: '/admin/cinema-scraping', label: 'Scraping', icon: 'solar:refresh-linear', category: 'Automation' },
-    { path: '/admin/logs', label: 'Activity Logs', icon: 'solar:history-linear', category: 'System' },
-    { path: '/admin/deduplicator', label: 'Deduplicator', icon: 'solar:radar-2-linear', category: 'System' },
-    { path: '/admin/ai', label: 'AI Agent', icon: 'solar:cpu-linear', category: 'Automation' },
-    { path: '/admin/editorial', label: 'Editorial', icon: 'solar:pen-new-square-linear', category: 'Editorial' },
-    { path: '/admin/social', label: 'Social Studio', icon: 'solar:magic-stick-3-linear', category: 'Editorial' },
-    { path: '/admin/spotlight', label: 'Spotlight', icon: 'solar:star-fall-linear', category: 'Editorial' },
-    { path: '/admin/jobs', label: 'Careers', icon: 'solar:case-round-linear', category: 'System' },
-    { path: '/admin/top10', label: 'Top 10', icon: 'solar:medal-star-linear', category: 'Editorial' },
-    { path: '/admin/new-releases', label: 'New to Stream', icon: 'solar:tv-linear', category: 'Editorial' },
-    { path: '/admin/title-checker', label: 'Title Search', icon: 'solar:magnifer-zoom-in-bold', category: 'Catalog' },
-    { path: '/admin/import', label: 'Import Hub', icon: 'solar:import-linear', category: 'System' },
-    { path: '/admin/automation', label: 'Automation', icon: 'solar:server-square-linear', category: 'Automation' },
-    { path: '/admin/whatsapp', label: 'WhatsApp Alerts', icon: 'ri:whatsapp-fill', category: 'Automation' },
-    { path: '/admin/endpoints', label: 'API & Endpoints', icon: 'solar:server-minimalistic-linear', category: 'System' },
-    { path: '/admin/api-keys', label: 'Developer API', icon: 'solar:key-minimalistic-square-linear', category: 'System' },
+    // 1. Daily Core & Catalog (Most frequently used)
+    { path: '/admin', label: 'Overview', icon: 'solar:graph-up-linear', exact: true, category: 'Daily Core & Catalog' },
+    { path: '/admin/films', label: 'Films', icon: 'solar:clapperboard-play-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/people', label: 'People', icon: 'solar:user-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/intake', label: 'Social Intake', icon: 'solar:import-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/title-checker', label: 'Title Search', icon: 'solar:magnifer-zoom-in-bold', category: 'Daily Core & Catalog' },
+    { path: '/admin/credits', label: 'Credits', icon: 'solar:case-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/credits/harvest', label: 'Credit Harvest', icon: 'solar:magnifer-zoom-in-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/people-enrichment', label: 'People Enrichment', icon: 'solar:user-check-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/companies', label: 'Companies', icon: 'solar:buildings-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/countries', label: 'Countries', icon: 'solar:global-linear', category: 'Daily Core & Catalog' },
+
+    // 2. Editorial & Social
+    { path: '/admin/social', label: 'Social Studio', icon: 'solar:magic-stick-3-linear', category: 'Editorial & Social' },
+    { path: '/admin/editorial', label: 'Editorial', icon: 'solar:pen-new-square-linear', category: 'Editorial & Social' },
+    { path: '/admin/spotlight', label: 'Spotlight', icon: 'solar:star-fall-linear', category: 'Editorial & Social' },
+    { path: '/admin/top10', label: 'Top 10', icon: 'solar:medal-star-linear', category: 'Editorial & Social' },
+    { path: '/admin/new-releases', label: 'New to Stream', icon: 'solar:tv-linear', category: 'Editorial & Social' },
+    { path: '/admin/critics', label: 'Film Critics', icon: 'solar:chat-round-bold-linear', category: 'Editorial & Social' },
+    { path: '/admin/critic-videos', label: 'Video Reviews', icon: 'solar:video-library-bold-linear', category: 'Editorial & Social' },
+    { path: '/admin/awards', label: 'Awards & Honors', icon: 'solar:cup-star-linear', category: 'Editorial & Social' },
+    { path: '/admin/reviews', label: 'Audience Reviews', icon: 'solar:star-linear', category: 'Editorial & Social' },
+
+    // 3. Cinemas, Stage & Channels
+    { path: '/admin/cinema-films', label: 'Cinema Films', icon: 'solar:ticket-linear', badge: isSuperAdmin ? cinemaCount : 0, category: 'Cinemas, Stage & Channels' },
+    { path: '/admin/cinemas', label: 'Cinemas', icon: 'solar:buildings-2-linear', category: 'Cinemas, Stage & Channels' },
+    { path: '/admin/plays', label: 'Theatre Plays', icon: 'solar:mask-hamsa-linear', category: 'Cinemas, Stage & Channels' },
+    { path: '/admin/channels', label: 'Channels', icon: 'solar:videocamera-record-linear', category: 'Cinemas, Stage & Channels' },
+
+    // 4. Community & Moderation
+    { path: '/admin/claims', label: 'Pending Claims', icon: 'solar:clipboard-list-linear', badge: isSuperAdmin ? claimCount : 0, category: 'Community & Moderation' },
+    { path: '/admin/marketplace', label: 'Marketplace', icon: 'solar:case-minimalistic-linear', category: 'Community & Moderation' },
+    { path: '/admin/portfolios', label: 'Creator Links & Talents', icon: 'solar:link-circle-linear', category: 'Community & Moderation' },
+    { path: '/admin/waitlist', label: 'Waitlist', icon: 'solar:letter-opened-linear', category: 'Community & Moderation' },
+    { path: '/admin/actor-credits', label: 'Actor Credit Requests', icon: 'solar:clapperboard-edit-linear', category: 'Community & Moderation' },
+    { path: '/admin/contributions', label: 'Contributions', icon: 'solar:users-group-rounded-linear', category: 'Community & Moderation' },
+    { path: '/admin/outreach', label: 'Artist Outreach', icon: 'solar:chat-round-line-linear', category: 'Community & Moderation' },
+    { path: '/admin/users', label: 'Users', icon: 'solar:users-group-two-rounded-linear', category: 'Community & Moderation' },
+
+    // 5. Automation & Alerts
+    { path: '/admin/cinema-scraping', label: 'Scraping', icon: 'solar:refresh-linear', category: 'Automation & Alerts' },
+    { path: '/admin/whatsapp', label: 'WhatsApp Alerts', icon: 'ri:whatsapp-fill', category: 'Automation & Alerts' },
+    { path: '/admin/automation', label: 'Automation', icon: 'solar:server-square-linear', category: 'Automation & Alerts' },
+    { path: '/admin/ai', label: 'AI Agent', icon: 'solar:cpu-linear', category: 'Automation & Alerts' },
+
+    // 6. System & Developer
+    { path: '/admin/import', label: 'Import Hub', icon: 'solar:import-linear', category: 'System & Developer' },
+    { path: '/admin/deduplicator', label: 'Deduplicator', icon: 'solar:radar-2-linear', category: 'System & Developer' },
+    { path: '/admin/logs', label: 'Activity Logs', icon: 'solar:history-linear', category: 'System & Developer' },
+    { path: '/admin/jobs', label: 'Careers', icon: 'solar:case-round-linear', category: 'System & Developer' },
+    { path: '/admin/endpoints', label: 'API & Endpoints', icon: 'solar:server-minimalistic-linear', category: 'System & Developer' },
+    { path: '/admin/api-keys', label: 'Developer API', icon: 'solar:key-minimalistic-square-linear', category: 'System & Developer' },
   ], [isSuperAdmin, claimCount, cinemaCount]);
+
+  const [openGroups, setOpenGroups] = useState(() => {
+    try {
+      const saved = localStorage.getItem('MuviDB_admin_nav_groups');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {
+      'Daily Core & Catalog': true,
+      'Editorial & Social': true,
+      'Cinemas, Stage & Channels': true,
+      'Community & Moderation': false,
+      'Automation & Alerts': false,
+      'System & Developer': false,
+    };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('MuviDB_admin_nav_groups', JSON.stringify(openGroups));
+    } catch {}
+  }, [openGroups]);
+
+  const toggleGroup = (group) => {
+    setOpenGroups((prev) => ({ ...prev, [group]: !prev[group] }));
+  };
 
   const quickNavTabs = [
     { path: '/admin', label: 'Overview', icon: 'solar:graph-up-linear', exact: true },
@@ -98,7 +148,7 @@ export default function AdminLayout() {
     { path: '/admin/logs', label: 'Logs', icon: 'solar:history-linear' },
   ];
 
-  const allowedPathsForLimited = ['/admin', '/admin/films', '/admin/intake', '/admin/people', '/admin/credits', '/admin/companies', '/admin/critics', '/admin/critic-videos', '/admin/plays', '/admin/title-checker'];
+  const allowedPathsForLimited = ['/admin', '/admin/films', '/admin/intake', '/admin/people', '/admin/credits', '/admin/companies', '/admin/marketplace', '/admin/critics', '/admin/critic-videos', '/admin/plays', '/admin/title-checker'];
   
   // Security guard for manual URL entry by admin_limited
   const isPathAllowed = (path) => {
@@ -159,10 +209,15 @@ export default function AdminLayout() {
         {/* Drawer Header */}
         <div className="h-16 flex items-center justify-between px-5 border-b border-sidebar-border bg-sidebar flex-shrink-0">
           <Link to="/" className="flex items-center gap-2">
-            <img 
-              src="/images/MuviDB Brand/White Wordmark.svg" 
-              alt="MuviDB Admin" 
-              className="h-6 object-contain"
+            <img
+              src="/images/MuviDB Brand/Wordmark.svg"
+              alt="MuviDB Admin"
+              className="hidden [.light_&]:block h-6 object-contain"
+            />
+            <img
+              src="/images/MuviDB Brand/White Wordmark.svg"
+              alt="MuviDB Admin"
+              className="block [.light_&]:hidden h-6 object-contain"
             />
           </Link>
           <button
@@ -247,38 +302,67 @@ export default function AdminLayout() {
           </div>
         </div>
 
-        {/* Drawer Scrollable Nav List */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1 custom-scrollbar">
-          {filteredDrawerNavItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.exact}
-              className={({ isActive }) =>
-                `flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 group ${
-                  isActive
-                    ? 'bg-brand text-white font-bold shadow-md shadow-brand/20'
-                    : 'text-sidebar-text hover:bg-sidebar-hover hover:text-text-primary'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Icon icon={item.icon} className={`text-lg flex-shrink-0 ${isActive ? 'text-white' : 'text-text-muted group-hover:text-brand'}`} />
-                    <span className="text-xs truncate">{item.label}</span>
+        {/* Drawer Scrollable Nav List (Grouped & Sorted by Daily Frequency) */}
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-3 custom-scrollbar">
+          {NAV_GROUP_ORDER.map((group) => {
+            const items = filteredDrawerNavItems.filter((i) => i.category === group);
+            if (items.length === 0) return null;
+            const hasActive = items.some((i) => (i.exact ? location.pathname === i.path : location.pathname.startsWith(i.path)));
+            const groupBadge = items.reduce((acc, i) => acc + (i.badge || 0), 0);
+            const isExpanded = Boolean(drawerNavFilter.trim()) || hasActive || openGroups[group] !== false;
+            return (
+              <div key={group} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                >
+                  <span className="truncate">{group}</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {!isExpanded && groupBadge > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-brand text-white text-[9px] font-bold">
+                        {groupBadge > 99 ? '99+' : groupBadge}
+                      </span>
+                    )}
+                    <Icon
+                      icon={isExpanded ? 'solar:alt-arrow-down-linear' : 'solar:alt-arrow-right-linear'}
+                      width="12"
+                    />
                   </div>
-                  {item.badge > 0 && (
-                    <span className={`min-w-5 h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center ${
-                      isActive ? 'bg-white text-brand' : 'bg-brand text-white'
-                    }`}>
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  )}
-                </>
-              )}
-            </NavLink>
-          ))}
+                </button>
+                {isExpanded && items.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.exact}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-3.5 py-2 rounded-xl transition-all duration-200 group ${
+                        isActive
+                          ? 'bg-brand text-white font-bold shadow-md shadow-brand/20'
+                          : 'text-sidebar-text hover:bg-sidebar-hover hover:text-text-primary'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Icon icon={item.icon} className={`text-lg flex-shrink-0 ${isActive ? 'text-white' : 'text-text-muted group-hover:text-brand'}`} />
+                          <span className="text-xs truncate">{item.label}</span>
+                        </div>
+                        {item.badge > 0 && (
+                          <span className={`min-w-5 h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                            isActive ? 'bg-white text-brand' : 'bg-brand text-white'
+                          }`}>
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
       </aside>
 
@@ -306,47 +390,88 @@ export default function AdminLayout() {
               className="w-8 h-8 object-contain"
             />
           ) : (
-            <img 
-              src="/images/MuviDB Brand/White Wordmark.svg" 
-              alt="MuviDB Admin" 
-              className="h-6 object-contain"
-            />
+            <>
+              <img
+                src="/images/MuviDB Brand/Wordmark.svg"
+                alt="MuviDB Admin"
+                className="hidden [.light_&]:block h-6 object-contain"
+              />
+              <img
+                src="/images/MuviDB Brand/White Wordmark.svg"
+                alt="MuviDB Admin"
+                className="block [.light_&]:hidden h-6 object-contain"
+              />
+            </>
           )}
         </div>
 
-        <nav className="admin-nav flex-1 px-3 space-y-1 py-4">
-          {visibleNavItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.exact}
-              title={isCollapsed ? item.label : ''}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative ${
-                  isActive
-                    ? 'bg-brand/10 text-brand font-bold shadow-[inset_3px_0_0_var(--color-brand)]'
-                    : 'text-sidebar-text hover:bg-sidebar-hover hover:text-text-primary'
-                } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon icon={item.icon} className={`text-xl transition-transform duration-200 ${isCollapsed ? 'scale-110' : ''}`} />
-                  {!isCollapsed && (
-                    <span className="text-sm whitespace-nowrap">{item.label}</span>
-                  )}
-                  {item.badge > 0 && (
-                    <span className={`${isCollapsed ? 'absolute right-0 top-0' : 'ml-auto'} min-w-5 h-5 px-1 rounded-md bg-brand text-white text-[9px] font-bold flex items-center justify-center`}>
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  )}
-                  {!isCollapsed && !item.badge && (
-                    <div className={`ml-auto w-1 h-1 rounded-full bg-brand transition-all duration-300 ${isActive ? 'opacity-100' : 'opacity-0'}`} />
-                  )}
-                </>
-              )}
-            </NavLink>
-          ))}
+        <nav className="admin-nav flex-1 px-3 space-y-3 py-3 overflow-y-auto custom-scrollbar">
+          {NAV_GROUP_ORDER.map((group, groupIdx) => {
+            const items = visibleNavItems.filter((i) => i.category === group);
+            if (items.length === 0) return null;
+            const hasActive = items.some((i) => (i.exact ? location.pathname === i.path : location.pathname.startsWith(i.path)));
+            const groupBadge = items.reduce((acc, i) => acc + (i.badge || 0), 0);
+            const isExpanded = isCollapsed || hasActive || openGroups[group] !== false;
+            return (
+              <div key={group} className="space-y-0.5">
+                {!isCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group)}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  >
+                    <span className="truncate">{group}</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isExpanded && groupBadge > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-brand text-white text-[9px] font-bold">
+                          {groupBadge > 99 ? '99+' : groupBadge}
+                        </span>
+                      )}
+                      <Icon
+                        icon={isExpanded ? 'solar:alt-arrow-down-linear' : 'solar:alt-arrow-right-linear'}
+                        width="12"
+                      />
+                    </div>
+                  </button>
+                ) : (
+                  groupIdx > 0 && <div className="my-2 border-t border-sidebar-border/70" />
+                )}
+
+                {isExpanded && items.map((item) => (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.exact}
+                    title={isCollapsed ? item.label : ''}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 group relative ${
+                        isActive
+                          ? 'bg-brand/10 text-brand font-bold shadow-[inset_3px_0_0_var(--color-brand)]'
+                          : 'text-sidebar-text hover:bg-sidebar-hover hover:text-text-primary'
+                      } ${isCollapsed ? 'justify-center px-0' : 'justify-start'}`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <Icon icon={item.icon} className={`text-xl transition-transform duration-200 ${isCollapsed ? 'scale-110' : ''}`} />
+                        {!isCollapsed && (
+                          <span className="text-[13px] whitespace-nowrap">{item.label}</span>
+                        )}
+                        {item.badge > 0 && (
+                          <span className={`${isCollapsed ? 'absolute right-0 top-0' : 'ml-auto'} min-w-5 h-5 px-1 rounded-md bg-brand text-white text-[9px] font-bold flex items-center justify-center`}>
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
+                        {!isCollapsed && !item.badge && (
+                          <div className={`ml-auto w-1 h-1 rounded-full bg-brand transition-all duration-300 ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
 
         {/* Desktop User Card (Large & Prominent) */}

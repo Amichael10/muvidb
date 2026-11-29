@@ -475,6 +475,14 @@ export async function createPersonAndAttachCredit(
     bio?: string;
     birth_date?: string;
     primary_role?: string;
+    nationality?: string;
+    birthplace?: string;
+    aliases?: string[] | string;
+    instagram_url?: string;
+    twitter_url?: string;
+    tiktok_url?: string;
+    facebook_url?: string;
+    youtube_handle?: string;
   },
   creditData: {
     character_name?: string;
@@ -504,14 +512,31 @@ export async function createPersonAndAttachCredit(
         slug,
         photo_url: personData.photo_url || null,
         bio: personData.bio || null,
-        birth_date: personData.birth_date || null,
+        date_of_birth: personData.birth_date || null,
+        known_for_department: personData.primary_role || 'Actor',
         primary_role: personData.primary_role || 'Actor',
+        nationality: personData.nationality || null,
+        birthplace: personData.birthplace || null,
+        instagram_url: personData.instagram_url || null,
+        twitter_url: personData.twitter_url || null,
+        tiktok_url: personData.tiktok_url || null,
+        facebook_url: personData.facebook_url || null,
+        youtube_handle: personData.youtube_handle || null,
       })
       .select()
       .single();
 
     if (personErr) throw personErr;
     personId = newPerson.id;
+
+    const aliasList = Array.isArray(personData.aliases)
+      ? personData.aliases
+      : String(personData.aliases || '').split(',').map((a) => a.trim()).filter(Boolean);
+    if (aliasList.length > 0) {
+      await supabase
+        .from('person_aliases')
+        .insert(aliasList.slice(0, 10).map((alias) => ({ person_id: personId, alias })));
+    }
   }
 
   // Now attach credit with zero-duplicate guarantee

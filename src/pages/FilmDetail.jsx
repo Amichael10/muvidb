@@ -221,7 +221,7 @@ export default function FilmDetail() {
   const [episodeSeasonFilter, setEpisodeSeasonFilter] = useState('all');
   const [parentSeries, setParentSeries] = useState(null);
 
-  const fetchEpisodes = async (seriesId, showName) => {
+  const fetchEpisodes = async (seriesId, showName, filmRecord = null) => {
     try {
       // Prefer manually linked children (series_id), then fall back to title variants.
       let linked = [];
@@ -246,11 +246,55 @@ export default function FilmDetail() {
       }
 
       const seen = new Set();
-      const merged = [...linked, ...byTitle].filter((ep) => {
+      let merged = [...linked, ...byTitle].filter((ep) => {
         if (!ep?.id || seen.has(ep.id) || ep.id === seriesId) return false;
         seen.add(ep.id);
         return true;
       });
+
+      // Fallback: if no child episode rows exist in DB, load season/episode breakdown from TMDB when tmdb_id is available
+      if (merged.length === 0 && filmRecord?.tmdb_id) {
+        try {
+          const tvRes = await fetch(`/api/tmdb?endpoint=${encodeURIComponent(`/tv/${filmRecord.tmdb_id}`)}`);
+          if (tvRes.ok) {
+            const tvData = await tvRes.json();
+            const seasons = (Array.isArray(tvData?.seasons) ? tvData.seasons : [])
+              .filter((s) => s.season_number > 0)
+              .slice(0, 10);
+            const fallbackSeasons = seasons.length > 0
+              ? seasons
+              : Array.from({ length: Math.min(Number(filmRecord.season_count) || 1, 10) }, (_, i) => ({ season_number: i + 1 }));
+
+            const seasonPayloads = await Promise.all(
+              fallbackSeasons.map(async (s) => {
+                const sRes = await fetch(`/api/tmdb?endpoint=${encodeURIComponent(`/tv/${filmRecord.tmdb_id}/season/${s.season_number}`)}`);
+                return sRes.ok ? sRes.json() : null;
+              })
+            );
+
+            const tmdbEpisodes = [];
+            for (const seasonData of seasonPayloads) {
+              for (const ep of seasonData?.episodes || []) {
+                tmdbEpisodes.push({
+                  id: `tmdb-${filmRecord.tmdb_id}-s${ep.season_number}-e${ep.episode_number}`,
+                  title: ep.name || `Episode ${ep.episode_number}`,
+                  episode_number: ep.episode_number,
+                  season_number: ep.season_number,
+                  synopsis: ep.overview || null,
+                  runtime_minutes: ep.runtime || null,
+                  air_date: ep.air_date || null,
+                  backdrop_url: ep.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : null,
+                  poster_url: ep.still_path ? `https://image.tmdb.org/t/p/w500${ep.still_path}` : null,
+                  is_tmdb_episode: true,
+                });
+              }
+            }
+            merged = tmdbEpisodes;
+          }
+        } catch (tmdbErr) {
+          console.warn('TMDB episode fallback skipped:', tmdbErr);
+        }
+      }
 
       // Sort by season number (asc), then episode number (asc), then title
       merged.sort((a, b) => {
@@ -512,7 +556,7 @@ export default function FilmDetail() {
         (data.episode_count != null && data.episode_count > 0);
 
       if (isSeriesContent) {
-        fetchEpisodes(data.id, getShowName(data.title));
+        fetchEpisodes(data.id, getShowName(data.title), data);
       }
       if (data.series_id) {
         fetchParentSeries(data.series_id);
@@ -1882,10 +1926,22 @@ export default function FilmDetail() {
                 ) : (
                 <div className="flex flex-col gap-4">
                   {filteredEpisodes.map((episode) => {
-                    const epPath = `/films/${episode.slug || episode.id}`;
+                    const epPath = episode.is_tmdb_episode ? null : `/films/${episode.slug || episode.id}`;
                     const kavaUrl = episode.streaming_links?.kava;
                     const netflixUrl = episode.streaming_links?.netflix;
                     const primeUrl = episode.streaming_links?.prime;
+                    const thumbImg = (
+                      <ImageWithFallback
+                        src={episode.backdrop_url || episode.poster_url || film.backdrop_url || film.poster_url}
+                        alt={episode.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        fallbackType="film"
+                        name={episode.title}
+                        width={384}
+                        sizes="(max-width: 639px) 100vw, 192px"
+                        loading="lazy"
+                      />
+                    );
                     return (
                       <div 
                         key={episode.id} 
@@ -1893,18 +1949,13 @@ export default function FilmDetail() {
                       >
                         {/* Episode Thumbnail */}
                         <div className="relative w-full sm:w-48 aspect-video rounded-lg overflow-hidden bg-surface-2 shrink-0 border border-white/5">
-                          <Link to={epPath} className="block w-full h-full">
-                            <ImageWithFallback
-                              src={episode.backdrop_url || episode.poster_url || film.backdrop_url || film.poster_url}
-                              alt={episode.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                              fallbackType="film"
-                              name={episode.title}
-                              width={384}
-                              sizes="(max-width: 639px) 100vw, 192px"
-                              loading="lazy"
-                            />
-                          </Link>
+                          {epPath ? (
+                            <Link to={epPath} className="block w-full h-full">
+                              {thumbImg}
+                            </Link>
+                          ) : (
+                            <div className="block w-full h-full">{thumbImg}</div>
+                          )}
                           {episode.youtube_watch_url && (
                             <a 
                               href={episode.youtube_watch_url} 
@@ -1941,9 +1992,13 @@ export default function FilmDetail() {
                               )}
                             </div>
                             <h3 className="font-heading font-bold text-base text-text-primary tracking-tight leading-snug group-hover:text-brand transition-colors mb-2">
-                              <Link to={epPath}>
-                                {formatFilmTitle(episode.title)}
-                              </Link>
+                              {epPath ? (
+                                <Link to={epPath}>
+                                  {formatFilmTitle(episode.title)}
+                                </Link>
+                              ) : (
+                                <span>{formatFilmTitle(episode.title)}</span>
+                              )}
                             </h3>
                             <p className="text-xs text-text-muted line-clamp-2 leading-relaxed font-medium">
                               {toSentenceCase(episode.synopsis || film.synopsis)}
@@ -1951,13 +2006,20 @@ export default function FilmDetail() {
                           </div>
                           
                           <div className="mt-3 flex items-center gap-2.5 flex-wrap">
-                            <Link
-                              to={epPath}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary hover:text-brand bg-surface-2 hover:bg-surface-3 px-3 py-1.5 rounded-lg border border-border transition-colors"
-                            >
-                              <span>View Episode Details &amp; Cast</span>
-                              <Icon icon="solar:arrow-right-linear" className="text-xs" />
-                            </Link>
+                            {epPath && (
+                              <Link
+                                to={epPath}
+                                className="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary hover:text-brand bg-surface-2 hover:bg-surface-3 px-3 py-1.5 rounded-lg border border-border transition-colors"
+                              >
+                                <span>View Episode Details &amp; Cast</span>
+                                <Icon icon="solar:arrow-right-linear" className="text-xs" />
+                              </Link>
+                            )}
+                            {episode.air_date && (
+                              <span className="text-[11px] font-semibold text-text-muted">
+                                Aired {episode.air_date}
+                              </span>
+                            )}
                             {episode.youtube_watch_url && (
                               <a 
                                 href={episode.youtube_watch_url} 

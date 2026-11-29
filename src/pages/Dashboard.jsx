@@ -495,9 +495,9 @@ export default function Dashboard() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-brand/[0.07] via-bg to-bg"
       />
 
-      <div className="relative max-w-7xl mx-auto border-x border-border flex pt-20 min-h-screen">
+      <div className="relative max-w-7xl mx-auto border-x border-border flex pt-[72px] min-h-screen">
         {/* Sidebar */}
-        <aside className="hidden md:flex w-64 lg:w-72 border-r border-border flex-col py-10 shrink-0">
+        <aside className="hidden md:flex w-64 lg:w-72 border-r border-border flex-col py-6 shrink-0">
           <div className="px-6 mb-8">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-muted mb-2">Your library</p>
             <p className="font-heading text-xl font-bold text-text-primary tracking-tight truncate">
@@ -555,7 +555,7 @@ export default function Dashboard() {
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0 px-4 sm:px-8 md:px-12 lg:px-14 py-8 md:py-12">
+        <main className="flex-1 min-w-0 px-4 sm:px-8 md:px-10 lg:px-12 py-5 md:py-6">
           {/* Mobile tabs */}
           <div className="md:hidden sticky top-16 z-20 -mx-4 px-4 mb-8 py-3 bg-bg/90 backdrop-blur-md border-b border-border/80">
             <div

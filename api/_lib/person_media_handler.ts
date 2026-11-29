@@ -27,13 +27,27 @@ export async function handlePersonMedia(req: VercelRequest, res: VercelResponse)
     const action = req.query.action || payload.action;
     const id = text(payload.id || req.query.id, 36);
     let existing: any = null;
+    let isClaimedOwner = false;
+    const checkClaimedOwner = async (targetPersonId: string) => {
+      if (isAdmin || !UUID.test(targetPersonId)) return false;
+      const { data: access } = await supabase
+        .from('actor_profile_access')
+        .select('id, user_id, person_id, status')
+        .eq('user_id', userId)
+        .eq('person_id', targetPersonId)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle();
+      return Boolean(access?.id && access.user_id === userId && access.person_id === targetPersonId && access.status === 'active');
+    };
     if (id) {
       if (!UUID.test(id)) throw mediaError('Invalid media ID');
       const { data, error } = await supabase.from('person_media').select('*').eq('id', id).maybeSingle();
       if (error) throw mediaError('Unable to load media', 503);
       if (!data) throw mediaError('Media not found', 404);
       existing = data;
-      if (!isAdmin && (data.uploaded_by !== userId || data.status !== 'pending')) throw mediaError('Media edit access denied', 403);
+      isClaimedOwner = await checkClaimedOwner(data.person_id);
+      if (!isAdmin && !isClaimedOwner && (data.uploaded_by !== userId || data.status !== 'pending')) throw mediaError('Media edit access denied', 403);
     }
     if (req.method === 'GET') {
       if (!isAdmin) throw mediaError('Administrator access required', 403);
@@ -85,13 +99,15 @@ export async function handlePersonMedia(req: VercelRequest, res: VercelResponse)
     if (!CATEGORIES.includes(category)) throw mediaError('Invalid media category');
     const title = text(payload.title || existing?.title, 300);
     if (!title) throw mediaError('Title required');
-    const status = isAdmin ? text(payload.status || existing?.status || 'approved', 20) : 'pending';
+    if (!isClaimedOwner && !isAdmin) isClaimedOwner = await checkClaimedOwner(personId);
+    const canPublish = isAdmin || isClaimedOwner;
+    const status = canPublish ? text(payload.status || existing?.status || 'approved', 20) : 'pending';
     if (!['pending', 'approved', 'rejected'].includes(status)) throw mediaError('Invalid moderation status');
     const approve = status === 'approved';
     const originalUrl = text(payload.url || existing?.url, 4096);
     const originalThumbnail = text(payload.thumbnail_url ?? existing?.thumbnail_url, 4096);
-    const url = await resolveMediaSubmissionUrl(originalUrl, userId, personId, isAdmin, approve, mediaType);
-    const thumbnail = originalThumbnail ? await resolveMediaSubmissionUrl(originalThumbnail, userId, personId, isAdmin, approve, 'photo') : null;
+    const url = await resolveMediaSubmissionUrl(originalUrl, userId, personId, canPublish, approve, mediaType);
+    const thumbnail = originalThumbnail ? await resolveMediaSubmissionUrl(originalThumbnail, userId, personId, canPublish, approve, 'photo') : null;
     const filmId = text(payload.film_id, 36);
     if (filmId && !UUID.test(filmId)) throw mediaError('Invalid film ID');
     const fields = { person_id: personId, media_type: mediaType, category, title, status, url,

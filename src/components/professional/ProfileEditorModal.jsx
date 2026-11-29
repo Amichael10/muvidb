@@ -5,9 +5,12 @@ import { suggestPersonEdit } from '../../lib/contributions';
 import { uploadContributionImage } from '../../lib/imageUpload';
 import { notifyProAdminOnTelegram } from '../../lib/proModeration';
 import { getChangedProfileFields } from '../../lib/professionalProfile';
+import { supabase } from '../../lib/supabase';
+import { authHeaders } from '../../lib/apiAuth';
 import { extractChannelIdentifier, fetchChannelData } from '../../lib/youtube';
 import { formatViewCount } from '../../utils/youtube';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import YouTubeChannelPicker from '../youtube/YouTubeChannelPicker';
 import {
   fetchCastingProfile,
   saveCastingProfile,
@@ -49,6 +52,9 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
   const [activeTab, setActiveTab] = useState('general'); // 'general' | 'casting'
   const [values, setValues] = useState(initial);
   const [bio, setBio] = useState(person?.bio || '');
+  const [showInTalents, setShowInTalents] = useState(person?.show_in_talents !== false);
+  const [aliasesText, setAliasesText] = useState('');
+  const [initialAliasesText, setInitialAliasesText] = useState('');
   const [photo, setPhoto] = useState(null);
   const [saving, setSaving] = useState(false);
   const [youtubeInput, setYoutubeInput] = useState(person.youtube_channel_id ? `https://youtube.com/channel/${person.youtube_channel_id}` : (person.youtube_handle || ''));
@@ -148,9 +154,65 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         }
       }
 
-      // 2. Save general profile edits if changed
+      useEffect(() => {
+    if (!person?.id) return;
+    supabase
+      .from('person_aliases')
+      .select('alias')
+      .eq('person_id', person.id)
+      .then(({ data }) => {
+        const joined = (data || []).map((r) => r.alias).filter(Boolean).join(', ');
+        setAliasesText(joined);
+        setInitialAliasesText(joined);
+      })
+      .catch(() => {});
+  }, [person?.id]);
+
+  // 2. Split general profile edits: self-managed fields (social, bio, location, etc.) update immediately;
+      //    canonical identity changes (name, headshot photo) go to editorial review.
       const changedFields = getChangedProfileFields(person, { ...values, bio });
-      if (Object.keys(changedFields).length || photo) {
+      const DIRECT_FIELDS = new Set([
+        'bio',
+        'known_for_department',
+        'nationality',
+        'birthplace',
+        'date_of_birth',
+        'instagram_url',
+        'twitter_url',
+        'tiktok_url',
+        'facebook_url',
+        'youtube_channel_id',
+        'youtube_handle',
+      ]);
+
+      const directPatch = {};
+      const moderatedPatch = {};
+      for (const [k, v] of Object.entries(changedFields)) {
+        if (DIRECT_FIELDS.has(k)) directPatch[k] = v;
+        else moderatedPatch[k] = v;
+      }
+      if (showInTalents !== (person?.show_in_talents !== false)) {
+        directPatch.show_in_talents = showInTalents;
+      }
+
+      const aliasesChanged = aliasesText.trim() !== initialAliasesText.trim();
+      if (Object.keys(directPatch).length > 0 || aliasesChanged) {
+        const payload = { action: 'update-own-profile', fields: directPatch };
+        if (aliasesChanged) {
+          payload.aliases = aliasesText.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+        const res = await fetch('/api/actor-claims', {
+          method: 'POST',
+          headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to update profile');
+        savedSomething = true;
+        toast.success('Profile & social links updated immediately!');
+      }
+
+      if (Object.keys(moderatedPatch).length || photo) {
         let imagePath = null;
         if (photo) {
           const upload = await uploadContributionImage(photo);
@@ -163,20 +225,20 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         }
         const result = await suggestPersonEdit({
           personId: person.id,
-          fields: changedFields,
+          fields: moderatedPatch,
           image_path: imagePath,
           note: 'Submitted from the verified professional dashboard.',
         });
         if (!result.ok) throw result.error;
         savedSomething = true;
-        toast.success('General profile update sent to the MuviDB editorial team.');
+        toast.success('Identity/photo change sent to the MuviDB editorial team for approval.');
         notifyProAdminOnTelegram({
           personId: person.id,
           personName: person.name,
           personSlug: person.slug,
           updateType: 'profile',
-          summary: `Profile bio/details update: ${Object.keys(changedFields).join(', ')}`,
-          details: Object.entries(changedFields).map(([k, v]) => `${k}: ${v}`).join('\n'),
+          summary: `Identity/photo update: ${[...Object.keys(moderatedPatch), photo ? 'photo' : null].filter(Boolean).join(', ')}`,
+          details: Object.entries(moderatedPatch).map(([k, v]) => `${k}: ${v}`).join('\n'),
           link: '/admin/contributions',
         }).catch((err) => console.warn('Profile editor telegram notify error:', err));
       }
@@ -206,25 +268,25 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
       className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md overscroll-contain sm:items-center sm:p-5"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <form onSubmit={submit} className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#151515] shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-[#151515] px-5 py-4 sm:px-8 sm:py-5">
+      <form onSubmit={submit} className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4 sm:px-8 sm:py-5">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[.24em] text-brand">Professional profile</p>
             <h2 className="mt-1 text-xl font-black text-text-primary sm:text-2xl">Complete your public profile</h2>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted sm:text-sm sm:leading-6">Add the details casting teams and audiences need. MuviDB reviews changes before they appear publicly.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close profile editor" className="grid h-8 w-8 place-items-center rounded-full bg-white/[.05] text-text-muted transition hover:bg-white/10 hover:text-white"><Icon icon="solar:close-circle-linear" width="20" /></button>
+          <button type="button" onClick={onClose} aria-label="Close profile editor" className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-text-muted transition hover:bg-surface-2 hover:text-text-primary"><Icon icon="solar:close-circle-linear" width="20" /></button>
         </header>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-white/10 bg-[#121212] px-5 sm:px-8">
+        <div className="flex border-b border-border bg-surface-2 px-5 sm:px-8">
           <button
             type="button"
             onClick={() => setActiveTab('general')}
             className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-black transition ${
               activeTab === 'general'
                 ? 'border-brand text-brand'
-                : 'border-transparent text-text-muted hover:text-white'
+                : 'border-transparent text-text-muted hover:text-text-primary'
             }`}
           >
             <Icon icon="solar:user-circle-bold" width="16" />
@@ -236,7 +298,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
             className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-black transition ${
               activeTab === 'casting'
                 ? 'border-brand text-brand'
-                : 'border-transparent text-text-muted hover:text-white'
+                : 'border-transparent text-text-muted hover:text-text-primary'
             }`}
           >
             <Icon icon="solar:clapperboard-play-bold" width="16" />
@@ -249,7 +311,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
           {activeTab === 'general' ? (
             <div className="grid gap-8 md:grid-cols-[220px_1fr]">
               <aside>
-                <div className="overflow-hidden rounded-2xl border border-white/10 bg-surface-2">
+                <div className="overflow-hidden rounded-2xl border border-border bg-surface-2">
                   <img src={photo ? URL.createObjectURL(photo) : (person.photo_url || '/images/person-placeholder.png')} alt="Profile preview" className="aspect-[4/5] w-full object-cover" />
                 </div>
                 <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-xs font-black text-text-primary hover:border-brand hover:text-brand">
@@ -268,17 +330,62 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                     </label>
                   ))}
                   <label className="sm:col-span-2">
+                    <span className="flex items-center justify-between text-xs font-bold text-text-primary"><span>Also known as / Aliases</span><span className="font-medium text-text-muted">Comma-separated · Instant</span></span>
+                    <input type="text" value={aliasesText} onChange={(event) => setAliasesText(event.target.value)} placeholder="e.g. Baba Tee, Stage Moniker (up to 10)" className={fieldClass} />
+                  </label>
+                  <label className="sm:col-span-2">
                     <span className="flex items-center justify-between text-xs font-bold text-text-primary"><span>Professional bio</span><span className="font-medium text-text-muted">{bio.length}/1200</span></span>
                     <textarea value={bio} maxLength={1200} rows={7} onChange={(event) => setBio(event.target.value)} placeholder="Introduce your work, experience and career highlights in a few clear paragraphs." className={fieldClass} />
                   </label>
-                  <div className="sm:col-span-2 rounded-2xl border border-white/10 bg-black/20 p-5">
-                    <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-400"><Icon icon="logos:youtube-icon" width="22" /></span><div><p className="text-sm font-black text-text-primary">Connect your YouTube channel</p><p className="mt-1 text-xs leading-5 text-text-muted">Enter a channel link, @handle or channel ID. MuviDB previews it now and starts syncing analytics after approval.</p></div></div>
-                    <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input value={youtubeInput} onChange={(event) => setYoutubeInput(event.target.value)} placeholder="https://youtube.com/@yourchannel" className={`${fieldClass} mt-0 flex-1`} /><button type="button" disabled={checkingYoutube} onClick={checkYoutube} className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-xs font-black text-red-400 disabled:opacity-50">{checkingYoutube ? 'Checking…' : 'Preview channel'}</button></div>
-                    {youtubePreview && <div className="mt-4 flex items-center gap-4 rounded-xl border border-white/10 bg-white/[.03] p-4"><img src={youtubePreview.thumbnail || '/images/person-placeholder.png'} alt="" className="h-12 w-12 rounded-full object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-text-primary">{youtubePreview.title || youtubePreview.handle || 'Connected channel'}</p><p className="mt-1 text-[10px] text-text-muted">{formatViewCount(youtubePreview.subscribers || 0)} subscribers · {formatViewCount(youtubePreview.views || 0)} channel views · {formatViewCount(youtubePreview.videos || 0)} videos</p></div><Icon icon="solar:verified-check-bold" width="22" className="text-emerald-400" /></div>}
+                  <div className="sm:col-span-2 rounded-2xl border border-border bg-surface-2/60 p-5 space-y-4">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-500">
+                        <Icon icon="logos:youtube-icon" width="22" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-black text-text-primary">Connect your YouTube channel</p>
+                        <p className="mt-1 text-xs leading-5 text-text-muted">Search by your channel name, @handle, or YouTube URL and select your channel from the results.</p>
+                      </div>
+                    </div>
+                    <YouTubeChannelPicker
+                      initialQuery={youtubeInput}
+                      placeholder="Type channel name (e.g. Lizzygold TV) or @handle…"
+                      onSelect={(channel) => {
+                        setYoutubePreview(channel);
+                        setYoutubeInput(channel.handle || channel.channelId);
+                        setValues((current) => ({ ...current, youtube_channel_id: channel.channelId, youtube_handle: channel.handle || '' }));
+                        toast.success(`Selected "${channel.title}"`);
+                      }}
+                    />
+                    {youtubePreview && (
+                      <div className="flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
+                        <img src={youtubePreview.thumbnail || '/images/person-placeholder.png'} alt="" className="h-12 w-12 rounded-full object-cover" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-black text-text-primary">{youtubePreview.title || youtubePreview.handle || 'Connected channel'}</p>
+                          <p className="mt-1 text-[10px] text-text-muted">{formatViewCount(youtubePreview.subscribers || 0)} subscribers · {formatViewCount(youtubePreview.views || 0)} channel views · {formatViewCount(youtubePreview.videos || 0)} videos</p>
+                        </div>
+                        <Icon icon="solar:verified-check-bold" width="22" className="text-emerald-400" />
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                <div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <label className="mt-6 flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-border bg-surface-2 p-4 transition hover:border-brand/40">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-text-primary">Appear in Industry Talents (/talents)</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-text-muted">
+                      When enabled, your profile is listed in the Verified Talents &amp; Bookable Crew directory once 100% complete. Turning this off only hides you from /talents — your /people profile and credits remain public.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={showInTalents}
+                    onChange={(e) => setShowInTalents(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-brand cursor-pointer"
+                  />
+                </label>
+
+                <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
                   <p className="max-w-md text-[11px] leading-5 text-text-muted"><Icon icon="solar:shield-check-linear" className="mr-1 inline text-brand" /> Your public profile remains unchanged until an editor approves this request.</p>
                   <div className="flex gap-2">
                     <button type="button" onClick={onClose} className="rounded-xl border border-border px-5 py-3 text-xs font-black text-text-primary">Cancel</button>
@@ -316,7 +423,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                         className={`flex items-center gap-2 rounded-xl p-2.5 text-xs font-semibold transition-all text-left border ${
                           isSelected
                             ? 'border-brand bg-brand/10 text-brand shadow-sm shadow-brand/10'
-                            : 'border-border bg-surface-2 text-text-muted hover:border-border-subtle hover:text-white'
+                            : 'border-border bg-surface-2 text-text-muted hover:border-border-subtle hover:text-text-primary'
                         }`}
                       >
                         <Icon icon={dept.icon} width="16" className="flex-shrink-0" />
@@ -560,7 +667,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
               )}
 
               {/* Casting Age & Representation */}
-              <div className="space-y-4 border-t border-white/10 pt-6">
+              <div className="space-y-4 border-t border-border pt-6">
                 <h3 className="text-xs font-black uppercase tracking-wider text-text-muted flex items-center gap-2">
                   <Icon icon="solar:users-group-rounded-bold" className="text-brand" width="16" />
                   Playing Age Range & Base Location
@@ -615,7 +722,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
               </div>
 
               {/* Skills, Disciplines & Experience */}
-              <div className="space-y-4 border-t border-white/10 pt-6">
+              <div className="space-y-4 border-t border-border pt-6">
                 <h3 className="text-xs font-black uppercase tracking-wider text-text-muted flex items-center gap-2">
                   <Icon icon="solar:stars-bold" className="text-brand" width="16" />
                   Skills, Languages & Experience
@@ -679,13 +786,13 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
               </div>
 
               {/* Public Display Controls */}
-              <div className="space-y-4 border-t border-white/10 pt-6">
+              <div className="space-y-4 border-t border-border pt-6">
                 <h3 className="text-xs font-black uppercase tracking-wider text-text-muted flex items-center gap-2">
                   <Icon icon="solar:eye-bold" className="text-brand" width="16" />
                   Public Visibility
                 </h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.02] p-4 cursor-pointer hover:bg-white/[.04]">
+                  <label className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-4 cursor-pointer hover:bg-surface-2">
                     <input
                       type="checkbox"
                       checked={casting.show_on_creator_link ?? true}
@@ -697,7 +804,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                       <span className="text-[10px] text-text-muted">Shows on your verified /portfolio/:handle page under Casting Specs</span>
                     </div>
                   </label>
-                  <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.02] p-4 cursor-pointer hover:bg-white/[.04]">
+                  <label className="flex items-center gap-3 rounded-xl border border-border bg-surface-2/60 p-4 cursor-pointer hover:bg-surface-2">
                     <input
                       type="checkbox"
                       checked={casting.show_on_person_page ?? true}
@@ -713,7 +820,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
               </div>
 
               {/* Footer for Casting Tab */}
-              <div className="mt-7 flex flex-col-reverse gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
                 <p className="max-w-md text-[11px] leading-5 text-text-muted">
                   <Icon icon="solar:shield-check-linear" className="mr-1 inline text-brand" />
                   Casting specifications update immediately on your Creator Link and profile.

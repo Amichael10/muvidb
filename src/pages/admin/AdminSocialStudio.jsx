@@ -13,6 +13,7 @@ import AutoPilotReviewModal from '../../components/admin/AutoPilotReviewModal';
 import SocialIntakeInbox from '../../components/admin/SocialIntakeInbox';
 import FilmSearchCombobox from '../../components/admin/FilmSearchCombobox';
 import StudioCopilot from '../../components/admin/StudioCopilot';
+import PromoStudioLauncher from '../../components/admin/PromoStudioLauncher';
 
 const STATUS_TONES = {
   draft: 'blue',
@@ -2077,6 +2078,8 @@ export default function AdminSocialStudio() {
                 </span>
                 <Icon icon="solar:alt-arrow-right-linear" className="text-text-muted group-hover:text-brand group-hover:translate-x-0.5 transition-all" width="12" />
               </button>
+
+              <PromoStudioLauncher />
             </div>
 
             <p className="text-xs text-text-muted max-w-2xl leading-relaxed">

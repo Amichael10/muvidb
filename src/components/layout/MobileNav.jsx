@@ -26,17 +26,18 @@ const MobileNav = () => {
 
   const navItems = [
     { name: 'Home', path: '/', icon: 'solar:home-2-linear', activeIcon: 'solar:home-2-bold' },
-    { name: 'Movies', path: '/browse', icon: 'solar:clapperboard-play-linear', activeIcon: 'solar:clapperboard-play-bold' },
+    { name: 'Movies & TV', path: '/browse', icon: 'solar:clapperboard-play-linear', activeIcon: 'solar:clapperboard-play-bold' },
     { name: 'Stage', path: '/plays', icon: 'solar:masks-linear', activeIcon: 'solar:masks-bold' },
     { name: 'Box Office', path: '/box-office', icon: 'solar:ticket-linear', activeIcon: 'solar:ticket-bold' },
   ];
 
   const drawerItems = [
     { name: 'Search', path: '/search', icon: 'solar:magnifer-linear' },
+    { name: 'Casting Calls', path: '/casting-calls', icon: 'solar:case-minimalistic-linear' },
     { name: 'People & Talent', path: '/people', icon: 'solar:users-group-two-rounded-linear' },
     { name: 'Showtimes', path: '/showtimes', icon: 'solar:calendar-date-linear' },
     { name: 'Cinemas', path: '/cinemas', icon: 'solar:videocamera-linear' },
-    { name: 'TV Shows', path: '/tv-shows', icon: 'solar:tv-linear' },
+    { name: 'TV Shows', path: '/browse?type=series', icon: 'solar:tv-linear' },
     { name: 'Critics & Reviews', path: '/critics', icon: 'solar:pen-new-square-linear' },
     { name: 'Awards Hub', path: '/awards', icon: 'solar:cup-star-linear' },
     { name: 'Adv. Search', path: '/advanced-search', icon: 'solar:tuning-square-2-linear' },

@@ -1,0 +1,615 @@
+{
+  "version": 1,
+  "historyId": "e303705e-eef2-4888-9d75-37afee054de3",
+  "currentRevision": "36ff82bc-7146-4ee1-8484-94c2f0675ecd",
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\72\\729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb"
+    },
+    "CLAUDE.md": {
+      "hash": "729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\72\\729e31835a21c7b42ee006e2aacc63016abc05d26883f871ad3bf206943f2cfb"
+    },
+    "generate.mjs": {
+      "hash": "15d5536bf945b24098a5ba4714c1c3c7d8308bad167be155135f27e31464e0f4",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\15\\15d5536bf945b24098a5ba4714c1c3c7d8308bad167be155135f27e31464e0f4"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "bff30d30afe313ad9c8fa85a80b213cebc48e40e72d51f9f39d793e62b0ce4f7",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\bf\\bff30d30afe313ad9c8fa85a80b213cebc48e40e72d51f9f39d793e62b0ce4f7"
+    },
+    "meta.json": {
+      "hash": "74cae34b6268b1e339ef50e96583cf39888ecdf11a0dfa92cb44224360845b0f",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\74\\74cae34b6268b1e339ef50e96583cf39888ecdf11a0dfa92cb44224360845b0f"
+    },
+    "package.json": {
+      "hash": "b7e1869132b26d8619bd521a5a236f4f865f9d604eb9748da3cb1b08c7652903",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\b7\\b7e1869132b26d8619bd521a5a236f4f865f9d604eb9748da3cb1b08c7652903"
+    },
+    "studio.mjs": {
+      "hash": "0a402af90c7937adc191f91d2696b21d6e59502b236a21550565bde20d8e9c11",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\0a\\0a402af90c7937adc191f91d2696b21d6e59502b236a21550565bde20d8e9c11"
+    },
+    "history/latest-1795645339949.html": {
+      "hash": "d6bd2fa92962cb8dbc34e8c294abe30a5a62ff2d0344f584f762d6f28893ed06",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\d6\\d6bd2fa92962cb8dbc34e8c294abe30a5a62ff2d0344f584f762d6f28893ed06"
+    },
+    "history/latest-1795646423272.html": {
+      "hash": "57858ff01ec9f52e4d1f0ff982b01a7a7161962f79140a55b81b565e486f0259",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\57\\57858ff01ec9f52e4d1f0ff982b01a7a7161962f79140a55b81b565e486f0259"
+    },
+    "history/latest-1795648104709.html": {
+      "hash": "32ed44dc01a0e562840fbc14689a190cb2ba313bf1bcefc4c8c7ddc61776b176",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\32\\32ed44dc01a0e562840fbc14689a190cb2ba313bf1bcefc4c8c7ddc61776b176"
+    },
+    "assets/brand/icon.svg": {
+      "hash": "5a913a66e9c3bc43ea56d6bb3f3ea11edcdca58f4ca993b1a35bdc7dbeb5ada5",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\5a\\5a913a66e9c3bc43ea56d6bb3f3ea11edcdca58f4ca993b1a35bdc7dbeb5ada5"
+    },
+    "assets/brand/logo-dark.svg": {
+      "hash": "e4501fce985c2f00b658b542ef7745316053c939883acba731ebfb5264d74d35",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\e4\\e4501fce985c2f00b658b542ef7745316053c939883acba731ebfb5264d74d35"
+    },
+    "assets/brand/logo-light.svg": {
+      "hash": "71c03cabc110d1165db57e0144df7720d3adde3e1b9569b0aa6557dc3b66d232",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\71\\71c03cabc110d1165db57e0144df7720d3adde3e1b9569b0aa6557dc3b66d232"
+    },
+    "assets/brand/logo-orange.svg": {
+      "hash": "415a720bbe83b764553c4192c7e2fbb2d97324f616f882bf5024ec3f56440d79",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\41\\415a720bbe83b764553c4192c7e2fbb2d97324f616f882bf5024ec3f56440d79"
+    },
+    "install-launcher.ps1": {
+      "hash": "b4166a4f0061e35eab8f35d19e85c7e81c84bba87d367136f04d913a753f0fef",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\b4\\b4166a4f0061e35eab8f35d19e85c7e81c84bba87d367136f04d913a753f0fef"
+    },
+    "start-studio.cmd": {
+      "hash": "985e96af3eaf53e27c080dd37675b297e91ad5b57ec8a11a65c65a9b10f73010",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\98\\985e96af3eaf53e27c080dd37675b297e91ad5b57ec8a11a65c65a9b10f73010"
+    }
+  },
+  "revisions": {
+    "dde6446e-bb18-4d1f-bd11-8e63b825a673": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795645309169,
+      "endedAt": 1795645309191,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\ba\\babf7e66bc90a537df8d3b98c5b25a220cf8850b0436b023b81c19868c6bbb69",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\d6\\d6bd2fa92962cb8dbc34e8c294abe30a5a62ff2d0344f584f762d6f28893ed06"
+        }
+      }
+    },
+    "a1d1e069-94d9-46bd-b688-50256b7405d3": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795645404548,
+      "endedAt": 1795645404569,
+      "files": {
+        "history/latest-1795645339949.html": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\d6\\d6bd2fa92962cb8dbc34e8c294abe30a5a62ff2d0344f584f762d6f28893ed06"
+        }
+      }
+    },
+    "e5bec223-0bd6-422d-ab69-946e4a5bcb0c": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795646368794,
+      "endedAt": 1795646368956,
+      "files": {
+        "generate.mjs": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\21\\21227a4f90428a68258dd6d8223ccbb484c13061b3de6fc7f28e683770345701",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\7d\\7d92fabf2726da48bb87d3deade97e788229a41b281f2f97c3dc47c866fd97e6"
+        },
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\d6\\d6bd2fa92962cb8dbc34e8c294abe30a5a62ff2d0344f584f762d6f28893ed06",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\09\\09fd59a84ade4e196478767f5229f48ac4c61ab77a8e27ed5896f8cdf51c5b36"
+        }
+      }
+    },
+    "a96e6ed1-e733-4eb2-9fe1-5a533721f4d0": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795646422202,
+      "endedAt": 1795646422233,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\09\\09fd59a84ade4e196478767f5229f48ac4c61ab77a8e27ed5896f8cdf51c5b36",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\57\\57858ff01ec9f52e4d1f0ff982b01a7a7161962f79140a55b81b565e486f0259"
+        }
+      }
+    },
+    "8a1f9209-34f0-48c1-9d93-97e56cde54d2": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795646550233,
+      "endedAt": 1795646550259,
+      "files": {
+        "history/latest-1795646423272.html": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\57\\57858ff01ec9f52e4d1f0ff982b01a7a7161962f79140a55b81b565e486f0259"
+        }
+      }
+    },
+    "c8ae4198-ebf2-4b69-9392-405cd32e3e94": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795647180393,
+      "endedAt": 1795647180529,
+      "files": {
+        "generate.mjs": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\7d\\7d92fabf2726da48bb87d3deade97e788229a41b281f2f97c3dc47c866fd97e6",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\4b\\4be24319970052a3cdebd31f255a133f356342b990d101f7a2934b07182e8813"
+        },
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\57\\57858ff01ec9f52e4d1f0ff982b01a7a7161962f79140a55b81b565e486f0259",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\bb\\bbca96fa7e62d01871f4e4eb2399af1c44a9ed73a721bb9d18b9748320f19a9d"
+        }
+      }
+    },
+    "23739324-592e-45bc-8467-de3d17db7b1e": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795647777644,
+      "endedAt": 1795647777726,
+      "files": {
+        "generate.mjs": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\4b\\4be24319970052a3cdebd31f255a133f356342b990d101f7a2934b07182e8813",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\2f\\2f224170e418ceabfb670213c71d7df98b1d2342b6a55c3067e97e8c56551e51"
+        },
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\bb\\bbca96fa7e62d01871f4e4eb2399af1c44a9ed73a721bb9d18b9748320f19a9d",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\f2\\f2fdb831678fe889e66776d07569b6ec1b5fc68351d37adcf50e2b39c2f108af"
+        }
+      }
+    },
+    "b5a47340-fea6-4991-8e65-ec416e2c8b68": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795647945738,
+      "endedAt": 1795647945751,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\f2\\f2fdb831678fe889e66776d07569b6ec1b5fc68351d37adcf50e2b39c2f108af",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\32\\32ed44dc01a0e562840fbc14689a190cb2ba313bf1bcefc4c8c7ddc61776b176"
+        }
+      }
+    },
+    "82adb8d5-1578-4578-b75e-888ad10d85c3": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795648256319,
+      "endedAt": 1795648256337,
+      "files": {
+        "history/latest-1795648104709.html": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\32\\32ed44dc01a0e562840fbc14689a190cb2ba313bf1bcefc4c8c7ddc61776b176"
+        }
+      }
+    },
+    "7734ac92-2328-4e1f-86fd-ade80169561b": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795649052007,
+      "endedAt": 1795649052028,
+      "files": {
+        "compositions/test.html": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\30\\308018dcab09f1a07c1af4c70f57710a5dcab0486ba4cd2b9e140cdf6703126b"
+        }
+      }
+    },
+    "7bc0b937-d742-4524-aaa1-f9834460f93a": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795687713417,
+      "endedAt": 1795687713684,
+      "files": {
+        "assets/brand/icon.svg": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\5a\\5a913a66e9c3bc43ea56d6bb3f3ea11edcdca58f4ca993b1a35bdc7dbeb5ada5"
+        },
+        "assets/brand/logo-dark.svg": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\e4\\e4501fce985c2f00b658b542ef7745316053c939883acba731ebfb5264d74d35"
+        },
+        "assets/brand/logo-light.svg": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\71\\71c03cabc110d1165db57e0144df7720d3adde3e1b9569b0aa6557dc3b66d232"
+        },
+        "assets/brand/logo-orange.svg": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\41\\415a720bbe83b764553c4192c7e2fbb2d97324f616f882bf5024ec3f56440d79"
+        },
+        "compositions/test.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\30\\308018dcab09f1a07c1af4c70f57710a5dcab0486ba4cd2b9e140cdf6703126b",
+          "after": null
+        },
+        "generate.mjs": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\2f\\2f224170e418ceabfb670213c71d7df98b1d2342b6a55c3067e97e8c56551e51",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\15\\15d5536bf945b24098a5ba4714c1c3c7d8308bad167be155135f27e31464e0f4"
+        },
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\32\\32ed44dc01a0e562840fbc14689a190cb2ba313bf1bcefc4c8c7ddc61776b176",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\39\\39ae7818353841af041b35ee64fc88b7c5a6141d83ee2a31cf500adc00412fd5"
+        },
+        "install-launcher.ps1": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\b4\\b4166a4f0061e35eab8f35d19e85c7e81c84bba87d367136f04d913a753f0fef"
+        },
+        "start-studio.cmd": {
+          "before": null,
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\98\\985e96af3eaf53e27c080dd37675b297e91ad5b57ec8a11a65c65a9b10f73010"
+        },
+        "studio.mjs": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\81\\81941b42cbd477df8e257c88b40f29a73f9c6c3fcfd65de6de9d87f5eff109c7",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\0a\\0a402af90c7937adc191f91d2696b21d6e59502b236a21550565bde20d8e9c11"
+        }
+      }
+    },
+    "36ff82bc-7146-4ee1-8484-94c2f0675ecd": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1795687874341,
+      "endedAt": 1795687874349,
+      "files": {
+        "index.html": {
+          "before": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\39\\39ae7818353841af041b35ee64fc88b7c5a6141d83ee2a31cf500adc00412fd5",
+          "after": "C:\\Users\\User\\.cache\\hyperframes\\history\\e303705e-eef2-4888-9d75-37afee054de3\\blobs\\bf\\bff30d30afe313ad9c8fa85a80b213cebc48e40e72d51f9f39d793e62b0ce4f7"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "36ff82bc-7146-4ee1-8484-94c2f0675ecd",
+      "id": "039597cb-1ec1-4874-a93e-0c6996aaec6d"
+    },
+    "revisions": {
+      "dde6446e-bb18-4d1f-bd11-8e63b825a673": [
+        {
+          "id": "fa7a7d64-a381-4861-b4e6-265910c2a9e9",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\fa7a7d64-a381-4861-b4e6-265910c2a9e9.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795645338711,
+          "contentHash": "9cd4ee0e9dac310b2b9db8c6a64250a25727cd336ab4b14dce4c6d3ecc3c3e42",
+          "revision": "dde6446e-bb18-4d1f-bd11-8e63b825a673",
+          "inputFingerprint": "dfc64519e2633f2f4e784bba4e803d03b662982467f19be5284145df6ec2c2d2",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "e5bec223-0bd6-422d-ab69-946e4a5bcb0c": [
+        {
+          "id": "d21e6ea4-6bf2-4a4b-bb20-03131ca6247d",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\d21e6ea4-6bf2-4a4b-bb20-03131ca6247d.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795646369545,
+          "contentHash": "e5f806bc600a3e68e3f1981a4f0751bbde3011e146276df89a48187c87adf7fc",
+          "revision": "e5bec223-0bd6-422d-ab69-946e4a5bcb0c",
+          "inputFingerprint": "04992539c3ddcf33f2c7707541e731c8881c41fb0c8e1c47fe3ee99836c073c2",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "a96e6ed1-e733-4eb2-9fe1-5a533721f4d0": [
+        {
+          "id": "f005b971-1ead-4aa6-8193-5f8324dcc8a5",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\f005b971-1ead-4aa6-8193-5f8324dcc8a5.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795646422783,
+          "contentHash": "b6ccdccf151f465f535a0f50bb331bb6f0da46f5c26b4ff3892ad9bd1bed3085",
+          "revision": "a96e6ed1-e733-4eb2-9fe1-5a533721f4d0",
+          "inputFingerprint": "6bdf89d9402501334d34a516fa3800a29d195faee0b4227e27c0c3c9c91fffa9",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "23739324-592e-45bc-8467-de3d17db7b1e": [
+        {
+          "id": "e2c10202-0364-40be-bd8b-a9f599cb9d82",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\e2c10202-0364-40be-bd8b-a9f599cb9d82.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795647920471,
+          "contentHash": "d7989003dd334f752fc919ed493b12ceb51261f0be4db11b372c8fa43dca73a2",
+          "revision": "23739324-592e-45bc-8467-de3d17db7b1e",
+          "inputFingerprint": "32f6a6e625374dbc7f93ac0da8d1540fae856e829a2817f51c3a2f4a25292f21",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "b5a47340-fea6-4991-8e65-ec416e2c8b68": [
+        {
+          "id": "a36ccfbd-95fb-45fd-aeb9-af3769b73011",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\a36ccfbd-95fb-45fd-aeb9-af3769b73011.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795648104256,
+          "contentHash": "58ac51ade994cac05ad66ff2f3ce29311e40198e8549572017219d791e2f8621",
+          "revision": "b5a47340-fea6-4991-8e65-ec416e2c8b68",
+          "inputFingerprint": "947b806b0fbc6fe834e3289ab1a8317eb0b5788fa4c3a40bac68692d59b49e35",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "7bc0b937-d742-4524-aaa1-f9834460f93a": [
+        {
+          "id": "bfab660e-7fb1-4b56-b57d-6ed4626a7c5f",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\bfab660e-7fb1-4b56-b57d-6ed4626a7c5f.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795687852786,
+          "contentHash": "ebcb85099367d33523687dab2fbfd8b707d0a9b2f747671fdf8939827dadb0cf",
+          "revision": "7bc0b937-d742-4524-aaa1-f9834460f93a",
+          "inputFingerprint": "a97b840b3f3fee313757ed598270c4ec35004b16c4c3b2ea3251bb2f136c456f",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "36ff82bc-7146-4ee1-8484-94c2f0675ecd": [
+        {
+          "id": "039597cb-1ec1-4874-a93e-0c6996aaec6d",
+          "scope": "project",
+          "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\039597cb-1ec1-4874-a93e-0c6996aaec6d.json",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": true,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1795687997382,
+          "contentHash": "502dfe4e94570a83782f1ec344f0d3029e0f0429c58318ec318820974543fbd1",
+          "revision": "36ff82bc-7146-4ee1-8484-94c2f0675ecd",
+          "inputFingerprint": "2e7985f0e1186911297d1a2d1d127f9ec29f72a9659ff612a2c202643a7ca2d1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "5ac71ba7-9acd-43e5-b299-37fa5be301f6",
+        "scope": "project",
+        "report": "C:\\Users\\User\\Filmdba\\lumi\\apps\\promo-studio\\.hyperframes\\artifacts\\checks\\5ac71ba7-9acd-43e5-b299-37fa5be301f6.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": true,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1795645249720,
+        "contentHash": "ba0c136f1a5c69cf69597cea21d69b005014d7c4a488939764e1b8846ee1a0af",
+        "revision": null,
+        "inputFingerprint": "586ff362df67c999188d5b57eaff8d102fd128ee78e7fc9dda68065b41f3195a",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  }
+}

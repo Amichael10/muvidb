@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { logAdminAction } from '../../lib/adminLogger';
 import { toTitleCase, toSentenceCase } from '../../utils/format';
 import { uploadAdminImage } from '../../lib/imageUpload';
+import InstitutionFieldsEditor from '../../components/company/InstitutionFieldsEditor';
 import {
   getCampaigns,
   updateCampaign,
@@ -278,14 +279,27 @@ export default function AdminCompanies() {
     name: '',
     description: '',
     logo_url: '',
+    banner_url: '',
     website_url: '',
     founded_year: '',
     company_type: '',
     headquarters: '',
+    focus: '',
+    languages: '',
     instagram_url: '',
+    twitter_url: '',
+    youtube_url: '',
     contact_email: '',
     contact_phone: '',
     booking_url: '',
+    affiliated_studio: '',
+    founder_name: '',
+    alumni_count: '',
+    alumni_box_office: '',
+    prospectus_url: '',
+    campus_note: '',
+    faculties: [],
+    accreditations: [],
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -338,14 +352,27 @@ export default function AdminCompanies() {
       name: '',
       description: '',
       logo_url: '',
+      banner_url: '',
       website_url: '',
       founded_year: '',
       company_type: '',
       headquarters: '',
+      focus: '',
+      languages: '',
       instagram_url: '',
+      twitter_url: '',
+      youtube_url: '',
       contact_email: '',
       contact_phone: '',
       booking_url: '',
+      affiliated_studio: '',
+      founder_name: '',
+      alumni_count: '',
+      alumni_box_office: '',
+      prospectus_url: '',
+      campus_note: '',
+      faculties: [],
+      accreditations: [],
     });
     setIsDrawerOpen(true);
   };
@@ -356,14 +383,27 @@ export default function AdminCompanies() {
       name: company.name || '',
       description: company.description || '',
       logo_url: company.logo_url || '',
+      banner_url: company.banner_url || '',
       website_url: company.website || '',
       founded_year: company.founded_year || '',
       company_type: company.company_type || '',
       headquarters: company.headquarters || '',
+      focus: company.focus || '',
+      languages: company.languages || '',
       instagram_url: company.instagram_url || '',
+      twitter_url: company.twitter_url || '',
+      youtube_url: company.youtube_url || '',
       contact_email: company.contact_email || '',
       contact_phone: company.contact_phone || '',
       booking_url: company.booking_url || '',
+      affiliated_studio: company.affiliated_studio || '',
+      founder_name: company.founder_name || '',
+      alumni_count: company.alumni_count || '',
+      alumni_box_office: company.alumni_box_office || '',
+      prospectus_url: company.prospectus_url || '',
+      campus_note: company.campus_note || '',
+      faculties: Array.isArray(company.faculties) ? company.faculties : [],
+      accreditations: Array.isArray(company.accreditations) ? company.accreditations : [],
     });
     setIsDrawerOpen(true);
   };
@@ -416,14 +456,31 @@ export default function AdminCompanies() {
         name: toTitleCase(formData.name),
         description: formData.description ? toSentenceCase(formData.description) : null,
         logo_url: formData.logo_url || null,
+        banner_url: formData.banner_url ? formData.banner_url.trim() : null,
         website: formData.website_url || null,
         founded_year: formData.founded_year ? parseInt(formData.founded_year, 10) : null,
         company_type: formData.company_type ? formData.company_type.trim() : null,
         headquarters: formData.headquarters ? formData.headquarters.trim() : null,
+        focus: formData.focus ? formData.focus.trim() : null,
+        languages: formData.languages ? formData.languages.trim() : null,
         instagram_url: formData.instagram_url ? formData.instagram_url.trim() : null,
+        twitter_url: formData.twitter_url ? formData.twitter_url.trim() : null,
+        youtube_url: formData.youtube_url ? formData.youtube_url.trim() : null,
         contact_email: formData.contact_email ? formData.contact_email.trim() : null,
         contact_phone: formData.contact_phone ? formData.contact_phone.trim() : null,
         booking_url: formData.booking_url ? formData.booking_url.trim() : null,
+        affiliated_studio: formData.affiliated_studio ? formData.affiliated_studio.trim() : null,
+        founder_name: formData.founder_name ? formData.founder_name.trim() : null,
+        alumni_count: formData.alumni_count ? formData.alumni_count.trim() : null,
+        alumni_box_office: formData.alumni_box_office ? formData.alumni_box_office.trim() : null,
+        prospectus_url: formData.prospectus_url ? formData.prospectus_url.trim() : null,
+        campus_note: formData.campus_note ? formData.campus_note.trim() : null,
+        faculties: Array.isArray(formData.faculties) && formData.faculties.some((f) => f?.title?.trim())
+          ? formData.faculties.filter((f) => f?.title?.trim())
+          : null,
+        accreditations: Array.isArray(formData.accreditations) && formData.accreditations.some((a) => a?.partner?.trim())
+          ? formData.accreditations.filter((a) => a?.partner?.trim())
+          : null,
       };
 
       if (editingCompany) {
@@ -1155,6 +1212,63 @@ export default function AdminCompanies() {
           </div>
 
           <div>
+            <label className="block text-sm font-medium text-text-muted mb-1">Banner / Cover Image URL</label>
+            <input
+              type="url"
+              value={formData.banner_url}
+              onChange={(e) => setFormData({ ...formData, banner_url: e.target.value })}
+              className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
+              placeholder="https://... (campus, studio, or editorial banner)"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-1">Focus / Programs</label>
+              <input
+                type="text"
+                value={formData.focus}
+                onChange={(e) => setFormData({ ...formData, focus: e.target.value })}
+                className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
+                placeholder="e.g. Directing, Acting, Cinematography"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-1">Languages</label>
+              <input
+                type="text"
+                value={formData.languages}
+                onChange={(e) => setFormData({ ...formData, languages: e.target.value })}
+                className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
+                placeholder="e.g. English, Yoruba, Pidgin"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-1">X / Twitter URL</label>
+              <input
+                type="url"
+                value={formData.twitter_url}
+                onChange={(e) => setFormData({ ...formData, twitter_url: e.target.value })}
+                className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
+                placeholder="https://x.com/..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-text-muted mb-1">YouTube Channel URL</label>
+              <input
+                type="url"
+                value={formData.youtube_url}
+                onChange={(e) => setFormData({ ...formData, youtube_url: e.target.value })}
+                className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
+                placeholder="https://youtube.com/@..."
+              />
+            </div>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-text-muted mb-1">Description</label>
             <textarea
               value={formData.description}
@@ -1164,6 +1278,8 @@ export default function AdminCompanies() {
               placeholder="Overview of the company's productions, distribution footprint, and history..."
             />
           </div>
+
+          <InstitutionFieldsEditor value={formData} onChange={setFormData} />
 
           <div className="pt-4 flex flex-col gap-3">
             <button

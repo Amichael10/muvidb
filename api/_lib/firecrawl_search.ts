@@ -20,7 +20,7 @@ const fcKeyDead = (status: number) =>
   status === 402 || status === 429 || status === 401 || status === 403;
 
 /**
- * POST to Firecrawl /v1/search with automatic key rotation. Returns the parsed
+ * POST to Firecrawl /v2/search with automatic key rotation. Returns the parsed
  * JSON on success, or null when every key is unusable / the request fails.
  */
 async function firecrawlSearch(body: Record<string, unknown>): Promise<any | null> {
@@ -34,7 +34,7 @@ async function firecrawlSearch(body: Record<string, unknown>): Promise<any | nul
   for (let attempt = 0; attempt < FIRECRAWL_KEYS.length; attempt++) {
     const key = FIRECRAWL_KEYS[fcKeyIdx];
     try {
-      const response = await fetch('https://api.firecrawl.dev/v1/search', {
+      const response = await fetch('https://api.firecrawl.dev/v2/search', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,11 +74,12 @@ export async function searchActorBio(actorName: string): Promise<string> {
     scrapeOptions: { formats: ['markdown'] },
   });
 
-  if (!data?.success || !data.data?.length) return '';
+  const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
+  if (!data?.success || !results.length) return '';
 
   // Combine the markdown results into a single context block
   let context = `Search Results for "${actorName}":\n\n`;
-  for (const result of data.data) {
+  for (const result of results) {
     context += `Source: ${result.url}\n`;
     context += `Content:\n${result.markdown?.substring(0, 2000) || result.description || ''}\n\n`;
   }
@@ -92,10 +93,11 @@ export async function searchDiscoverList(region: string): Promise<string> {
     scrapeOptions: { formats: ['markdown'] },
   });
 
-  if (!data?.success || !data.data) return '';
+  const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
+  if (!data?.success || !results.length) return '';
 
   let context = `Search Results for Discovery:\n\n`;
-  for (const result of data.data) {
+  for (const result of results) {
     context += `Source: ${result.url}\n`;
     context += `Content:\n${result.markdown?.substring(0, 3000) || result.description || ''}\n\n`;
   }

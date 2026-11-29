@@ -65,7 +65,7 @@ async function scrapeTitle(id: string) {
   const key = getKey();
   const url = `https://www.imdb.com/title/${id}/`;
   try {
-    const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+    const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

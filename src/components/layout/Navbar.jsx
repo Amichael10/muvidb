@@ -106,15 +106,17 @@ export default function Navbar() {
 
   // Primary desktop navigation links
   const primaryLinks = [
-    { name: 'Movies', path: '/browse' },
-    { name: 'TV Shows', path: '/tv-shows' },
+    { name: 'Movies & TV', path: '/browse', matchPaths: ['/browse', '/tv-shows'] },
     { name: 'Showtimes', path: '/showtimes' },
     { name: 'Stage', path: '/plays' },
     { name: 'People', path: '/people' },
+    { name: 'Casting Calls', path: '/casting-calls' },
+    { name: 'Marketplace', path: '/marketplace' },
   ];
 
   // Mega-Menu structured categories matching user reference architecture
   const megaDirectory = [
+    { name: 'Industry Talents', path: '/talents', icon: 'solar:star-circle-bold', desc: 'Verified, bookable actors & crew with casting specs', badge: 'PRO', badgeColor: 'bg-brand/15 text-brand border-brand/30' },
     { name: 'Film Academies', path: '/companies?type=academy', icon: 'solar:diploma-bold', desc: 'Directing, acting bootcamps & VFX institutes', badge: 'NEW', badgeColor: 'bg-red-500/20 text-red-400 border-red-500/30' },
     { name: 'Production Studios', path: '/companies?type=production', icon: 'solar:clapperboard-play-bold', desc: 'Studios, soundstages & distribution slates' },
     { name: 'Talent Agencies & Guilds', path: '/companies?type=talent_agency', icon: 'solar:users-group-two-rounded-bold', desc: 'Actor management, creative reps & talent rosters' },
@@ -135,42 +137,98 @@ export default function Navbar() {
     (link) => location.pathname === link.path || location.pathname.startsWith(`${link.path}/`)
   );
 
+  const isDashboardRoute = ['/dashboard', '/pro-dashboard', '/company/dashboard', '/company-dashboard', '/workspace/marketplace'].some(
+    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
+  );
+
+  const dashboardLinks = [
+    ...(user?.role === 'professional' ? [{ name: 'Pro Studio', path: '/pro-dashboard', icon: 'solar:star-circle-bold' }] : []),
+    ...(user?.hasCompany ? [{ name: 'Company Studio', path: '/company/dashboard', icon: 'solar:buildings-2-bold' }] : []),
+    ...(user?.role !== 'professional' && !user?.hasCompany ? [{ name: 'Member Watchlist', path: '/dashboard', icon: 'solar:bookmark-bold' }] : []),
+  ];
+
+  const primaryDashboardPath =
+    (user?.role === 'admin' || user?.role === 'admin_limited')
+      ? '/admin'
+      : user?.user_metadata?.default_dashboard ||
+        (user?.role === 'professional'
+          ? '/pro-dashboard'
+          : user?.hasCompany
+            ? '/company/dashboard'
+            : '/dashboard');
+
+  const avatarInitial = user?.name?.replace(/^\[[^\]]+\]\s*/, '').charAt(0)?.toUpperCase() || 'U';
+
   return (
     <>
       <nav 
         className={`fixed top-0 left-0 right-0 z-[100] h-[72px] transition-all duration-300 border-b
-          ${isScrolled 
-            ? 'bg-surface/95 backdrop-blur-xl border-border shadow-[0_8px_24px_rgba(0,0,0,0.25)]' 
+          ${isScrolled || isDashboardRoute
+            ? 'bg-surface/95 backdrop-blur-xl border-border shadow-[0_8px_24px_rgba(0,0,0,0.12)]' 
             : 'bg-gradient-to-b from-bg via-bg/80 to-bg/0 border-transparent'}
         `}
       >
-        <div className="max-w-[1440px] mx-auto h-full flex items-center gap-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1440px] mx-auto h-full flex items-center gap-3 xl:gap-5 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand Logo */}
           <Link to="/" className="flex items-center group shrink-0 select-none">
-            <img 
-              src={theme === 'light' ? "/images/MuviDB Brand/Wordmark.svg" : "/images/MuviDB Brand/White Wordmark.svg"}
-              alt="MuviDB" 
-              className="h-8 sm:h-9 object-contain group-hover:opacity-90 transition-opacity duration-300" 
+            <img
+              src="/images/MuviDB Brand/Wordmark.svg"
+              alt="MuviDB"
+              className="hidden [.light_&]:block h-8 sm:h-9 object-contain group-hover:opacity-90 transition-opacity duration-300"
+            />
+            <img
+              src="/images/MuviDB Brand/White Wordmark.svg"
+              alt="MuviDB"
+              className="block [.light_&]:hidden h-8 sm:h-9 object-contain group-hover:opacity-90 transition-opacity duration-300"
             />
           </Link>
 
-          {/* Left-aligned primary links with underline indicator (desktop lg+) */}
-          <div className="hidden lg:flex items-stretch h-full gap-1">
+          {/* Left-aligned primary links OR Dashboard Workspace Switcher (desktop lg+) */}
+          {isDashboardRoute ? (
+            <div className="hidden lg:flex items-center h-full gap-1.5">
+              {(user?.role === 'professional' || user?.hasCompany) && (
+                <span className="mr-2 rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-brand">
+                  Studio
+                </span>
+              )}
+              {dashboardLinks.map((link) => {
+                const isActive =
+                  location.pathname === link.path ||
+                  (link.path === '/company/dashboard' && location.pathname.startsWith('/company-dashboard'));
+                return (
+                  <Link
+                    key={link.path}
+                    to={link.path}
+                    className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-bold transition-colors duration-200 whitespace-nowrap select-none
+                      ${isActive
+                        ? 'bg-brand/10 text-brand'
+                        : 'text-text-secondary hover:text-text-primary hover:bg-surface-2'}
+                    `}
+                  >
+                    <Icon icon={link.icon} width="15" />
+                    <span>{link.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+          <div className="hidden lg:flex items-stretch h-full gap-0.5">
             {primaryLinks.map((link) => {
-              const isActive =
-                location.pathname === link.path ||
-                (link.path !== '/' && location.pathname.startsWith(`${link.path}/`));
+              const paths = link.matchPaths || [link.path];
+              const isActive = paths.some(
+                (p) => location.pathname === p || (p !== '/' && location.pathname.startsWith(`${p}/`))
+              );
               return (
                 <Link
                   key={link.name}
                   to={link.path}
-                  className={`relative flex items-center px-3.5 text-[15px] font-semibold transition-colors duration-200 whitespace-nowrap select-none
+                  className={`relative flex items-center px-2 xl:px-2.5 text-[13.5px] xl:text-[14px] font-semibold transition-colors duration-200 whitespace-nowrap select-none
                     ${isActive ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'}
                   `}
                 >
                   {link.name}
                   <span
-                    className={`absolute left-3.5 right-3.5 bottom-0 h-[3px] rounded-t-full bg-brand transition-all duration-300 origin-center
+                    className={`absolute left-2 right-2 xl:left-2.5 xl:right-2.5 bottom-0 h-[3px] rounded-t-full bg-brand transition-all duration-300 origin-center
                       ${isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'}
                     `}
                   />
@@ -185,12 +243,12 @@ export default function Navbar() {
                 onClick={() => setIsMoreOpen((open) => !open)}
                 aria-expanded={isMoreOpen}
                 aria-haspopup="menu"
-                className={`relative inline-flex items-center gap-1.5 px-3.5 text-[15px] font-semibold transition-colors duration-200 whitespace-nowrap cursor-pointer select-none
+                className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 text-[13.5px] xl:text-[14px] font-semibold transition-colors duration-200 whitespace-nowrap cursor-pointer select-none
                   ${isMoreOpen || isMoreActive ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'}
                 `}
               >
                 {(isMoreOpen || isMoreActive) && (
-                  <span className="absolute left-3.5 right-3.5 bottom-0 h-[3px] rounded-t-full bg-brand" />
+                  <span className="absolute left-2 right-2 xl:left-2.5 xl:right-2.5 bottom-0 h-[3px] rounded-t-full bg-brand" />
                 )}
                 <span>More</span>
                 <Icon
@@ -340,21 +398,42 @@ export default function Navbar() {
               )}
             </div>
           </div>
+          )}
 
           {/* Right: Search Field + Theme + Motion + User Actions */}
           <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
+            {isDashboardRoute ? (
+              <>
+                <Link
+                  to="/"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2/80 px-3.5 py-2 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition"
+                >
+                  <Icon icon="solar:arrow-left-linear" width="15" />
+                  <span>Back to MuviDB</span>
+                </Link>
+                <button
+                  onClick={() => setIsSearchOpen(true)}
+                  className="w-10 h-10 flex items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90 cursor-pointer"
+                  aria-label="Search"
+                  title="Search MuviDB (⌘K)"
+                >
+                  <Icon icon="solar:magnifer-linear" width="20" height="20" />
+                </button>
+              </>
+            ) : (
+            <>
             {/* Desktop search field (looks like an input, opens the search overlay) */}
             <button 
               onClick={() => setIsSearchOpen(true)}
-              className="hidden md:flex items-center gap-3 h-11 w-64 xl:w-80 pl-4 pr-2 rounded-xl bg-surface-2/80 hover:bg-surface-2 border border-border hover:border-brand/50 text-text-muted hover:text-text-primary transition-all group cursor-text select-none"
+              className="hidden md:flex items-center gap-2.5 h-10 w-44 lg:w-48 xl:w-56 2xl:w-72 pl-3 pr-2 rounded-xl bg-surface-2/80 hover:bg-surface-2 border border-border hover:border-brand/50 text-text-muted hover:text-text-primary transition-all group cursor-text select-none"
               aria-label="Search"
               title="Search database (Press ⌘K or /)"
             >
-              <Icon icon="solar:magnifer-linear" className="text-lg shrink-0 group-hover:text-brand transition-colors" />
-              <span className="flex-1 text-left text-sm text-text-muted truncate">
+              <Icon icon="solar:magnifer-linear" className="text-base shrink-0 group-hover:text-brand transition-colors" />
+              <span className="flex-1 text-left text-xs xl:text-sm text-text-muted truncate">
                 Search films, plays, talent...
               </span>
-              <kbd className="hidden lg:inline-flex items-center gap-0.5 px-2 py-1 text-[10px] font-mono font-bold text-text-muted bg-surface border border-border rounded-md">
+              <kbd className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono font-bold text-text-muted bg-surface border border-border rounded-md">
                 <span>⌘</span>K
               </kbd>
             </button>
@@ -367,6 +446,8 @@ export default function Navbar() {
             >
               <Icon icon="solar:magnifer-linear" width="21" height="21" />
             </button>
+            </>
+            )}
 
             {/* Theme Toggle */}
             <button 
@@ -376,28 +457,6 @@ export default function Navbar() {
             >
               <Icon icon={theme === 'dark' ? 'solar:sun-2-linear' : 'solar:moon-linear'} width="21" height="21" />
             </button>
-
-            {/* Motion Toggle on Home */}
-            {isHome && (
-              <button
-                onClick={() => setIsMotionEnabled((enabled) => !enabled)}
-                className={`w-10 h-10 flex items-center justify-center rounded-full transition-all active:scale-90 cursor-pointer ${
-                  isMotionEnabled
-                    ? 'bg-brand/10 text-brand hover:bg-brand/15'
-                    : 'text-text-muted hover:text-brand hover:bg-brand/10'
-                }`}
-                aria-label={isMotionEnabled ? 'Turn off homepage animations' : 'Turn on homepage animations'}
-                aria-pressed={isMotionEnabled}
-                title={isMotionEnabled ? 'Turn off homepage animations' : 'Turn on homepage animations'}
-              >
-                <span
-                  className={`muvi-motion-toggle-kernel ${
-                    isMotionEnabled ? '' : 'muvi-motion-toggle-kernel--off'
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
 
             {/* User Session */}
             {isAuthenticated ? (
@@ -420,7 +479,7 @@ export default function Navbar() {
                     {user.avatar_url ? (
                       <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
                     ) : (
-                      user.name?.charAt(0) || 'U'
+                      avatarInitial
                     )}
                   </button>
 
@@ -438,14 +497,35 @@ export default function Navbar() {
                       </div>
                       <div className="p-2 space-y-0.5">
                         <Link 
-                          to={(user.role === 'admin' || user.role === 'admin_limited') ? "/admin" : (user.role === 'professional' ? "/pro-dashboard" : "/dashboard")} 
-                          className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-white/5 rounded-lg transition-colors"
+                          to={primaryDashboardPath} 
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-lg transition-colors"
                         >
                           <Icon icon="solar:user-linear" width="16" height="16" />
-                          <span>Your Profile</span>
+                          <span>Your Dashboard</span>
                         </Link>
+                        {user.hasCompany && (
+                          <Link
+                            to="/company/dashboard"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-lg transition-colors"
+                          >
+                            <Icon icon="solar:buildings-2-linear" width="16" height="16" />
+                            <span>Company Studio</span>
+                          </Link>
+                        )}
+                        {(user.role === 'professional' || user.hasCompany) && (
+                          <Link
+                            to="/pro-dashboard?tab=casting"
+                            onClick={() => setIsUserMenuOpen(false)}
+                            className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-lg transition-colors"
+                          >
+                            <Icon icon="solar:case-minimalistic-linear" width="16" height="16" />
+                            <span>Casting &amp; Crew Calls</span>
+                          </Link>
+                        )}
                         {(user.role === 'admin' || user.role === 'admin_limited') && (
-                          <Link to="/admin" className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/5 rounded-lg transition-colors">
+                          <Link to="/admin" onClick={() => setIsUserMenuOpen(false)} className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/5 rounded-lg transition-colors">
                             <Icon icon="solar:clapperboard-play-linear" width="16" height="16" />
                             <span>Admin Panel</span>
                           </Link>
@@ -499,10 +579,15 @@ export default function Navbar() {
             {/* Top Bar inside Drawer */}
             <div className="p-4 border-b border-border/80 flex items-center justify-between">
               <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center">
-                <img 
-                  src={theme === 'light' ? "/images/MuviDB Brand/Wordmark.svg" : "/images/MuviDB Brand/White Wordmark.svg"}
-                  alt="MuviDB" 
-                  className="h-7 object-contain" 
+                <img
+                  src="/images/MuviDB Brand/Wordmark.svg"
+                  alt="MuviDB"
+                  className="hidden [.light_&]:block h-7 object-contain"
+                />
+                <img
+                  src="/images/MuviDB Brand/White Wordmark.svg"
+                  alt="MuviDB"
+                  className="block [.light_&]:hidden h-7 object-contain"
                 />
               </Link>
               <button
@@ -535,7 +620,10 @@ export default function Navbar() {
                   Primary Channels
                 </p>
                 {primaryLinks.map((link) => {
-                  const isActive = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(`${link.path}/`));
+                  const paths = link.matchPaths || [link.path];
+                  const isActive = paths.some(
+                    (p) => location.pathname === p || (p !== '/' && location.pathname.startsWith(`${p}/`))
+                  );
                   return (
                     <Link
                       key={link.name}

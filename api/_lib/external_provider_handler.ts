@@ -8,9 +8,12 @@ const TMDB_BASE = 'https://api.themoviedb.org/3';
 const YT_ALLOWED = new Set(['search', 'channels', 'videos', 'playlistItems', 'commentThreads']);
 const TMDB_ALLOWED = [
   /^\/search\/movie$/,
+  /^\/search\/tv$/,
   /^\/search\/person$/,
   /^\/discover\/movie$/,
   /^\/movie\/\d+$/,
+  /^\/tv\/\d+$/,
+  /^\/tv\/\d+\/season\/\d+$/,
   /^\/person\/\d+$/,
 ];
 

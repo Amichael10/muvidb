@@ -64,6 +64,39 @@ const handler = createRequestHandler(
 );
 
 const app = express();
+app.use(express.json({ limit: '4mb' }));
+
+const API_ROUTE_HANDLERS = {
+  '/api/marketplace': ['../api/_lib/marketplace_handler.ts', 'handleMarketplace'],
+  '/api/content': ['../api/_lib/content_handler.ts', 'handleContent'],
+  '/api/actor-claims': ['../api/_lib/actor_claims_handler.ts', 'handleActorClaims'],
+  '/api/company-claims': ['../api/_lib/company_claims_handler.ts', 'handleCompanyClaims'],
+  '/api/data': ['../api/data.ts', 'default'],
+  '/api/pro-intel': ['../api/pro-intel.ts', 'default'],
+  '/api/ai': ['../api/ai.ts', 'default'],
+  '/api/media': ['../api/media.ts', 'default'],
+  '/api/person-media': ['../api/_lib/person_media_handler.ts', 'handlePersonMedia'],
+  '/api/external': ['../api/_lib/external_provider_handler.ts', 'handleExternalProvider'],
+  '/api/social': ['../api/social.ts', 'default'],
+};
+
+app.all('/api/:route', async (req, res, next) => {
+  const entry = API_ROUTE_HANDLERS[`/api/${req.params.route}`];
+  if (!entry) return next();
+  try {
+    const mod = await import(entry[0]);
+    const fn = mod[entry[1]] || mod.default;
+    await fn(req, res);
+  } catch (err) {
+    console.error(`[node-server ${req.path}]`, err);
+    if (!res.headersSent) res.status(500).json({ error: err?.message || String(err) });
+  }
+});
+
+app.use('/storage/v1', (req, res) => {
+  const base = (process.env.VITE_SUPABASE_URL || 'https://pkenrmorywmuvnzfoylp.supabase.co').replace(/\/+$/, '');
+  res.redirect(302, `${base}/storage/v1${req.url}`);
+});
 
 app.use(express.static(clientDir, { index: false, maxAge: '1h', immutable: true }));
 

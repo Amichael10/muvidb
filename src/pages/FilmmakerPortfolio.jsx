@@ -188,6 +188,38 @@ const THEME_STYLES = {
     linkCardBg: 'bg-[#151821]/90 border border-white/15 hover:border-white/40 hover:bg-[#1c202c]',
     filmCardBg: 'bg-[#111318]/80 border border-white/10 hover:border-white/25',
   },
+  ivory: {
+    isLight: true,
+    accent: BRAND_ACCENT,
+    hexBg: '#FAF9F6',
+    bg: 'bg-[#FAF9F6]',
+    heroGlow: 'from-[#FF5A1F]/10 via-transparent to-transparent',
+    cardBg: 'bg-white border border-zinc-200 shadow-lg shadow-zinc-200/50',
+    cardHover: 'hover:border-brand/40',
+    accentText: 'text-brand',
+    accentBorder: 'border-brand/30',
+    accentBg: 'bg-brand text-white',
+    badgeTone: 'border-brand/25 bg-brand/10 text-brand',
+    statBorder: 'border-zinc-200 bg-zinc-50',
+    linkCardBg: 'bg-white border border-zinc-200 hover:border-brand/50 hover:bg-zinc-50',
+    filmCardBg: 'bg-white border border-zinc-200 hover:border-brand/40',
+  },
+  paper: {
+    isLight: true,
+    accent: '#111827',
+    hexBg: '#FFFFFF',
+    bg: 'bg-white',
+    heroGlow: 'from-zinc-200/40 via-transparent to-transparent',
+    cardBg: 'bg-zinc-50 border border-zinc-200 shadow-sm',
+    cardHover: 'hover:border-zinc-400',
+    accentText: 'text-zinc-900',
+    accentBorder: 'border-zinc-300',
+    accentBg: 'bg-zinc-900 text-white',
+    badgeTone: 'border-zinc-300 bg-zinc-100 text-zinc-800',
+    statBorder: 'border-zinc-200 bg-zinc-50',
+    linkCardBg: 'bg-white border border-zinc-200 hover:border-zinc-400 hover:bg-zinc-50',
+    filmCardBg: 'bg-white border border-zinc-200 hover:border-zinc-400',
+  },
 };
 
 // Map legacy preset names to canonical themes
@@ -466,18 +498,18 @@ export default function FilmmakerPortfolio() {
   // Not found or error state
   if (error || !data) {
     return (
-      <div className="min-h-screen bg-[#08090b] text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-[#FF5A1F] mb-4">
+      <div className="min-h-screen bg-bg text-text-primary flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-surface border border-border flex items-center justify-center text-brand mb-4">
           <Icon icon="solar:clapperboard-broken" width="32" />
         </div>
-        <h1 className="text-xl font-bold tracking-tight text-zinc-100">Creator Link Not Found</h1>
-        <p className="mt-2 text-sm text-zinc-400 max-w-sm">
+        <h1 className="text-xl font-bold tracking-tight text-text-primary">Creator Link Not Found</h1>
+        <p className="mt-2 text-sm text-text-muted max-w-sm">
           {error || `We couldn't locate an active creator link under @${handle}.`}
         </p>
         <div className="mt-6 flex items-center gap-3">
           <Link
             to="/people"
-            className="rounded-full bg-white/10 px-5 py-2.5 text-xs font-medium text-white hover:bg-white/20 transition"
+            className="rounded-full bg-surface border border-border px-5 py-2.5 text-xs font-medium text-text-primary hover:border-brand/40 transition"
           >
             Browse Practitioners
           </Link>
@@ -715,8 +747,21 @@ export default function FilmmakerPortfolio() {
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} text-white selection:bg-brand selection:text-black font-sans relative overflow-x-hidden`}
-      style={{ '--color-brand': accentColor, '--color-brand-hover': accentColor }}
+      className={`min-h-screen ${theme.bg} ${theme.isLight ? 'light text-zinc-900' : 'text-white'} selection:bg-brand selection:text-black font-sans relative overflow-x-hidden`}
+      style={{
+        '--color-brand': accentColor,
+        '--color-brand-hover': accentColor,
+        ...(theme.isLight
+          ? {
+              '--color-text-primary': '#111827',
+              '--color-text-secondary': '#4B5563',
+              '--color-text-muted': '#6B7280',
+              '--color-surface': '#FFFFFF',
+              '--color-surface-2': '#F4F4F5',
+              '--color-border': 'rgba(17, 24, 39, 0.12)',
+            }
+          : {}),
+      }}
     >
       {/* Top Cinema Skin Backdrop Graphic */}
       {(theme.heroSkin || theme.topSkin) && (
@@ -755,7 +800,7 @@ export default function FilmmakerPortfolio() {
         <header className="flex items-center justify-between py-2">
           <Link to="/" className="flex items-center group select-none">
             <img
-              src="/images/MuviDB Brand/White Wordmark.svg"
+              src={theme.isLight ? '/images/MuviDB Brand/Wordmark.svg' : '/images/MuviDB Brand/White Wordmark.svg'}
               alt="MuviDB - Every Film. Every Credit."
               className="h-7 sm:h-8 object-contain group-hover:opacity-90 transition-opacity"
             />

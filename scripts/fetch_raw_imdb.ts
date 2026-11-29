@@ -9,7 +9,7 @@ const FIRECRAWL_KEY = process.env.FIRECRAWL_API_KEY || process.env.FIRECRAWL_API
 
 async function firecrawl(url: string) {
   console.log('Fetching:', url);
-  const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+  const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${FIRECRAWL_KEY}`,

@@ -80,6 +80,102 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       return res.status(200).send(pdf);
     }
 
+    if (action === 'update-own-profile') {
+      if (!user) return res.status(403).json({ error: 'Authentication required' });
+      const { data: access, error: accessError } = await supabase
+        .from('actor_profile_access')
+        .select('person_id')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle();
+      if (accessError) throw accessError;
+      if (!access?.person_id) return res.status(403).json({ error: 'A verified professional profile is required' });
+
+      const ALLOWED_SELF_FIELDS = new Set([
+        'bio',
+        'known_for_department',
+        'nationality',
+        'birthplace',
+        'date_of_birth',
+        'instagram_url',
+        'twitter_url',
+        'tiktok_url',
+        'facebook_url',
+        'youtube_channel_id',
+        'youtube_handle',
+        'show_in_talents',
+      ]);
+
+      const incoming = req.body?.fields && typeof req.body.fields === 'object' ? req.body.fields : {};
+      const patch: Record<string, any> = {};
+      for (const [k, v] of Object.entries(incoming)) {
+        if (ALLOWED_SELF_FIELDS.has(k)) {
+          if (k === 'show_in_talents') {
+            if (typeof v === 'boolean') patch[k] = v;
+          } else {
+            patch[k] = typeof v === 'string' ? (v.trim() || null) : (v ?? null);
+          }
+        }
+      }
+
+      if (req.body?.representation && typeof req.body.representation === 'object') {
+        const { data: existingPerson } = await supabase
+          .from('people')
+          .select('youtube_stats')
+          .eq('id', access.person_id)
+          .single();
+        const prevStats = (existingPerson?.youtube_stats && typeof existingPerson.youtube_stats === 'object')
+          ? existingPerson.youtube_stats
+          : {};
+        patch.youtube_stats = {
+          ...prevStats,
+          representation: req.body.representation,
+        };
+      }
+
+      const hasAliases = Array.isArray(req.body?.aliases) || typeof req.body?.aliases === 'string';
+      if (Object.keys(patch).length === 0 && !hasAliases) {
+        return res.status(400).json({ error: 'No direct profile fields provided' });
+      }
+
+      if (Object.keys(patch).length > 0) {
+        const { error: updateError } = await supabase
+          .from('people')
+          .update(patch)
+          .eq('id', access.person_id);
+        if (updateError) throw updateError;
+      }
+
+      if (hasAliases) {
+        const rawList = Array.isArray(req.body.aliases)
+          ? req.body.aliases
+          : String(req.body.aliases).split(',');
+        const cleanAliases = Array.from(
+          new Set(
+            rawList
+              .map((a: any) => String(a || '').trim().slice(0, 100))
+              .filter(Boolean)
+          )
+        ).slice(0, 10);
+
+        const { error: delAliasErr } = await supabase
+          .from('person_aliases')
+          .delete()
+          .eq('person_id', access.person_id);
+        if (delAliasErr) throw delAliasErr;
+
+        if (cleanAliases.length > 0) {
+          const { error: insAliasErr } = await supabase
+            .from('person_aliases')
+            .insert(cleanAliases.map((alias) => ({ person_id: access.person_id, alias })));
+          if (insAliasErr) throw insAliasErr;
+        }
+      }
+
+      return res.status(200).json({ ok: true, updated: [...Object.keys(patch), ...(hasAliases ? ['aliases'] : [])] });
+    }
+
     if (action === 'submit-claim') {
       if (!user) return res.status(403).json({ error: 'Authentication required' });
       const personId = String(req.body?.personId || '').trim();

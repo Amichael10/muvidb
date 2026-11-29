@@ -2953,18 +2953,17 @@ export default function AdminFilms() {
                       className="w-full bg-surface-2 border border-border rounded-md px-4 py-2.5 text-sm text-text-primary focus:border-brand focus:ring-4 focus:ring-brand/5 outline-none transition-all"
                     />
                   </div>
-                  {/* Multi-Distribution Companies */}
-                  <div className="col-span-1 md:col-span-2">
-                    <CompanyListEditor
-                      label="Distributor / Distribution Partner"
-                      role="distribution"
-                      companies={distributionCompanies}
-                      onChange={setDistributionCompanies}
-                      placeholder="Search or add distributor (e.g. FilmOne, Corporate Pictures, Cinemax, Nile)..."
-                      addLabel="Add Distributor"
-                    />
-                  </div>
                 </div>
+
+                {/* Multi-Distribution Companies */}
+                <CompanyListEditor
+                  label="Distributor / Distribution Partner"
+                  role="distribution"
+                  companies={distributionCompanies}
+                  onChange={setDistributionCompanies}
+                  placeholder="Search or add distributor (e.g. FilmOne, Corporate Pictures, Cinemax, Nile)..."
+                  addLabel="Add Distributor"
+                />
 
                 {(formData.content_type === 'series' || formData.content_type === 'mini_series' || formData.series_id) && (
                   <div className="rounded-xl border border-border bg-surface-2/40 p-4 space-y-4">

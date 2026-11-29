@@ -30,7 +30,7 @@ async function scrape(url) {
   
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + k, 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, formats: ['markdown'] })

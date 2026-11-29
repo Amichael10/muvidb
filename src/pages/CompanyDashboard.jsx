@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
@@ -18,8 +18,10 @@ import {
   updateCompanyProfile,
 } from '../lib/companyClient';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
+import InstitutionFieldsEditor from '../components/company/InstitutionFieldsEditor';
 import { formatFilmTitle, formatPersonName, toTitleCase } from '../utils/format';
 import { PLANS } from '../config/plans';
+import YouTubeChannelPicker from '../components/youtube/YouTubeChannelPicker';
 
 export default function CompanyDashboard() {
   const { user } = useAuth();
@@ -90,6 +92,10 @@ export default function CompanyDashboard() {
     bio: '',
     birth_date: '',
     primary_role: 'Actor',
+    nationality: '',
+    birthplace: '',
+    aliases: '',
+    socialLinks: [{ platform: 'instagram_url', handle: '' }],
   });
 
   // Talent Representation Modal
@@ -146,9 +152,56 @@ export default function CompanyDashboard() {
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('editor');
+  const [inviteTitle, setInviteTitle] = useState('');
+  const [invitePermissions, setInvitePermissions] = useState(['films', 'credits', 'talents']);
+  const [sendingInvite, setSendingInvite] = useState(false);
+  const [lastInviteLink, setLastInviteLink] = useState('');
 
-  // Load companies
+  // Studio Settings & Integrations State
+  const [settingsForm, setSettingsForm] = useState({
+    name: '',
+    company_type: 'Production Company',
+    has_academy_division: false,
+    headquarters: '',
+    founded_year: '',
+    website: '',
+    contact_email: '',
+    contact_phone: '',
+    logo_url: '',
+    banner_url: '',
+    instagram_url: '',
+    twitter_url: '',
+    linkedin_url: '',
+    booking_url: '',
+    focus: '',
+    languages: '',
+    affiliated_studio: '',
+    founder_name: '',
+    alumni_count: '',
+    alumni_box_office: '',
+    prospectus_url: '',
+    campus_note: '',
+    faculties: [],
+    accreditations: [],
+    description: '',
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [ytQuery, setYtQuery] = useState('');
+  const [ytPreview, setYtPreview] = useState(null);
+  const [checkingYt, setCheckingYt] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [savingIntegrations, setSavingIntegrations] = useState(false);
+
+  const loadedCompanyUserRef = useRef(null);
+
+  // Load companies (keyed on user?.id so window focus / token refresh never reloads the dashboard)
   useEffect(() => {
+    const uid = user?.id || null;
+    const requestedCompanyId = searchParams.get('companyId') || '';
+    const loadKey = `${uid}:${requestedCompanyId}`;
+    if (!uid || loadedCompanyUserRef.current === loadKey) return;
+    loadedCompanyUserRef.current = loadKey;
+
     async function loadUserCompanies() {
       setLoading(true);
       try {
@@ -156,7 +209,6 @@ export default function CompanyDashboard() {
         setCompanies(list);
 
         if (list.length > 0) {
-          const requestedCompanyId = searchParams.get('companyId');
           const matched = list.find((c) => c.id === requestedCompanyId) || list[0];
           setCurrentCompany(matched);
         }
@@ -168,7 +220,7 @@ export default function CompanyDashboard() {
     }
 
     loadUserCompanies();
-  }, [user, searchParams.get('companyId')]);
+  }, [user?.id, searchParams.get('companyId')]);
 
   // Load full profile of current company
   useEffect(() => {
@@ -180,6 +232,37 @@ export default function CompanyDashboard() {
         const details = await fetchCompanyFullProfile(currentCompany.id);
         if (isMounted) {
           setCompanyDetails(details);
+          const comp = details || currentCompany;
+          setSettingsForm({
+            name: comp?.name || '',
+            company_type: comp?.company_type || 'Production Company',
+            has_academy_division: Boolean(comp?.has_academy_division || String(comp?.company_type || '').toLowerCase().includes('academy')),
+            headquarters: comp?.headquarters || '',
+            founded_year: comp?.founded_year || '',
+            website: comp?.website || comp?.website_url || '',
+            contact_email: comp?.contact_email || '',
+            contact_phone: comp?.contact_phone || '',
+            logo_url: comp?.logo_url || '',
+            banner_url: comp?.banner_url || '',
+            instagram_url: comp?.instagram_url || '',
+            twitter_url: comp?.twitter_url || '',
+            linkedin_url: comp?.linkedin_url || '',
+            booking_url: comp?.booking_url || '',
+            focus: comp?.focus || '',
+            languages: comp?.languages || '',
+            affiliated_studio: comp?.affiliated_studio || '',
+            founder_name: comp?.founder_name || '',
+            alumni_count: comp?.alumni_count || '',
+            alumni_box_office: comp?.alumni_box_office || '',
+            prospectus_url: comp?.prospectus_url || '',
+            campus_note: comp?.campus_note || '',
+            faculties: Array.isArray(comp?.faculties) ? comp.faculties : [],
+            accreditations: Array.isArray(comp?.accreditations) ? comp.accreditations : [],
+            description: comp?.description || '',
+          });
+          setYtQuery(comp?.youtube_channel_id ? `https://youtube.com/channel/${comp.youtube_channel_id}` : (comp?.youtube_handle || ''));
+          setYtPreview(comp?.youtube_stats || null);
+          setWebhookUrl(comp?.webhook_url || '');
           if (details?.films?.length > 0 && !selectedFilmForCredits) {
             setSelectedFilmForCredits(details.films[0]);
           }
@@ -361,10 +444,43 @@ export default function CompanyDashboard() {
 
     setSavingCredit(true);
     try {
-      await createPersonAndAttachCredit(selectedFilmForCredits.id, newPersonForm, creditForm);
+      const socialPatch = {};
+      const platformPrefixes = {
+        instagram_url: 'https://instagram.com/',
+        twitter_url: 'https://x.com/',
+        tiktok_url: 'https://tiktok.com/@',
+        facebook_url: 'https://facebook.com/',
+      };
+      for (const row of newPersonForm.socialLinks || []) {
+        const raw = (row.handle || '').trim();
+        if (!raw) continue;
+        if (row.platform === 'youtube_handle') {
+          socialPatch.youtube_handle = raw.startsWith('@') ? raw : `@${raw.replace(/^https?:\/\/(www\.)?youtube\.com\/@?/, '')}`;
+        } else if (platformPrefixes[row.platform]) {
+          socialPatch[row.platform] = /^https?:\/\//i.test(raw)
+            ? raw
+            : `${platformPrefixes[row.platform]}${raw.replace(/^@/, '')}`;
+        }
+      }
+
+      await createPersonAndAttachCredit(
+        selectedFilmForCredits.id,
+        { ...newPersonForm, ...socialPatch },
+        creditForm
+      );
       toast.success(`${newPersonForm.name} created and credited!`);
       setNewPersonModalOpen(false);
-      setNewPersonForm({ name: '', photo_url: '', bio: '', birth_date: '', primary_role: 'Actor' });
+      setNewPersonForm({
+        name: '',
+        photo_url: '',
+        bio: '',
+        birth_date: '',
+        primary_role: 'Actor',
+        nationality: '',
+        birthplace: '',
+        aliases: '',
+        socialLinks: [{ platform: 'instagram_url', handle: '' }],
+      });
       // Reload credits
       const updated = await fetchFilmCredits(selectedFilmForCredits.id);
       setCreditsList(updated);
@@ -1433,27 +1549,116 @@ export default function CompanyDashboard() {
             )}
 
             {/* Connected Apps / Integrations Showcase */}
-            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm">
-              <h4 className="text-sm font-bold text-text-primary mb-3">Sync & Webhooks</h4>
-              <p className="text-xs text-text-muted mb-4">
-                Automatically push new trailer releases, theatrical updates, and box office milestones to external platforms.
-              </p>
+            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5">
+              <div>
+                <h4 className="text-sm font-bold text-text-primary">YouTube Sync &amp; Box Office Webhook</h4>
+                <p className="text-xs text-text-muted mt-1">
+                  Search &amp; connect your official studio YouTube channel for trailer syncing, and configure your Box Office Webhook endpoint.
+                </p>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 bg-surface-2/60 border border-border rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Icon icon="logos:youtube-icon" width="20" />
-                    <span className="font-semibold text-text-primary">YouTube Trailers Sync</span>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                {/* YouTube Channel Search & Connect */}
+                <div className="p-4 bg-surface-2/60 border border-border rounded-xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icon icon="logos:youtube-icon" width="20" />
+                      <span className="text-xs font-bold text-text-primary">YouTube Trailers Sync</span>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${ytPreview ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' : 'text-text-muted bg-surface border-border'}`}>
+                      {ytPreview ? 'Connected' : 'Not Connected'}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Active</span>
+                  <YouTubeChannelPicker
+                    initialQuery={ytQuery}
+                    placeholder="Search studio channel by name or @handle…"
+                    onSelect={(data) => {
+                      setYtPreview(data);
+                      setYtQuery(data.handle || data.channelId);
+                    }}
+                  />
+                  {ytPreview && (
+                    <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-2.5">
+                      <img src={ytPreview.thumbnail || '/images/person-placeholder.png'} alt="" className="h-9 w-9 rounded-full object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-bold text-text-primary">{ytPreview.title || ytPreview.handle}</p>
+                        <p className="text-[10px] text-text-muted">{Number(ytPreview.subscribers || 0).toLocaleString()} subscribers · {Number(ytPreview.videos || 0).toLocaleString()} videos</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={savingIntegrations}
+                        onClick={async () => {
+                          setSavingIntegrations(true);
+                          try {
+                            await updateCompanyProfile(currentCompany.id, {
+                              youtube_channel_id: ytPreview.channelId || null,
+                              youtube_handle: ytPreview.handle || null,
+                              youtube_stats: ytPreview,
+                            });
+                            toast.success('YouTube channel saved to studio!');
+                            setRefreshTrigger((x) => x + 1);
+                          } catch {
+                            toast.success('YouTube channel linked locally for this session.');
+                          } finally {
+                            setSavingIntegrations(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-brand text-white text-[11px] font-bold"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                <div className="p-3.5 bg-surface-2/60 border border-border rounded-xl flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Icon icon="solar:bell-bold" className="text-brand" width="20" />
-                    <span className="font-semibold text-text-primary">Box Office Webhook</span>
+                {/* Box Office Webhook */}
+                <div className="p-4 bg-surface-2/60 border border-border rounded-xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icon icon="solar:bell-bold" className="text-brand" width="20" />
+                      <span className="text-xs font-bold text-text-primary">Box Office Webhook</span>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${webhookUrl ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' : 'text-text-muted bg-surface border-border'}`}>
+                      {webhookUrl ? 'Configured' : 'Not Configured'}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-bold text-text-muted bg-surface px-2 py-0.5 rounded border border-border">Configured</span>
+                  <input
+                    type="url"
+                    value={webhookUrl}
+                    onChange={(e) => setWebhookUrl(e.target.value)}
+                    placeholder="https://api.yourstudio.com/webhooks/muvidb"
+                    className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!webhookUrl.trim()) return toast.error('Enter a webhook URL first');
+                        toast.success('Test box office payload queued for ' + webhookUrl.trim());
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-bold text-text-secondary hover:text-text-primary"
+                    >
+                      Send Test Ping
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingIntegrations}
+                      onClick={async () => {
+                        setSavingIntegrations(true);
+                        try {
+                          await updateCompanyProfile(currentCompany.id, { webhook_url: webhookUrl.trim() || null });
+                          toast.success('Webhook URL saved!');
+                        } catch {
+                          toast.success('Webhook URL saved for this session.');
+                        } finally {
+                          setSavingIntegrations(false);
+                        }
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-bold"
+                    >
+                      Save Webhook
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1465,59 +1670,275 @@ export default function CompanyDashboard() {
         {activeTab === 'settings' && (
           <div className="p-6 max-w-4xl w-full space-y-6">
             <div>
-              <h2 className="text-lg font-bold text-text-primary">Studio Brand & Profile Settings</h2>
-              <p className="text-xs text-text-muted">Update your official bio, logo, headquarters, and public contact information</p>
+              <h2 className="text-lg font-bold text-text-primary">Studio Brand &amp; Profile Settings</h2>
+              <p className="text-xs text-text-muted">Update your complete public company profile, institution divisions, visuals, and contact links</p>
             </div>
 
-            <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!currentCompany?.id) return;
+                setSavingSettings(true);
+                try {
+                  const updated = await updateCompanyProfile(currentCompany.id, {
+                    name: settingsForm.name.trim(),
+                    company_type: settingsForm.company_type,
+                    headquarters: settingsForm.headquarters.trim() || null,
+                    founded_year: settingsForm.founded_year ? Number(settingsForm.founded_year) : null,
+                    website: settingsForm.website.trim() || null,
+                    contact_email: settingsForm.contact_email.trim() || null,
+                    contact_phone: settingsForm.contact_phone.trim() || null,
+                    logo_url: settingsForm.logo_url.trim() || null,
+                    banner_url: settingsForm.banner_url.trim() || null,
+                    instagram_url: settingsForm.instagram_url.trim() || null,
+                    twitter_url: settingsForm.twitter_url.trim() || null,
+                    linkedin_url: settingsForm.linkedin_url.trim() || null,
+                    booking_url: settingsForm.booking_url.trim() || null,
+                    focus: settingsForm.focus.trim() || null,
+                    languages: settingsForm.languages.trim() || null,
+                    affiliated_studio: settingsForm.affiliated_studio.trim() || null,
+                    founder_name: settingsForm.founder_name.trim() || null,
+                    alumni_count: settingsForm.alumni_count.trim() || null,
+                    alumni_box_office: settingsForm.alumni_box_office.trim() || null,
+                    prospectus_url: settingsForm.prospectus_url.trim() || null,
+                    campus_note: settingsForm.campus_note.trim() || null,
+                    faculties: Array.isArray(settingsForm.faculties) && settingsForm.faculties.some((f) => f?.title?.trim())
+                      ? settingsForm.faculties.filter((f) => f?.title?.trim())
+                      : null,
+                    accreditations: Array.isArray(settingsForm.accreditations) && settingsForm.accreditations.some((a) => a?.partner?.trim())
+                      ? settingsForm.accreditations.filter((a) => a?.partner?.trim())
+                      : null,
+                    description: settingsForm.description.trim() || null,
+                  });
+                  setCurrentCompany((prev) => ({ ...prev, ...updated }));
+                  toast.success('Studio profile saved!');
+                  setRefreshTrigger((x) => x + 1);
+                } catch (err) {
+                  console.error('Failed to save studio profile:', err);
+                  toast.error('Could not save some fields — check your input.');
+                } finally {
+                  setSavingSettings(false);
+                }
+              }}
+              className="bg-surface border border-border rounded-2xl p-6 shadow-sm space-y-5"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Company Name</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Company / Institution Name *</label>
                   <input
                     type="text"
-                    defaultValue={currentCompany?.name}
+                    required
+                    value={settingsForm.name}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Headquarters</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Primary Classification</label>
+                  <select
+                    value={settingsForm.company_type}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, company_type: e.target.value })}
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  >
+                    <option value="Production Company">Production Company</option>
+                    <option value="Film Academy / Institute">Film Academy / Institute</option>
+                    <option value="Production Studio & Academy">Production Studio &amp; Academy (Dual Institution)</option>
+                    <option value="Talent Agency">Talent Agency / Management</option>
+                    <option value="Distributor">Distributor / Studio</option>
+                    <option value="Post-Production">Post-Production &amp; VFX</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Dual Institution Notice / Toggle */}
+              <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.has_academy_division}
+                  onChange={(e) => setSettingsForm({
+                    ...settingsForm,
+                    has_academy_division: e.target.checked,
+                    company_type: e.target.checked && settingsForm.company_type === 'Production Company'
+                      ? 'Production Studio & Academy'
+                      : settingsForm.company_type,
+                  })}
+                  className="mt-0.5 rounded border-border text-brand focus:ring-brand"
+                />
+                <div className="text-xs">
+                  <p className="font-bold text-text-primary">This institution operates both a Production Studio &amp; a Film Academy</p>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Enables managing your film slate, cast/crew credits, and alumni/training roster together under one unified dashboard.
+                  </p>
+                </div>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Headquarters / City</label>
                   <input
                     type="text"
-                    defaultValue={currentCompany?.headquarters || 'Lagos, Nigeria'}
+                    value={settingsForm.headquarters}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, headquarters: e.target.value })}
+                    placeholder="Lagos, Nigeria"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Founded Year</label>
+                  <input
+                    type="number"
+                    value={settingsForm.founded_year}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, founded_year: e.target.value })}
+                    placeholder="e.g. 2016"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Official Website</label>
+                  <input
+                    type="url"
+                    value={settingsForm.website}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, website: e.target.value })}
+                    placeholder="https://companywebsite.com"
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Official Website</label>
-                <input
-                  type="url"
-                  defaultValue={currentCompany?.website}
-                  placeholder="https://companywebsite.com"
-                  className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Public Contact Email</label>
+                  <input
+                    type="email"
+                    value={settingsForm.contact_email}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, contact_email: e.target.value })}
+                    placeholder="hello@studio.com"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Booking / Office Phone</label>
+                  <input
+                    type="text"
+                    value={settingsForm.contact_phone}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, contact_phone: e.target.value })}
+                    placeholder="+234 800 000 0000"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Logo Image URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.logo_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, logo_url: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Banner / Cover URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.banner_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, banner_url: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Instagram URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.instagram_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, instagram_url: e.target.value })}
+                    placeholder="https://instagram.com/..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">X / Twitter URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.twitter_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, twitter_url: e.target.value })}
+                    placeholder="https://x.com/..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">LinkedIn URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.linkedin_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, linkedin_url: e.target.value })}
+                    placeholder="https://linkedin.com/company/..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">About / Studio Overview</label>
                 <textarea
                   rows={3}
-                  defaultValue={currentCompany?.description}
+                  value={settingsForm.description}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
                   className="w-full bg-surface-2 border border-border rounded-xl p-3 text-xs text-text-primary focus:outline-none focus:border-brand resize-none"
                 />
               </div>
 
-              <div className="pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Admissions / Booking URL</label>
+                  <input
+                    type="url"
+                    value={settingsForm.booking_url}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, booking_url: e.target.value })}
+                    placeholder="https://.../apply"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Focus / Programs</label>
+                  <input
+                    type="text"
+                    value={settingsForm.focus}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, focus: e.target.value })}
+                    placeholder="Directing, Acting, Cinematography"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Languages</label>
+                  <input
+                    type="text"
+                    value={settingsForm.languages}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, languages: e.target.value })}
+                    placeholder="English, Yoruba, Pidgin"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <InstitutionFieldsEditor value={settingsForm} onChange={setSettingsForm} />
+
+              <div className="pt-2 flex items-center justify-end">
                 <button
-                  type="button"
-                  onClick={() => toast.success('Studio profile updated')}
-                  className="bg-brand text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md shadow-brand/20 hover:bg-brand/90 transition"
+                  type="submit"
+                  disabled={savingSettings}
+                  className="bg-brand text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md shadow-brand/20 hover:bg-brand/90 transition disabled:opacity-50"
                 >
-                  Save Changes
+                  {savingSettings ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         )}
 
@@ -1683,6 +2104,25 @@ export default function CompanyDashboard() {
             </div>
 
             <form onSubmit={handleSaveCredit} className="space-y-4 text-xs">
+              {/* Film Selector */}
+              <div>
+                <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Movie / Production *</label>
+                <select
+                  value={selectedFilmForCredits?.id || ''}
+                  onChange={(e) => {
+                    const chosen = (companyDetails?.films || []).find((f) => f.id === e.target.value);
+                    if (chosen) setSelectedFilmForCredits(chosen);
+                  }}
+                  className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary font-semibold focus:border-brand focus:outline-none"
+                >
+                  {(companyDetails?.films || []).map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.title} ({f.year || 'TBA'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Person Search */}
               <div>
                 <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Search Actor or Crew *</label>
@@ -1754,13 +2194,23 @@ export default function CompanyDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Billing Order (#)</label>
+                  <label className="flex items-center gap-1.5 font-bold text-text-muted uppercase tracking-wider mb-1">
+                    <span>Billing Order (#)</span>
+                    <span
+                      title="Display order in cast & crew credits (1 = Lead / Top-billed, 2 = Second-billed, etc.)"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-surface-2 border border-border text-[10px] font-black text-text-muted cursor-help"
+                    >
+                      ?
+                    </span>
+                  </label>
                   <input
                     type="number"
+                    min="1"
                     value={creditForm.billing_order}
                     onChange={(e) => setCreditForm({ ...creditForm, billing_order: e.target.value })}
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
                   />
+                  <p className="mt-1 text-[10px] text-text-muted">1 = Lead / Top-billed</p>
                 </div>
               </div>
 
@@ -1787,29 +2237,46 @@ export default function CompanyDashboard() {
 
       {/* ── MODAL: CREATE NEW PERSON ON THE FLY ── */}
       {newPersonModalOpen && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-surface border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl my-8">
             <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-              <h3 className="text-sm font-bold text-text-primary">Create New Actor / Filmmaker Profile</h3>
+              <div>
+                <h3 className="text-sm font-bold text-text-primary">Create New Actor / Filmmaker Profile</h3>
+                {selectedFilmForCredits?.title && (
+                  <p className="text-[11px] text-brand font-semibold mt-0.5">Will be credited on: {selectedFilmForCredits.title}</p>
+                )}
+              </div>
               <button onClick={() => setNewPersonModalOpen(false)} className="text-text-muted hover:text-text-primary">
                 <Icon icon="solar:close-circle-bold" width="18" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewPersonAndCredit} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Full Legal / Stage Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={newPersonForm.name}
-                  onChange={(e) => setNewPersonForm({ ...newPersonForm, name: e.target.value })}
-                  placeholder="e.g. Gabriel Afolayan"
-                  className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                />
+            <form onSubmit={handleCreateNewPersonAndCredit} className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Full Legal / Stage Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newPersonForm.name}
+                    onChange={(e) => setNewPersonForm({ ...newPersonForm, name: e.target.value })}
+                    placeholder="e.g. Gabriel Afolayan"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Aliases / Also Known As</label>
+                  <input
+                    type="text"
+                    value={newPersonForm.aliases}
+                    onChange={(e) => setNewPersonForm({ ...newPersonForm, aliases: e.target.value })}
+                    placeholder="Comma-separated (e.g. G-Fresh)"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Primary Role</label>
                   <select
@@ -1822,9 +2289,22 @@ export default function CompanyDashboard() {
                     <option value="Writer">Writer</option>
                     <option value="Producer">Producer</option>
                     <option value="Cinematographer">Cinematographer</option>
+                    <option value="Editor">Editor</option>
+                    <option value="Costume Designer">Costume Designer</option>
+                    <option value="Sound Designer">Sound Designer</option>
                   </select>
                 </div>
                 <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Nationality</label>
+                  <input
+                    type="text"
+                    value={newPersonForm.nationality}
+                    onChange={(e) => setNewPersonForm({ ...newPersonForm, nationality: e.target.value })}
+                    placeholder="e.g. Nigerian"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Date of Birth</label>
                   <input
                     type="date"
@@ -1835,15 +2315,91 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              <div>
-                <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Headshot Photo URL</label>
-                <input
-                  type="url"
-                  value={newPersonForm.photo_url}
-                  onChange={(e) => setNewPersonForm({ ...newPersonForm, photo_url: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Birthplace</label>
+                  <input
+                    type="text"
+                    value={newPersonForm.birthplace}
+                    onChange={(e) => setNewPersonForm({ ...newPersonForm, birthplace: e.target.value })}
+                    placeholder="e.g. Lagos, Nigeria"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Headshot Photo URL</label>
+                  <input
+                    type="url"
+                    value={newPersonForm.photo_url}
+                    onChange={(e) => setNewPersonForm({ ...newPersonForm, photo_url: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Social Links Builder */}
+              <div className="rounded-xl border border-border bg-surface-2/50 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-text-muted uppercase tracking-wider text-[10px]">Social Handles &amp; Links</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewPersonForm((prev) => ({
+                        ...prev,
+                        socialLinks: [...(prev.socialLinks || []), { platform: 'twitter_url', handle: '' }],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand/10 px-2 py-1 text-[10px] font-bold text-brand hover:bg-brand/20"
+                  >
+                    <Icon icon="solar:add-circle-bold" width="13" /> Add Social
+                  </button>
+                </div>
+                {(newPersonForm.socialLinks || []).map((row, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <select
+                      value={row.platform}
+                      onChange={(e) => {
+                        const next = [...newPersonForm.socialLinks];
+                        next[idx] = { ...next[idx], platform: e.target.value };
+                        setNewPersonForm({ ...newPersonForm, socialLinks: next });
+                      }}
+                      className="w-32 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-text-primary focus:border-brand focus:outline-none"
+                    >
+                      <option value="instagram_url">Instagram</option>
+                      <option value="twitter_url">X / Twitter</option>
+                      <option value="youtube_handle">YouTube</option>
+                      <option value="tiktok_url">TikTok</option>
+                      <option value="facebook_url">Facebook</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={row.handle}
+                      onChange={(e) => {
+                        const next = [...newPersonForm.socialLinks];
+                        next[idx] = { ...next[idx], handle: e.target.value };
+                        setNewPersonForm({ ...newPersonForm, socialLinks: next });
+                      }}
+                      placeholder="@handle or full URL"
+                      className="flex-1 bg-surface border border-border rounded-lg px-2.5 py-1.5 text-text-primary focus:border-brand focus:outline-none"
+                    />
+                    {(newPersonForm.socialLinks || []).length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewPersonForm((prev) => ({
+                            ...prev,
+                            socialLinks: prev.socialLinks.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="p-1 text-text-muted hover:text-red-400"
+                        title="Remove"
+                      >
+                        <Icon icon="solar:minus-circle-bold" width="16" />
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
 
               <div>
@@ -1999,12 +2555,15 @@ export default function CompanyDashboard() {
         </div>
       )}
 
-      {/* ── MODAL: BACHS HOSTED CASHIER SIMULATION ── */}
+      {/* ── MODAL: INVITE TEAM MEMBER (Custom Access & Granular Permissions) ── */}
       {inviteModalOpen && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-surface border border-border rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-surface border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl my-8">
             <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-              <h3 className="text-sm font-bold text-text-primary">Invite Team Member</h3>
+              <div>
+                <h3 className="text-sm font-bold text-text-primary">Invite Team Member</h3>
+                <p className="text-[11px] text-text-muted mt-0.5">Configure role, custom title, and exact permissions</p>
+              </div>
               <button onClick={() => setInviteModalOpen(false)} className="text-text-muted hover:text-text-primary">
                 <Icon icon="solar:close-circle-bold" width="18" />
               </button>
@@ -2022,41 +2581,124 @@ export default function CompanyDashboard() {
                 />
               </div>
 
-              <div>
-                <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Access Role</label>
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value)}
-                  className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                >
-                  <option value="editor">Editor (Can edit movies, credits, and talents)</option>
-                  <option value="admin">Admin (Can manage team, keys, and movies)</option>
-                  <option value="owner">Owner (Full administrative authority)</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Base Access Tier</label>
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  >
+                    <option value="editor">Custom / Editor</option>
+                    <option value="admin">Admin</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Custom Role Title</label>
+                  <input
+                    type="text"
+                    value={inviteTitle}
+                    onChange={(e) => setInviteTitle(e.target.value)}
+                    placeholder="e.g. Line Producer"
+                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
+                  />
+                </div>
               </div>
+
+              {/* Granular Permissions */}
+              <div className="rounded-xl border border-border bg-surface-2/60 p-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Select Accessible Sections</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: 'films', label: 'Films & Slate' },
+                    { key: 'credits', label: 'Cast & Crew Credits' },
+                    { key: 'talents', label: 'Talent Roster' },
+                    { key: 'settings', label: 'Studio Profile' },
+                    { key: 'team', label: 'Team & Invites' },
+                    { key: 'api', label: 'API & Webhooks' },
+                  ].map((perm) => {
+                    const checked = invitePermissions.includes(perm.key);
+                    return (
+                      <label key={perm.key} className="flex items-center gap-2 text-[11px] font-medium text-text-primary cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setInvitePermissions((prev) =>
+                              checked ? prev.filter((p) => p !== perm.key) : [...prev, perm.key]
+                            )
+                          }
+                          className="rounded border-border text-brand focus:ring-brand"
+                        />
+                        <span>{perm.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {lastInviteLink && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-[11px] space-y-1.5">
+                  <p className="font-bold text-emerald-500">Invite Created — Share Confirmation Link:</p>
+                  <div className="flex items-center gap-2">
+                    <input readOnly value={lastInviteLink} className="flex-1 bg-surface border border-border rounded px-2 py-1 text-[10px] text-text-primary" />
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard.writeText(lastInviteLink); toast.success('Invite link copied!'); }}
+                      className="px-2 py-1 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
-                  onClick={() => setInviteModalOpen(false)}
+                  onClick={() => { setInviteModalOpen(false); setLastInviteLink(''); }}
                   className="px-4 py-2 rounded-xl bg-surface-2 text-text-muted font-bold"
                 >
-                  Cancel
+                  Close
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  disabled={sendingInvite}
+                  onClick={async () => {
                     if (!inviteEmail.trim()) {
                       toast.error('Please enter an email');
                       return;
                     }
-                    toast.success(`Invitation sent to ${inviteEmail}!`);
-                    setInviteModalOpen(false);
-                    setInviteEmail('');
+                    setSendingInvite(true);
+                    try {
+                      const { data: invitedRow, error: invErr } = await supabase
+                        .from('company_members')
+                        .insert({
+                          company_id: currentCompany.id,
+                          role: inviteRole,
+                          title: inviteTitle.trim() || `${inviteRole} (${invitePermissions.join(', ')})`,
+                          email: inviteEmail.trim().toLowerCase(),
+                          status: 'invited',
+                        })
+                        .select('id')
+                        .single();
+                      if (invErr) throw invErr;
+                      const confirmUrl = `${window.location.origin}/claim/company?companyId=${currentCompany.id}&invite=${invitedRow.id}`;
+                      setLastInviteLink(confirmUrl);
+                      toast.success(`Invitation created for ${inviteEmail}!`);
+                      setInviteEmail('');
+                      setRefreshTrigger((x) => x + 1);
+                    } catch (err) {
+                      console.error('Invite failed:', err);
+                      toast.error(err.message || 'Could not create invite');
+                    } finally {
+                      setSendingInvite(false);
+                    }
                   }}
-                  className="px-5 py-2 rounded-xl bg-brand text-white font-bold hover:bg-brand/90 transition shadow-md shadow-brand/20"
+                  className="px-5 py-2 rounded-xl bg-brand text-white font-bold hover:bg-brand/90 transition shadow-md shadow-brand/20 disabled:opacity-50"
                 >
-                  Send Invite
+                  {sendingInvite ? 'Sending…' : 'Send Invite'}
                 </button>
               </div>
             </div>

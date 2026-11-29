@@ -176,6 +176,16 @@
     overflow-x: hidden;
   }
 
+  select {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-2);
+  }
+
+  select option {
+    color: var(--color-text-primary);
+    background-color: var(--color-surface);
+  }
+
   /* Fix for Lenis smooth scrolling */
   html.lenis,
   html.lenis body {
@@ -923,4 +933,73 @@
     -ms-overflow-style: none !important;
     scrollbar-width: none !important;
   }
+
+  /* Home Command Hero Theme Tokens (CSS-driven so SSR & Client never mismatch) */
+  .hero-scrim-v {
+    background: linear-gradient(to top, #080A0D 0%, rgba(8, 10, 13, 0.78) 50%, rgba(8, 10, 13, 0.15) 100%);
+  }
+  .hero-scrim-h {
+    background: linear-gradient(to right, rgba(8, 10, 13, 0.90) 0%, rgba(8, 10, 13, 0.42) 50%, rgba(8, 10, 13, 0.30) 100%);
+  }
+  .hero-panel {
+    background: rgba(0, 0, 0, 0.62);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  .hero-card-active {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .hero-card-idle:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .hero-secondary-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.20);
+    color: #FFFFFF;
+  }
+  .hero-secondary-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .hero-title { color: #FFFFFF; }
+  .hero-synopsis { color: rgba(255, 255, 255, 0.82); }
+  .hero-meta { color: rgba(255, 255, 255, 0.80); }
+  .hero-panel-heading { color: rgba(255, 255, 255, 0.65); }
+  .hero-panel-sub { color: rgba(255, 255, 255, 0.55); }
+
+  .light .hero-scrim-v {
+    background: linear-gradient(to top, #F9FAFB 0%, rgba(249, 250, 251, 0.88) 52%, rgba(249, 250, 251, 0.28) 100%);
+  }
+  .light .hero-scrim-h {
+    background: linear-gradient(to right, rgba(249, 250, 251, 0.94) 0%, rgba(249, 250, 251, 0.58) 55%, rgba(249, 250, 251, 0.28) 100%);
+  }
+  .light .hero-panel {
+    background: rgba(255, 255, 255, 0.90);
+    border-color: rgba(17, 24, 39, 0.14);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+  .light .hero-card-active {
+    background: #F3F4F6;
+    border-color: rgba(17, 24, 39, 0.16);
+  }
+  .light .hero-card-idle:hover {
+    background: rgba(243, 244, 246, 0.85);
+  }
+  .light .hero-secondary-btn {
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(17, 24, 39, 0.18);
+    color: #111827;
+  }
+  .light .hero-secondary-btn:hover {
+    background: #F3F4F6;
+  }
+  .light .hero-title { color: #111827; }
+  .light .hero-synopsis { color: #374151; }
+  .light .hero-meta { color: #4B5563; }
+  .light .hero-panel-heading { color: #4B5563; }
+  .light .hero-panel-sub { color: #6B7280; }
+}
+
+/* Prevent accidental horizontal page wobble on mobile while preserving sticky headers */
+html, body {
+  overflow-x: clip;
 }

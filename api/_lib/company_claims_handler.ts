@@ -47,6 +47,7 @@ export async function handleCompanyClaims(req: VercelRequest, res: VercelRespons
 
       const {
         companyId,
+        newCompany,
         officialRole = 'Representative',
         verificationMethod = 'work_email',
         workEmail,
@@ -54,19 +55,52 @@ export async function handleCompanyClaims(req: VercelRequest, res: VercelRespons
         notes = '',
       } = req.body;
 
-      if (!companyId) {
-        return res.status(400).json({ error: 'companyId is required.' });
+      let targetCompanyId = companyId;
+      let company: any = null;
+
+      if (!targetCompanyId && newCompany?.name) {
+        const cleanName = String(newCompany.name).trim().slice(0, 160);
+        const baseSlug = cleanName
+          .toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/[\s_-]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'studio';
+        const uniqueSlug = `${baseSlug}-${Date.now().toString(36).slice(-4)}`;
+        const { data: createdCompany, error: createErr } = await supabase
+          .from('companies')
+          .insert({
+            name: cleanName,
+            slug: uniqueSlug,
+            company_type: String(newCompany.company_type || 'Production Company').trim(),
+            headquarters: newCompany.headquarters ? String(newCompany.headquarters).trim() : null,
+            website: newCompany.website ? String(newCompany.website).trim() : null,
+            description: newCompany.description ? String(newCompany.description).trim() : null,
+            claimed: false,
+            verified: false,
+          })
+          .select('id, name, slug, claimed, verified')
+          .single();
+        if (createErr) throw createErr;
+        company = createdCompany;
+        targetCompanyId = createdCompany.id;
+      }
+
+      if (!targetCompanyId) {
+        return res.status(400).json({ error: 'Please select an existing company or enter details for a new company.' });
       }
 
       // Check if company exists and is already claimed
-      const { data: company, error: companyError } = await supabase
-        .from('companies')
-        .select('id, name, slug, claimed, verified')
-        .eq('id', companyId)
-        .single();
+      if (!company) {
+        const { data: foundCompany, error: companyError } = await supabase
+          .from('companies')
+          .select('id, name, slug, claimed, verified')
+          .eq('id', targetCompanyId)
+          .single();
 
-      if (companyError || !company) {
-        return res.status(404).json({ error: 'Company not found.' });
+        if (companyError || !foundCompany) {
+          return res.status(404).json({ error: 'Company not found.' });
+        }
+        company = foundCompany;
       }
 
       if (company.claimed) {
@@ -79,7 +113,7 @@ export async function handleCompanyClaims(req: VercelRequest, res: VercelRespons
       const { data: existingClaim } = await supabase
         .from('company_claims')
         .select('id, status, claim_code, verification_method')
-        .eq('company_id', companyId)
+        .eq('company_id', targetCompanyId)
         .eq('user_id', user.id)
         .eq('status', 'pending')
         .maybeSingle();
@@ -99,7 +133,7 @@ export async function handleCompanyClaims(req: VercelRequest, res: VercelRespons
       const { data: newClaim, error: insertError } = await supabase
         .from('company_claims')
         .insert({
-          company_id: companyId,
+          company_id: targetCompanyId,
           user_id: user.id,
           work_email: finalWorkEmail,
           official_role: officialRole,

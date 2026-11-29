@@ -16,7 +16,7 @@ async function scrapeWithFirecrawl(url) {
   keyIdx++;
   
   try {
-    const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+    const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + k, 'Content-Type': 'application/json' },
       body: JSON.stringify({

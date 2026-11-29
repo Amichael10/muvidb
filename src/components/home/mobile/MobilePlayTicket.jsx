@@ -53,8 +53,8 @@ export default function MobilePlayTicket({ upcomingPlays = [], isLoading = false
               </div>
 
               {/* Perforated Notch Visuals */}
-              <div className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-[#0B0D10] border border-border/80" />
-              <div className="absolute -bottom-2 -right-2 w-4 h-4 rounded-full bg-[#0B0D10] border border-border/80" />
+              <div className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-bg border border-border/80" />
+              <div className="absolute -bottom-2 -right-2 w-4 h-4 rounded-full bg-bg border border-border/80" />
             </div>
 
             {/* Right Ticket Body */}

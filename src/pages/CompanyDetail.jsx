@@ -117,15 +117,11 @@ export default function CompanyDetail() {
           if (lowerSlug.includes('toyin') || lowerSlug.includes('tafa') || nameLower.includes('toyin')) {
             resolvedComp.founder_name = resolvedComp.founder_name || 'Toyin Abraham Ajeyemi';
             resolvedComp.founder_role = resolvedComp.founder_role || 'Founder, Superstar Actress & Master Coach';
-            resolvedComp.alumni_count = resolvedComp.alumni_count || '650+ Trained Talents';
-            resolvedComp.alumni_box_office = resolvedComp.alumni_box_office || '₦1.2B Tracked In-House Slate';
             resolvedComp.has_production_slate = true;
             resolvedComp.instagram_url = resolvedComp.instagram_url || 'https://www.instagram.com/toyin_abraham';
             resolvedComp.contact_email = resolvedComp.contact_email || 'admissions@toyinabrahamfilmacademy.com';
             resolvedComp.contact_phone = resolvedComp.contact_phone || '+234 810 000 8232';
-            resolvedComp.website = null; // No standalone web portal, use Direct Admissions Desk
-            resolvedComp.logo_url = 'https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/e175f93a-31ec-44b6-93a7-b31b42f183f8.webp';
-            resolvedComp.banner_url = '/images/academy-placeholder.svg';
+            resolvedComp.logo_url = resolvedComp.logo_url || 'https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/e175f93a-31ec-44b6-93a7-b31b42f183f8.webp';
             resolvedComp.description =
               resolvedComp.description && resolvedComp.description.length > 5
                 ? resolvedComp.description
@@ -133,19 +129,15 @@ export default function CompanyDetail() {
           } else if (lowerSlug.includes('kap') || nameLower.includes('kap')) {
             resolvedComp.founder_name = resolvedComp.founder_name || 'Kunle Afolayan';
             resolvedComp.founder_role = resolvedComp.founder_role || 'Founder & Principal Director';
-            resolvedComp.alumni_count = resolvedComp.alumni_count || '1,200+ Fellows';
-            resolvedComp.alumni_box_office = resolvedComp.alumni_box_office || '₦2.1B Collaborative Slate';
-            resolvedComp.logo_url = '/media/kap/kap_about.png';
-            resolvedComp.banner_url = '/media/kap/kap_campus_1.jpg';
-            resolvedComp.website = 'https://kapfilmandtelevisionacademy.com';
-            resolvedComp.affiliated_studio = 'Golden Effects Pictures';
+            resolvedComp.logo_url = resolvedComp.logo_url || '/media/kap/kap_about.png';
+            resolvedComp.banner_url = resolvedComp.banner_url || '/media/kap/kap_campus_1.jpg';
+            resolvedComp.website = resolvedComp.website || 'https://kapfilmandtelevisionacademy.com';
+            resolvedComp.affiliated_studio = resolvedComp.affiliated_studio || 'Golden Effects Pictures';
           } else if (lowerSlug.includes('del-york') || nameLower.includes('del-york')) {
             resolvedComp.founder_name = resolvedComp.founder_name || 'Linus Idahosa';
             resolvedComp.founder_role = resolvedComp.founder_role || 'Founder & CEO, Del-York Group';
-            resolvedComp.alumni_count = resolvedComp.alumni_count || '2,500+ Graduates';
-            resolvedComp.alumni_box_office = resolvedComp.alumni_box_office || '₦3.2B Cumulative Gross';
-            resolvedComp.logo_url = '/media/delyork/delyork_logo_square.jpg';
-            resolvedComp.banner_url = '/media/delyork/shot_cinematography.jpg';
+            resolvedComp.logo_url = resolvedComp.logo_url || '/media/delyork/delyork_logo_square.jpg';
+            resolvedComp.banner_url = resolvedComp.banner_url || '/media/delyork/shot_cinematography.jpg';
           }
         }
       }

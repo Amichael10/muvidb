@@ -23,7 +23,8 @@ export { default } from '../pages/Browse';
 const COLUMNS = `
   id, slug, title, poster_url, backdrop_url, year, language, genres,
   runtime_minutes, view_count, average_rating, liked_percent, languages, audience_rating, tmdb_rating, nfvcb_rating, synopsis, tagline,
-  release_type, streaming_links, source, youtube_watch_url`;
+  release_type, streaming_links, source, youtube_watch_url,
+  season_count, episode_count, content_type, series_id, episode_number`;
 
 const SORTS: Record<string, { column: string; ascending: boolean }> = {
   views: { column: 'view_count', ascending: false },
@@ -34,10 +35,11 @@ const SORTS: Record<string, { column: string; ascending: boolean }> = {
 
 export async function loader({ request }: { request: Request }) {
   const url = new URL(request.url);
+  const contentType = url.searchParams.get('type') === 'series' ? 'series' : 'movie';
   const genre = url.searchParams.get('genre') || '';
   const country = url.searchParams.get('country') || '';
   const platform = url.searchParams.get('platform') || '';
-  const sort = url.searchParams.get('sort') || 'views';
+  const sort = url.searchParams.get('sort') || (contentType === 'series' ? 'newest' : 'views');
   const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
   const PAGE_SIZE = 48;
   const from = (page - 1) * PAGE_SIZE;
@@ -54,7 +56,10 @@ export async function loader({ request }: { request: Request }) {
   if (genre) query = query.in('film_genres.genres.name', [genre]);
   if (country) query = query.in('film_countries.countries.name', [country]);
 
-  query = query.eq('content_type', 'movie');
+  query = query.eq('content_type', contentType);
+  if (contentType === 'series') {
+    query = query.is('series_id', null);
+  }
   // Browse.jsx defaults yearRange to 1990 (= no year filter when <= 1990)
   query = query.or('source.neq.mubi,source.is.null,countries.cs.{"Nigeria"}');
 
@@ -93,7 +98,7 @@ export async function loader({ request }: { request: Request }) {
     });
   }
 
-  return data({ films, totalCount: count || 0, page, seeded: true }, { headers: { 'Cache-Control': CACHE_OK } });
+  return data({ films, totalCount: count || 0, page, contentType, seeded: true }, { headers: { 'Cache-Control': CACHE_OK } });
 }
 
 export function meta() {

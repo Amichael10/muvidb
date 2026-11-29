@@ -173,15 +173,15 @@ export default function CompanyListEditor({
   };
 
   return (
-    <div ref={containerRef} className="space-y-2.5">
-      <div className="flex items-center justify-between">
+    <div ref={containerRef} className="w-full space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="block text-xs font-bold text-text-primary">
           {label}
         </label>
         <button
           type="button"
           onClick={handleAddRow}
-          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md bg-brand/10 text-brand hover:bg-brand/20 border border-brand/20 transition-all shadow-sm"
+          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-md bg-brand/10 text-brand hover:bg-brand/20 border border-brand/20 transition-all shadow-sm shrink-0 whitespace-nowrap"
           title={`Add another ${role === 'distribution' ? 'distributor' : 'company'}`}
         >
           <Icon icon="solar:add-circle-bold" className="w-3.5 h-3.5" />
@@ -199,7 +199,7 @@ export default function CompanyListEditor({
           return (
             <div key={index} className="relative group">
               <div className="flex items-center gap-2">
-                <div className="relative flex-1">
+                <div className="relative flex-1 min-w-0">
                   <input
                     type="text"
                     value={item.name || ''}

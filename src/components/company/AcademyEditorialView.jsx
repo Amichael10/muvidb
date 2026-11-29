@@ -252,126 +252,21 @@ export default function AcademyEditorialView({
         ? 'https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/e175f93a-31ec-44b6-93a7-b31b42f183f8.webp'
         : (company.logo_url || '/images/academy-placeholder.svg');
 
-  const faculties = company.faculties || (isTAFA ? [
-    {
-      title: 'Acting for Film & Screen Realism',
-      icon: 'solar:masks-bold',
-      desc: 'On-camera emotional authenticity, character embodiment, subtext breakdown, voice modulation, and screen presence taught by Toyin Abraham.',
-      badge: 'Master Acting Lab',
-    },
-    {
-      title: 'Audition Mastery & Casting Readiness',
-      icon: 'solar:user-speak-bold',
-      desc: 'Monologue selection, self-tape production, cold-reading techniques, casting director etiquette, and talent management readiness.',
-      badge: 'Casting Studio',
-    },
-    {
-      title: 'Directing & Dramatic Set Blocking',
-      icon: 'solar:clapperboard-play-bold',
-      desc: 'Scene orchestration, camera blocking for multi-camera Nollywood sets, working with actors, and translating scripts to high-energy scenes.',
-      badge: 'Director Workshop',
-    },
-    {
-      title: 'Comedic Timing & Screenplay Dynamics',
-      icon: 'solar:document-text-bold',
-      desc: 'Writing humor for broad commercial audiences, comedic rhythm, dialogue improvisation, and character foils for Nollywood blockbusters.',
-      badge: 'Writers Room',
-    },
-    {
-      title: 'Stunt Choreography & Action Staging',
-      icon: 'solar:running-bold',
-      desc: 'Safe stage combat, dramatic action choreography, stunt doubling coordination, and cinematic fight timing under seasoned action directors.',
-      badge: 'Action Studio',
-    },
-    {
-      title: 'Film Production Management & Set Discipline',
-      icon: 'solar:clipboard-list-bold',
-      desc: 'Budgeting, call-sheet management, set protocols, crew coordination, and fast-paced commercial production timelines.',
-      badge: 'Production Office',
-    },
-  ] : [
-    {
-      title: 'Film Directing & Visual Storytelling',
-      icon: 'solar:clapperboard-play-bold',
-      desc: 'Camera blocking, visual language, multi-camera set orchestration, scene composition, and working with actors for dramatic authenticity.',
-      badge: 'Studio Soundstage Lab',
-    },
-    {
-      title: 'Screenwriting & Writers’ Room',
-      icon: 'solar:document-text-bold',
-      desc: 'Three-act cinematic structure, episodic TV formats, dialogue sharpening, writers’ room collaboration, and pitch bible packaging for SVOD.',
-      badge: 'Script Development Lab',
-    },
-    {
-      title: 'Cinematography & Lighting Craft',
-      icon: 'solar:videocamera-record-bold',
-      desc: 'ARRI Alexa & RED Digital camera operation, anamorphic lens craft, dramatic high-key & low-key lighting setups, and color pipeline management.',
-      badge: 'Cinema Camera Bay',
-    },
-    {
-      title: '3D Animation, CGI & VFX',
-      icon: 'solar:magic-stick-3-bold',
-      desc: 'Unreal Engine 5 virtual production, Maya 3D character modeling, environment design, digital compositing, and motion capture workflows.',
-      badge: 'VFX Compute Lab',
-    },
-    {
-      title: 'Acting for Film & Screen',
-      icon: 'solar:masks-bold',
-      desc: 'On-camera realism, audition technique, emotional recall, voice & dialect coaching, subtext analysis, and industry casting readiness.',
-      badge: 'Performance Studio',
-    },
-    {
-      title: 'Sound Design & Post-Production Audio',
-      icon: 'solar:soundwave-bold',
-      desc: 'Dolby Atmos spatial mixing, dialogue editing, Foley recording, sound effects synthesis, ADR workflows, and final theatrical stem mastering.',
-      badge: 'Dolby Mix Stage',
-    },
-  ]);
+  const faculties = Array.isArray(company.faculties) ? company.faculties.filter((f) => f && f.title) : [];
 
-  const accreditations = isDelYork
-    ? DELYORK_ACCREDITATIONS
-    : isKAP
-      ? KAP_ACCREDITATIONS
-      : isTAFA
-        ? [
-            {
-              partner: 'Actors Guild of Nigeria (AGN)',
-              scope: 'Professional Actor Accreditation & Fast-Track Guild Membership',
-              status: 'Endorsed Standard',
-              year: '2021 – Present',
-            },
-            {
-              partner: 'Directors Guild of Nigeria (DGN)',
-              scope: 'Directing Fellowship & Set Mentorship Placement',
-              status: 'Guild Affiliated',
-              year: '2022 – Present',
-            },
-            {
-              partner: 'Toyin Abraham Productions',
-              scope: 'Direct On-Set Production Internship & Casting Placement',
-              status: 'In-House Studio',
-              year: '2021 – Present',
-            },
-            {
-              partner: 'National Film and Video Censors Board (NFVCB)',
-              scope: 'Industry Classification & Regulatory Compliance Workshops',
-              status: 'Certified Partner',
-              year: '2023 – Present',
-            },
-          ]
-        : (company.accreditations || null);
+  const accreditations = Array.isArray(company.accreditations)
+    ? company.accreditations.filter((a) => a && a.partner)
+    : (isDelYork ? DELYORK_ACCREDITATIONS : isKAP ? KAP_ACCREDITATIONS : []);
 
-  const displayTalents = representedTalents.length >= 4 
-    ? representedTalents 
-    : isDelYork 
-      ? DELYORK_MENTORS 
+  const displayTalents = representedTalents.length > 0
+    ? representedTalents
+    : isDelYork
+      ? DELYORK_ALUMNI
       : isKAP
-        ? KAP_MENTORS
-        : isTAFA 
-          ? TAFA_MENTORS 
-          : representedTalents.length > 0 
-            ? representedTalents 
-            : [];
+        ? KAP_ALUMNI
+        : isTAFA
+          ? TAFA_ALUMNI
+          : [];
 
   return (
     <div className="w-full bg-bg text-text-primary pb-20">
@@ -621,8 +516,12 @@ export default function AcademyEditorialView({
                     ? `Affiliated Studio: ${company.affiliated_studio}`
                     : (isTAFA ? 'Toyin Abraham Productions Co-Lab' : (isDelYork ? 'Warner Bros. Discovery Co-Curriculum' : (company.focus || 'Nollywood Screen Craft')))}
                 </span>
-                <span>•</span>
-                <span>{company.alumni_box_office || (isTAFA ? '₦1.2B Commercial Slate' : '₦3.2B Alumni Tracked BO')}</span>
+                {company.alumni_box_office && (
+                  <>
+                    <span>•</span>
+                    <span>{company.alumni_box_office}</span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -694,36 +593,48 @@ export default function AcademyEditorialView({
                     Professional Studio Disciplines
                   </h3>
                 </div>
-                <span className="text-xs text-text-muted font-semibold hidden sm:inline-block">
-                  6 Accredited Departments
-                </span>
+                {faculties.length > 0 && (
+                  <span className="text-xs text-text-muted font-semibold hidden sm:inline-block">
+                    {faculties.length} {faculties.length === 1 ? 'Department' : 'Departments'}
+                  </span>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {faculties.map((fac, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl border border-border/80 bg-surface/75 hover:border-brand/40 transition-colors flex flex-col justify-between gap-3 shadow-xs"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-brand">
-                          <Icon icon={fac.icon} className="w-4 h-4" />
+              {faculties.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {faculties.map((fac, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl border border-border/80 bg-surface/75 hover:border-brand/40 transition-colors flex flex-col justify-between gap-3 shadow-xs"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="w-8 h-8 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-brand">
+                            <Icon icon={fac.icon || 'solar:diploma-bold'} className="w-4 h-4" />
+                          </div>
+                          {fac.badge && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-surface-2 border border-border text-text-muted">
+                              {fac.badge}
+                            </span>
+                          )}
                         </div>
-                        <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-surface-2 border border-border text-text-muted">
-                          {fac.badge}
-                        </span>
+                        <h4 className="font-heading font-bold text-sm text-text-primary">
+                          {fac.title}
+                        </h4>
+                        {fac.desc && (
+                          <p className="text-xs text-text-muted leading-relaxed">
+                            {fac.desc}
+                          </p>
+                        )}
                       </div>
-                      <h4 className="font-heading font-bold text-sm text-text-primary">
-                        {fac.title}
-                      </h4>
-                      <p className="text-xs text-text-muted leading-relaxed">
-                        {fac.desc}
-                      </p>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-5 rounded-xl border border-dashed border-border/80 bg-surface/40 text-xs text-text-muted">
+                  No academic faculties or departments have been listed by {company.name} yet.
+                </div>
+              )}
             </div>
 
             {/* SECTION 3: ACCREDITATIONS & STRATEGIC ALLIANCES */}
@@ -996,29 +907,27 @@ export default function AcademyEditorialView({
                   {/* Primary & Secondary Action CTAs */}
                   <div className="space-y-2.5 pt-2">
                     <a
-                      href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
+                      href={(company.booking_url || company.website).startsWith('http') ? (company.booking_url || company.website) : `https://${company.booking_url || company.website}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full py-3 rounded-xl bg-brand hover:bg-brand-hover text-black font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer"
                     >
-                      <span>Apply for Next Cohort</span>
+                      <span>Apply / Visit Official Portal</span>
                       <Icon icon="solar:arrow-right-up-linear" className="text-sm" />
                     </a>
 
-                    <a
-                      href={company.website.startsWith('http') ? company.website : `https://${company.website}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-text-primary font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <Icon icon="solar:document-linear" className="text-sm text-text-muted" />
-                      <span>Download 2026 Prospectus (PDF)</span>
-                    </a>
+                    {company.prospectus_url && (
+                      <a
+                        href={company.prospectus_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-3 text-text-primary font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Icon icon="solar:document-linear" className="text-sm text-text-muted" />
+                        <span>Download Prospectus (PDF)</span>
+                      </a>
+                    )}
                   </div>
-
-                  <p className="text-[10px] text-center text-text-muted">
-                    {isDelYork ? 'Official Warner Bros. Discovery Affiliated Program' : 'Verified Accredited Academy Program'}
-                  </p>
                 </div>
               ) : (
                 /* PURPOSE-BUILT DIRECT INTAKE DESK FOR SCHOOLS WITHOUT STANDALONE WEBSITE (E.G. TAFA) */
@@ -1124,31 +1033,31 @@ export default function AcademyEditorialView({
                 <div className="space-y-3 text-xs divide-y divide-border/60">
                   <div className="flex items-center justify-between pb-2">
                     <span className="text-text-muted">Established</span>
-                    <span className="font-bold text-text-primary">{company.founded_year || 2021}</span>
+                    <span className="font-bold text-text-primary">{company.founded_year || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-text-muted">Primary Affiliation</span>
                     <span className="font-bold text-amber-400">
-                      {company.affiliated_studio
-                        ? `Sister Studio: ${company.affiliated_studio}`
-                        : (isTAFA ? 'Toyin Abraham Productions' : (isDelYork ? 'Warner Bros. Discovery' : 'Guild Accredited'))}
+                      {company.affiliated_studio || '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-text-muted">Alumni Network</span>
-                    <span className="font-bold text-text-primary">{company.alumni_count || '650+ Trained Talents'}</span>
+                    <span className="font-bold text-text-primary">
+                      {company.alumni_count || (representedTalents.length > 0 ? `${representedTalents.length} Tracked Alumni` : '—')}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-text-muted">Commercial Slate</span>
-                    <span className="font-bold text-amber-400">{company.alumni_box_office || '₦1.2B Tracked Gross'}</span>
+                    <span className="font-bold text-amber-400">{company.alumni_box_office || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-text-muted">Leadership</span>
-                    <span className="font-bold text-text-primary">{company.founder_name || (isTAFA ? 'Toyin Abraham Ajeyemi' : 'Academy Director')}</span>
+                    <span className="font-bold text-text-primary">{company.founder_name || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-text-muted">Accreditation</span>
-                    <span className="font-bold text-emerald-400">Verified Film Academy</span>
+                    <span className="font-bold text-emerald-400">{company.verified ? 'Verified Film Academy' : 'Listed Film Academy'}</span>
                   </div>
                 </div>
               </div>
@@ -1159,8 +1068,13 @@ export default function AcademyEditorialView({
                   Campus &amp; Admissions Contact
                 </span>
                 <p className="text-text-secondary leading-relaxed">
-                  📍 <strong>{company.headquarters || 'Lagos, Nigeria'}</strong><br />
-                  {isDelYork ? 'Victoria Island Studio Campus • Hybrid Online Option' : 'On-Site Production Workshops & Screen Studios'}
+                  📍 <strong>{company.headquarters || '—'}</strong>
+                  {company.campus_note && (
+                    <>
+                      <br />
+                      {company.campus_note}
+                    </>
+                  )}
                 </p>
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between text-text-muted">
                   <span>Admissions Inquiries</span>

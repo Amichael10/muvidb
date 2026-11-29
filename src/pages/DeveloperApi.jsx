@@ -518,7 +518,7 @@ export default function DeveloperApi() {
     email: user?.email || '',
     company: '',
     useCase: '',
-    tier: 'free'
+    tier: 'pro'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedKey, setSubmittedKey] = useState(null);
@@ -564,11 +564,12 @@ export default function DeveloperApi() {
     }
   };
 
-  const openKeyModal = (tier = 'free') => {
-    setModalTab(tier === 'free' ? 'instant' : tier);
+  const openKeyModal = (tier = 'pro') => {
+    const resolvedTier = tier === 'free' ? 'pro' : tier;
+    setModalTab(resolvedTier);
     setModalForm(prev => ({
       ...prev,
-      tier,
+      tier: resolvedTier,
       email: prev.email || user?.email || ''
     }));
     setSubmittedKey(null);
@@ -653,10 +654,10 @@ export default function DeveloperApi() {
               <span>v1.0 Production</span>
             </div>
             <button
-              onClick={() => openKeyModal('free')}
+              onClick={() => openKeyModal('pro')}
               className="px-4 py-2 rounded-xl bg-brand hover:bg-brand/90 text-white font-bold text-xs transition shadow-sm"
             >
-              Get API key
+              Request API Key
             </button>
           </div>
         </header>
@@ -684,10 +685,10 @@ export default function DeveloperApi() {
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
-                onClick={() => openKeyModal('free')}
+                onClick={() => openKeyModal('pro')}
                 className="px-7 py-3 rounded-full bg-brand hover:bg-brand/90 text-white font-bold text-xs tracking-wide transition shadow-lg shadow-brand/20"
               >
-                Get API key
+                Request API Key
               </button>
               <a
                 href="#reference"
@@ -1194,65 +1195,8 @@ export default function DeveloperApi() {
             </div>
           </div>
 
-          {/* 3 Pricing Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-            
-            {/* 1. Community (Free) */}
-            <div className="rounded-2xl bg-surface border border-border p-7 lg:p-8 flex flex-col justify-between hover:border-brand/40 transition relative">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xl font-bold text-text-primary tracking-tight">Community</h3>
-                  <span className="text-[11px] font-mono font-medium px-2.5 py-0.5 rounded-full bg-surface-2 text-text-secondary border border-border">
-                    Free Forever
-                  </span>
-                </div>
-                <p className="text-xs text-text-secondary mb-6 leading-relaxed min-h-[34px]">
-                  For indie hobbyists, students, and research prototypes exploring Nollywood cinema data.
-                </p>
-                <div className="flex items-baseline gap-1.5 mb-1">
-                  <span className="text-4xl font-extrabold text-text-primary font-mono">
-                    {currency === 'NGN' ? '₦0' : '$0'}
-                  </span>
-                  <span className="text-xs font-medium text-text-secondary">/month</span>
-                </div>
-                <p className="text-[11px] text-text-muted mb-6">No credit card required</p>
-
-                <button
-                  onClick={() => openKeyModal('free')}
-                  className="w-full py-2.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-text-primary font-semibold text-xs border border-border transition text-center mb-6"
-                >
-                  Get Free API Key
-                </button>
-
-                <div className="border-t border-hairline pt-6 space-y-3 text-xs text-text-secondary">
-                  <div className="text-[11px] font-bold text-text-primary uppercase tracking-wider mb-2">What&apos;s included:</div>
-                  <div className="flex items-start gap-2.5">
-                    <Icon icon="solar:check-circle-bold" className="text-emerald-500 text-base shrink-0 mt-0.5" />
-                    <span><strong>100,000 requests</strong> / month</span>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Icon icon="solar:check-circle-bold" className="text-emerald-500 text-base shrink-0 mt-0.5" />
-                    <span><strong>60 req / min</strong> rate limit</span>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Icon icon="solar:check-circle-bold" className="text-emerald-500 text-base shrink-0 mt-0.5" />
-                    <span>Preview Catalog (First 500 Films &amp; Talent)</span>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Icon icon="solar:check-circle-bold" className="text-emerald-500 text-base shrink-0 mt-0.5" />
-                    <span>Top 10 Cast &amp; Crew filmographies</span>
-                  </div>
-                  <div className="flex items-start gap-2.5 text-text-muted">
-                    <Icon icon="solar:close-circle-linear" className="text-text-muted text-base shrink-0 mt-0.5" />
-                    <span>No Box Office gross rankings</span>
-                  </div>
-                  <div className="flex items-start gap-2.5 text-text-muted">
-                    <Icon icon="solar:close-circle-linear" className="text-text-muted text-base shrink-0 mt-0.5" />
-                    <span>Non-commercial license</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          {/* 2 Pricing Cards (Free tier hidden for now) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch max-w-4xl mx-auto">
 
             {/* 2. Pro Developer */}
             <div className="rounded-2xl bg-surface-2 border border-brand/50 ring-1 ring-brand/30 p-7 lg:p-8 flex flex-col justify-between shadow-2xl relative">
@@ -1395,12 +1339,9 @@ export default function DeveloperApi() {
                     <th className="p-5 w-2/5 font-semibold text-text-primary">Plan Features</th>
                     <th className="p-5 w-1/5 text-center">
                       <div className="font-bold text-sm text-text-primary mb-2">Community</div>
-                      <button 
-                        onClick={() => openKeyModal('free')} 
-                        className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-3 text-text-primary border border-border text-[11px] font-semibold transition"
-                      >
-                        Get Free Key
-                      </button>
+                      <span className="px-3 py-1 rounded-lg bg-surface text-text-muted border border-border text-[10px] font-semibold">
+                        Paused
+                      </span>
                     </th>
                     <th className="p-5 w-1/5 text-center bg-brand/[0.04]">
                       <div className="font-bold text-sm text-brand mb-2">Pro Developer</div>
@@ -1583,16 +1524,16 @@ export default function DeveloperApi() {
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <button
-              onClick={() => openKeyModal('free')}
+              onClick={() => openKeyModal('pro')}
               className="px-8 py-3.5 rounded-xl bg-brand hover:bg-brand/90 text-white font-bold text-sm transition shadow-lg shadow-brand/25"
             >
-              Get Free API Key
+              Start Pro Plan
             </button>
             <button
-              onClick={() => openKeyModal('pro')}
+              onClick={() => openKeyModal('enterprise')}
               className="px-8 py-3.5 rounded-xl bg-surface-2 hover:bg-surface-3 text-text-primary font-bold text-sm border border-border transition"
             >
-              Start Pro Plan
+              Enterprise Access
             </button>
           </div>
         </section>
@@ -1630,9 +1571,8 @@ export default function DeveloperApi() {
                 {/* Tier Switcher in Modal */}
                 <div>
                   <label className="block text-xs font-semibold text-text-secondary mb-1.5">Select Tier</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'free', label: 'Community ($0)' },
                       { id: 'pro', label: 'Pro ($29/mo)' },
                       { id: 'enterprise', label: 'Enterprise' }
                     ].map(t => (

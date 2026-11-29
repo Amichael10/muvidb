@@ -82,7 +82,7 @@ async function firecrawlScrape(url: string): Promise<{ markdown: string; html: s
   for (let attempt = 0; attempt < FIRECRAWL_KEYS.length * 2; attempt++) {
     const key = getNextFirecrawlKey();
     try {
-      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

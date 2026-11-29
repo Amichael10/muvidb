@@ -155,12 +155,21 @@ export function AuthProvider({ children }) {
     }
     
     try {
-      // Check public.users table directly for role and whatsapp preferences
-      const { data: profile, error } = await supabase
-        .from('users')
-        .select('name,role,account_intent,professional_roles,professional_onboarding_status,whatsapp_phone,whatsapp_enabled')
-        .eq('id', authUser.id)
-        .maybeSingle();
+      // Check public.users table and company membership in parallel
+      const [{ data: profile, error }, { data: companyMember }] = await Promise.all([
+        supabase
+          .from('users')
+          .select('name,role,account_intent,professional_roles,professional_onboarding_status,whatsapp_phone,whatsapp_enabled')
+          .eq('id', authUser.id)
+          .maybeSingle(),
+        supabase
+          .from('company_members')
+          .select('id')
+          .eq('user_id', authUser.id)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
       if (!profile) {
         // Automatically sync auth user into public.users in the background so relations/FKs work smoothly
@@ -206,6 +215,7 @@ export function AuthProvider({ children }) {
         ...prev,
         user: authUser,
         role: finalRole,
+        hasCompany: Boolean(companyMember?.id),
         profile: profile || prev.profile || null,
         loading: false,
       }));
@@ -491,6 +501,7 @@ export function AuthProvider({ children }) {
     email: user.email,
     avatar_url: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
     role: role,
+    hasCompany: Boolean(authState.hasCompany),
     account_intent: role === 'professional' ? 'professional' : (authState.profile?.account_intent || user.user_metadata?.account_intent || 'fan'),
     professional_roles: authState.profile?.professional_roles?.length ? authState.profile.professional_roles : (user.user_metadata?.professional_roles || []),
     professional_onboarding_status: authState.profile?.professional_onboarding_status || 'not_started',

@@ -28,6 +28,7 @@ import HomeIndustryEcosystem from '../components/home/HomeIndustryEcosystem';
 const CriticsLoungeSection = lazy(() => import('../components/film/CriticsLoungeSection'));
 const HomeUpcomingSlate = lazy(() => import('../components/home/HomeUpcomingSlate'));
 const HomePulseRails = lazy(() => import('../components/home/HomePulseRails'));
+const HomeCastingStrip = lazy(() => import('../components/home/HomeCastingStrip'));
 
 const STREAMING_PLATFORMS = PLATFORMS.filter((p) =>
   ['netflix', 'prime_video', 'kava', 'docuth', 'ebonylife', 'circuits', 'nollistream', 'homitv', 'filmporte'].includes(p.id)
@@ -731,14 +732,12 @@ export default function Home() {
 
   return (
     <div className="w-full min-h-screen bg-bg text-text-primary pb-16">
-      {/* 1. COMMAND HERO: Cinematic Spotlight + Tri-Modal Commercial Chart (Cinema/Theatre/YouTube) */}
+      {/* 1. COMMAND HERO: Full-Width Cinematic Spotlight + Up Next Selector */}
       <HomeCommandHero
         featuredFilms={heroSlides}
-        boxOfficeRecent={boxOfficeRecent}
-        boxOfficeAllTime={boxOfficeAllTime}
         isLoadingHero={isHeroLoading && inCinemas.length === 0}
-        isLoadingBoxOffice={isBoxOfficeLoading}
-        stats={{ inCinemasCount: inCinemas.length }}
+        watchlistIds={watchlistIds}
+        onToggleWatchlist={handleToggleWatchlist}
       />
 
       {/* 2. LIVE IN CINEMAS TODAY (18+ Locations, City Filter) */}
@@ -836,6 +835,11 @@ export default function Home() {
         crew={crew}
         isLoading={isIndustryLoading}
       />
+
+      {/* 9b. COMPACT OPEN CASTING & CREW CALLS STRIP (Auto-hides if none open) */}
+      <Suspense fallback={null}>
+        <HomeCastingStrip />
+      </Suspense>
 
       {/* 10. MUVIBD POWER MOVERS (Δ) & BORN TODAY (DAILY AUTOMATED PULSE) */}
       <Suspense fallback={<div className="min-h-[200px]" aria-hidden="true" />}>

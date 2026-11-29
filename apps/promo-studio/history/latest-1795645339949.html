@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MuviDB Product Announcement</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+        /* Global styles */
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 1080px;
+            height: 1920px;
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            background-color: #FFFFFF; /* Default background */
+            position: relative;
+        }
+
+        #root {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #FFFFFF;
+        }
+
+        .clip {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden; /* Ensure content doesn't spill */
+        }
+
+        .scene-inner {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0 108px; /* 10% padding for 80% safe zone */
+            box-sizing: border-box;
+        }
+
+        /* Typography */
+        h1, h2, h3, p, span {
+            margin: 0;
+            padding: 0;
+            color: #080A0D;
+            text-align: center;
+            letter-spacing: -0.03em;
+            line-height: 1.1;
+        }
+
+        h1 { font-size: 88px; font-weight: 800; }
+        h2 { font-size: 64px; font-weight: 700; }
+        h3 { font-size: 48px; font-weight: 600; }
+        p { font-size: 36px; font-weight: 400; line-height: 1.3; }
+        .text-large { font-size: 56px; font-weight: 600; }
+        .text-medium { font-size: 40px; font-weight: 500; }
+        .text-small { font-size: 32px; font-weight: 400; }
+
+        .text-orange { color: #FF5A1F; }
+        .text-white { color: #FFFFFF; }
+        .text-dark { color: #080A0D; }
+
+        .bg-white { background-color: #FFFFFF; }
+        .bg-dark { background-color: #080A0D; }
+
+        /* MuviDB Logo SVG */
+        .muvidb-logo-svg {
+            width: 400px;
+            height: auto;
+            display: block;
+        }
+        .muvidb-logo-svg .muvidb-logo-text { fill: #080A0D; }
+        .muvidb-logo-svg .muvidb-logo-circle { fill: #FF5A1F; }
+
+        .muvidb-logo-white .muvidb-logo-text { fill: #FFFFFF; }
+        .muvidb-logo-white .muvidb-logo-circle { fill: #FF5A1F; }
+
+        /* UI Card styles */
+        .ui-card {
+            background-color: #FFFFFF;
+            border-radius: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+            width: 800px;
+            padding: 50px;
+            box-sizing: border-box;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+        .ui-card-dark {
+            background-color: #1A1D21;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            color: #E0E0E0;
+        }
+        .ui-card .card-header {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+        .ui-card .avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: #FF5A1F;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 48px;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+        .ui-card .card-title {
+            font-size: 48px;
+            font-weight: 700;
+            color: #080A0D;
+        }
+        .ui-card-dark .card-title {
+            color: #E0E0E0;
+        }
+        .ui-card .card-subtitle {
+            font-size: 32px;
+            color: #666;
+        }
+        .ui-card-dark .card-subtitle {
+            color: #AAA;
+        }
+        .ui-card .card-body {
+            font-size: 36px;
+            line-height: 1.4;
+            color: #333;
+            min-height: 150px; /* Ensure space for typing */
+        }
+        .ui-card-dark .card-body {
+            color: #E0E0E0;
+        }
+        .ui-card .blinking-cursor {
+            display: inline-block;
+            width: 5px;
+            height: 40px;
+            background-color: #FF5A1F;
+            vertical-align: middle;
+            margin-left: 5px;
+        }
+        .ui-card .button {
+            background-color: #FF5A1F;
+            color: #FFFFFF;
+            padding: 25px 50px;
+            border-radius: 20px;
+            font-size: 36px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            margin-top: 20px;
+            align-self: flex-start;
+        }
+
+        /* Carousel styles */
+        .carousel-container {
+            position: relative;
+            width: 900px;
+            height: 400px;
+            perspective: 1200px;
+            transform-style: preserve-3d;
+            margin-top: 50px;
+        }
+        .carousel-item {
+            position: absolute;
+            width: 380px;
+            height: 280px;
+            background-color: #1A1D21;
+            border-radius: 25px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            box-sizing: border-box;
+            color: #E0E0E0;
+            font-size: 32px;
+            font-weight: 500;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            opacity: 0; /* Managed by GSAP */
+        }
+        .carousel-item-orange {
+            background-color: #FF5A1F;
+            color: #FFFFFF;
+        }
+        .carousel-item svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+        }
+
+        /* Stats Section */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 80px 100px;
+            margin-top: 80px;
+            width: 100%;
+            max-width: 800px;
+        }
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .stat-number {
+            font-size: 96px;
+            font-weight: 800;
+            color: #FF5A1F;
+            line-height: 1;
+        }
+        .stat-label {
+            font-size: 40px;
+            font-weight: 500;
+            color: #FFFFFF;
+            margin-top: 15px;
+        }
+
+        /* End card specific */
+        .end-card-text {
+            font-size: 88px;
+            font-weight: 800;
+            color: #080A0D;
+            margin-top: 50px;
+        }
+
+        /* SVG icon styles */
+        .icon-fill-white { fill: #FFFFFF; }
+        .icon-fill-dark { fill: #080A0D; }
+        .icon-fill-orange { fill: #FF5A1F; }
+
+        /* Utility for positioning */
+        .flex-col { flex-direction: column; }
+        .gap-40 { gap: 40px; }
+    </style>
+</head>
+<body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="24" data-width="1080" data-height="1920">
+
+        <!-- Scene 0: Initial Load / Pre-Roll (Ensures background is set before first scene) -->
+        <div id="scene-bg-init" class="clip bg-white" data-start="0" data-duration="24" data-track-index="0">
+            <div class="scene-inner"></div>
+        </div>
+
+        <!-- Scene 1: MuviDB Intro & "Introducing" -->
+        <div id="scene-intro" class="clip bg-white" data-start="0.0" data-duration="2.5" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <svg class="muvidb-logo-svg" viewBox="0 0 380 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path class="muvidb-logo-text" d="M0 72.8V17.2H12.7L25.4 46.7L38.1 17.2H50.8V72.8H40.2V27.8L25.4 59.8L10.6 27.8V72.8H0Z"/>
+                    <path class="muvidb-logo-text" d="M67.3 72.8V17.2H102.7V27.8H77.9V40.7H100.2V51.3H77.9V62.2H102.7V72.8H67.3Z"/>
+                    <path class="muvidb-logo-text" d="M119.8 72.8V17.2H130.4V72.8H119.8Z"/>
+                    <path class="muvidb-logo-text" d="M147.2 72.8V17.2H157.8V72.8H147.2Z"/>
+                    <path class="muvidb-logo-text" d="M174.7 72.8V17.2H185.3V72.8H174.7Z"/>
+                    <path class="muvidb-logo-text" d="M202.2 72.8V17.2H237.6V27.8H212.8V40.7H235.1V51.3H212.8V62.2H237.6V72.8H202.2Z"/>
+                    <path class="muvidb-logo-text" d="M254.7 72.8V17.2H265.3V72.8H254.7Z"/>
+                    <path class="muvidb-logo-text" d="M272.2 72.8V17.2H282.8V72.8H272.2Z"/>
+                    <path class="muvidb-logo-text" d="M300.2 72.8C296.7 72.8 293.7 72.1 291.2 70.7C288.7 69.3 286.7 67.4 285.3 65.1C283.9 62.7 283.2 59.9 283.2 56.6C283.2 53.3 283.9 50.5 285.3 48.1C286.7 45.8 288.7 43.9 291.2 42.5C293.7 41.1 296.7 40.4 300.2 40.4C303.7 40.4 306.7 41.1 309.2 42.5C311.7 43.9 313.7 45.8 315.1 48.1C316.5 50.5 317.2 53.3 317.2 56.6C317.2 59.9 316.5 62.7 315.1 65.1C313.7 67.4 311.7 69.3 309.2 70.7C306.7 72.1 303.7 72.8 300.2 72.8ZM300.2 62.2C301.7 62.2 303.1 61.9 304.3 61.2C305.6 60.5 306.6 59.5 307.2 58.2C307.9 56.9 308.2 55.4 308.2 53.8V47.4C308.2 45.8 307.9 44.3 307.2 43C306.6 41.7 305.6 40.7 304.3 40C303.1 39.3 301.7 39 300.2 39C298.7 39 297.3 39.3 296.1 40C294.8 40.7 293.8 41.7 293.2 43C292.5 44.3 292.2 45.8 292.2 47.4V53.8C292.2 55.4 292.5 56.9 293.2 58.2C293.8 59.5 294.8 60.5 296.1 61.2C297.3 61.9 298.7 62.2 300.2 62.2Z"/>
+                    <circle class="muvidb-logo-circle" cx="355" cy="45" r="35"/>
+                </svg>
+                <h1 id="intro-text" class="text-dark">Introducing</h1>
+            </div>
+        </div>
+
+        <!-- Scene 2: Connect & Discover -->
+        <div id="scene-connect" class="clip bg-dark" data-start="2.5" data-duration="3.0" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <h1 class="text-white">Connect & <span class="text-orange">Discover</span></h1>
+                <p class="text-white text-medium">Africa's vibrant film, cinema & stage community.</p>
+            </div>
+        </div>
+
+        <!-- Scene 3: Rich, Verified Profiles (UI Card) -->
+        <div id="scene-profiles" class="clip bg-white" data-start="5.5" data-duration="4.0" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <h2 class="text-dark">Rich, Verified <span class="text-orange">Profiles</span></h2>
+                <div id="profile-card" class="ui-card" style="opacity:0; transform: translateY(50px);">
+                    <div class="card-header">
+                        <div class="avatar">JM</div>
+                        <div>
+                            <div class="card-title">Jide Makinde</div>
+                            <div class="card-subtitle">Actor, Director, Screenwriter</div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <span id="profile-text"></span><span class="blinking-cursor" id="cursor-profile"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 4: Seamless Project Collaboration (Carousel) -->
+        <div id="scene-collaboration" class="clip bg-dark" data-start="9.5" data-duration="4.0" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <h2 class="text-white">Seamless Project <span class="text-orange">Collaboration</span></h2>
+                <div class="carousel-container">
+                    <div id="carousel-item-1" class="carousel-item carousel-item-orange" style="opacity: 0;">
+                        <svg class="icon-fill-white" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        Project Management
+                    </div>
+                    <div id="carousel-item-2" class="carousel-item" style="opacity: 0;">
+                        <svg class="icon-fill-white" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                        Team Building
+                    </div>
+                    <div id="carousel-item-3" class="carousel-item" style="opacity: 0;">
+                        <svg class="icon-fill-white" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-2 .89-2 2v11c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zM10 4h4v2h-4V4zm10 15H4V8h16v11z"/></svg>
+                        Resource Sharing
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 5: Auditions & Casting (UI Card) -->
+        <div id="scene-auditions" class="clip bg-white" data-start="13.5" data-duration="4.0" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <h2 class="text-dark">Auditions & <span class="text-orange">Casting</span> Made Easy</h2>
+                <div id="audition-card" class="ui-card" style="opacity:0; transform: translateY(50px);">
+                    <div class="card-header">
+                        <svg class="icon-fill-dark" viewBox="0 0 24 24" width="60" height="60" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                        </svg>
+                        <div>
+                            <div class="card-title">Lead Role: "The Golden Thread"</div>
+                            <div class="card-subtitle">Lagos, Nigeria | Deadline: 15 Oct</div>
+                        </div>
+                    </div>
+                    <p class="card-body">Seeking a male lead, age 25-35, fluent in Yoruba and English. Strong dramatic acting skills required. Experience in stage productions a plus.</p>
+                    <div class="button">Apply Now</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 6: Empowering African Creativity (Stats) -->
+        <div id="scene-empower" class="clip bg-dark" data-start="17.5" data-duration="3.5" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">
+                <h2 class="text-white">Empowering African <span class="text-orange">Creativity</span></h2>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-number" id="stat-talent">0</div>
+                        <div class="stat-label">Talent Profiles</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="stat-projects">0</div>
+                        <div class="stat-label">Projects Listed</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="stat-cities">0</div>
+                        <div class="stat-label">Cities Covered</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number" id="stat-connections">0</div>
+                        <div class="stat-label">Connections Made</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 7: End Card - muvidb.com -->
+        <div id="scene-end" class="clip bg-white" data-start="21.0" data-duration="3.0" data-track-index="1">
+            <div class="scene-inner flex-col gap-40">

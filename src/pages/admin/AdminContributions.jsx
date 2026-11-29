@@ -33,9 +33,12 @@ const TYPE_STYLE = {
   new_person: { icon: 'solar:user-plus-bold', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
   new_film: { icon: 'solar:clapperboard-play-bold', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
   new_channel: { icon: 'solar:videocamera-record-bold', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  new_company: { icon: 'solar:buildings-2-bold', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
   edit_person: { icon: 'solar:pen-2-bold', color: 'text-blue-500', bg: 'bg-blue-500/10' },
   edit_film: { icon: 'solar:pen-2-bold', color: 'text-blue-500', bg: 'bg-blue-500/10' },
   edit_play: { icon: 'solar:masks-line-bold', color: 'text-purple-500', bg: 'bg-purple-500/10' },
+  edit_credit: { icon: 'solar:clapperboard-edit-bold', color: 'text-amber-500', bg: 'bg-amber-500/10' },
+  stage_credit: { icon: 'solar:masks-bold', color: 'text-purple-500', bg: 'bg-purple-500/10' },
   report_link: { icon: 'solar:flag-bold', color: 'text-red-500', bg: 'bg-red-500/10' },
   report_channel: { icon: 'solar:flag-bold', color: 'text-red-500', bg: 'bg-red-500/10' },
   report_play: { icon: 'solar:flag-bold', color: 'text-red-500', bg: 'bg-red-500/10' },
@@ -690,7 +693,64 @@ export default function AdminContributions() {
       const notes = [];
       let approvedYoutube = null;
 
-      if (item.type === 'new_person') {
+      const kind = item.payload?.kind;
+      if (item.type === 'new_company' || kind === 'new_company') {
+        const p = item.payload || {};
+        if (!p.name) throw new Error('Company name is required.');
+        const baseSlug = String(p.name).toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '') || 'studio';
+        const { error: compErr } = await supabase.from('companies').insert({
+          name: p.name,
+          slug: `${baseSlug}-${Date.now().toString(36).slice(-4)}`,
+          company_type: p.company_type || 'Production Company',
+          headquarters: p.headquarters || null,
+          website: p.website || null,
+          description: p.description || null,
+        });
+        if (compErr) throw compErr;
+        appliedSummary = `Created company "${p.name}"`;
+      } else if (item.type === 'edit_credit' || kind === 'edit_credit') {
+        const p = item.payload || {};
+        if (!p.credit_id || !p.fields) throw new Error('Invalid credit edit payload.');
+        const creditPatch = {};
+        if (p.fields.role) creditPatch.role = p.fields.role;
+        if ('character_name' in p.fields) creditPatch.character_name = p.fields.character_name || null;
+        if ('billing_order' in p.fields) creditPatch.billing_order = p.fields.billing_order ?? null;
+        const { error: credErr } = await supabase.from('credits').update(creditPatch).eq('id', p.credit_id);
+        if (credErr) throw credErr;
+        appliedSummary = `Updated credit on "${p.film_title || 'Film'}" (${Object.keys(creditPatch).join(', ')})`;
+      } else if (item.type === 'stage_credit' || kind === 'stage_credit') {
+        const p = item.payload || {};
+        if (p.action === 'remove') {
+          if (!p.stage_credit_id) throw new Error('Missing stage_credit_id.');
+          const { error: delErr } = await supabase.from('stage_credits').delete().eq('id', p.stage_credit_id);
+          if (delErr) throw delErr;
+          appliedSummary = `Removed stage credit on "${p.play_title || 'Play'}"`;
+        } else {
+          let playId = p.play_id;
+          if (!playId && p.proposed_play?.title) {
+            const { data: newPlay, error: playErr } = await supabase
+              .from('plays')
+              .insert({
+                title: p.proposed_play.title,
+                year: p.proposed_play.year || new Date().getFullYear(),
+                venue: p.proposed_play.venue || null,
+              })
+              .select('id')
+              .single();
+            if (playErr) throw playErr;
+            playId = newPlay.id;
+          }
+          if (!playId) throw new Error('Missing play_id for stage credit.');
+          const { error: scErr } = await supabase.from('stage_credits').insert({
+            play_id: playId,
+            person_id: item.target_id,
+            role: p.role || 'Actor',
+            character_name: p.character_name || null,
+          });
+          if (scErr) throw scErr;
+          appliedSummary = `Added stage credit (${p.role || 'Actor'}) on "${p.play_title || 'Play'}"`;
+        }
+      } else if (item.type === 'new_person') {
         const { picked, edited } = pickValues(item, sel, editRow);
         editedKeys = edited;
         if (!hasValue(picked.name)) throw new Error('Name must be selected to create a person.');

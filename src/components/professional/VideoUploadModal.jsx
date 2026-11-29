@@ -78,7 +78,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
         thumbnail_url: parsed?.thumbnail || null, embed_provider: parsed?.provider || 'direct', embed_id: parsed?.id || null,
         film_id: taggedFilmId || null, character_name: characterName || selectedCredit?.character_name || null,
         year: Number(year), is_primary: isFeatured });
-      toast.success('Video submitted. It will appear after admin approval.');
+      toast.success('Video / showreel published to your profile!');
       onSaved?.();
       onClose();
     } catch (err) {
@@ -106,9 +106,9 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
       className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md overscroll-contain sm:items-center sm:p-5"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#171717] shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+      <div className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
         {/* Pinned Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#171717] px-5 py-3.5 sm:px-6 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface px-5 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand sm:h-10 sm:w-10">
               <Icon icon="solar:videocamera-record-bold" width="20" />
@@ -122,7 +122,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="grid h-8 w-8 place-items-center rounded-full bg-white/[.05] text-text-muted transition hover:bg-white/10 hover:text-white"
+            className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-text-muted transition hover:bg-surface-2 hover:text-text-primary"
           >
             <Icon icon="solar:close-circle-linear" width="20" />
           </button>
@@ -132,12 +132,12 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {/* Source Toggle */}
-            <div className="flex rounded-xl border border-white/10 bg-white/[.02] p-1 sm:rounded-2xl sm:p-1.5">
+            <div className="flex rounded-xl border border-border bg-surface-2/60 p-1 sm:rounded-2xl sm:p-1.5">
               <button
                 type="button"
                 onClick={() => setSourceType('url')}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-black transition sm:rounded-xl sm:py-2.5 ${
-                  sourceType === 'url' ? 'bg-brand text-white shadow-lg shadow-brand/15' : 'text-text-muted hover:text-white'
+                  sourceType === 'url' ? 'bg-brand text-white shadow-lg shadow-brand/15' : 'text-text-muted hover:text-text-primary'
                 }`}
               >
                 <Icon icon="logos:youtube-icon" width="16" /> Link YouTube / Vimeo
@@ -146,7 +146,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                 type="button"
                 onClick={() => setSourceType('upload')}
                 className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-xs font-black transition sm:rounded-xl sm:py-2.5 ${
-                  sourceType === 'upload' ? 'bg-brand text-white shadow-lg shadow-brand/15' : 'text-text-muted hover:text-white'
+                  sourceType === 'upload' ? 'bg-brand text-white shadow-lg shadow-brand/15' : 'text-text-muted hover:text-text-primary'
                 }`}
               >
                 <Icon icon="solar:cloud-upload-bold" width="16" /> Upload MP4 / MOV File
@@ -164,7 +164,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                     value={videoUrl}
                     onChange={(e) => setVideoUrl(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                    className="w-full rounded-xl border border-white/10 bg-white/[.03] py-2 pl-3.5 pr-9 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                    className="w-full rounded-xl border border-border bg-surface-2 py-2 pl-3.5 pr-9 text-xs font-bold text-text-primary outline-none focus:border-brand"
                   />
                   <Icon icon="solar:link-bold" width="15" className="absolute right-3 top-2.5 text-text-muted" />
                 </div>
@@ -178,7 +178,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                   type="file"
                   accept="video/mp4,video/quicktime"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] p-2.5 text-xs font-bold text-text-primary file:mr-3 file:rounded-lg file:border-0 file:bg-brand/15 file:px-2.5 file:py-1 file:text-xs file:font-black file:text-brand"
+                  className="mt-1 w-full rounded-xl border border-border bg-surface-2 p-2.5 text-xs font-bold text-text-primary file:mr-3 file:rounded-lg file:border-0 file:bg-brand/15 file:px-2.5 file:py-1 file:text-xs file:font-black file:text-brand"
                 />
               </div>
             )}
@@ -197,11 +197,11 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                     className={`flex items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition ${
                       category === cat.id
                         ? 'border-brand bg-brand/10 text-text-primary'
-                        : 'border-white/10 bg-white/[.02] text-text-muted hover:border-white/20'
+                        : 'border-border bg-surface-2/60 text-text-muted hover:border-border'
                     }`}
                   >
                     <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-                      category === cat.id ? 'border-brand bg-brand text-white' : 'border-white/20'
+                      category === cat.id ? 'border-brand bg-brand text-white' : 'border-border'
                     }`}>
                       {category === cat.id && <Icon icon="solar:check-bold" width="10" />}
                     </span>
@@ -226,7 +226,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. 2026 Dramatic Acting Reel or Monologue from Oloibiri"
-                className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
               />
             </div>
 
@@ -239,7 +239,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                 <select
                   value={taggedFilmId}
                   onChange={(e) => setTaggedFilmId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-[#202020] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 >
                   <option value="">-- None / Standalone Showreel --</option>
                   {credits.map((c) => (
@@ -258,13 +258,13 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
                   value={characterName}
                   onChange={(e) => setCharacterName(e.target.value)}
                   placeholder="e.g. Lead as Dr. Kemi"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 />
               </div>
             </div>
 
             {/* Pin as Main Featured Reel */}
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[.02] p-3 transition hover:border-brand/40">
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-surface-2/60 p-3 transition hover:border-brand/40">
               <div className="flex items-center gap-2.5">
                 <span className="grid h-7 w-7 place-items-center rounded-lg bg-red-500/10 text-red-400">
                   <Icon icon="solar:play-circle-bold" width="16" />
@@ -284,11 +284,11 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
           </div>
 
           {/* Pinned Footer Actions */}
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-white/10 bg-[#171717] px-5 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border bg-surface px-5 py-3 sm:px-6 sm:py-3.5">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-black text-text-muted transition hover:bg-white/[.05] hover:text-white"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-black text-text-muted transition hover:bg-surface-2 hover:text-text-primary"
             >
               Cancel
             </button>

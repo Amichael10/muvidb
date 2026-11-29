@@ -7,6 +7,7 @@ import SEO from '../components/SEO';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
 import MobilePlaysListView from '../components/plays/mobile/MobilePlaysListView';
 import DesktopPlayCard from '../components/plays/desktop/DesktopPlayCard';
+import PageHeader from '../components/ui/PageHeader';
 
 export default function PlaysList() {
   const [plays, setPlays] = useState([]);
@@ -125,124 +126,111 @@ export default function PlaysList() {
 
       {/* Desktop Repertoire View (>= md) */}
       <div className="hidden md:block">
-        {/* Header Section */}
-        <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-surface/40 via-bg to-bg px-4 sm:px-6 lg:px-8">
-          <div className="max-w-7xl mx-auto py-12 md:py-16 relative z-10">
-            <div className="grid lg:grid-cols-[1.15fr_0.85fr] gap-10 lg:gap-12 items-center">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 border border-brand/30 bg-brand/10 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-[0.2em] text-brand mb-4">
-                  <Icon icon="solar:masks-bold" className="text-base" />
-                  <span>Stage Plays &amp; Repertoire</span>
-                </div>
-                
-                <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-text-primary leading-[1.05]">
-                  Stage Plays &amp; Musicals
-                </h1>
-                
-                <p className="mt-4 text-sm sm:text-base text-text-muted leading-relaxed">
-                  Discover live theatrical performances across Lagos, London, Abuja and beyond. Browse active runs at MUSON Centre, Terra Kulture and the National Theatre, upcoming tours, and historic stage archives.
-                </p>
-
-                {/* Status Segment Tabs */}
-                <div className="mt-8 grid grid-cols-2 sm:grid-cols-5 border border-border bg-surface divide-x divide-y sm:divide-y-0 divide-border rounded-2xl overflow-hidden shadow-lg shadow-black/10">
-                  {[
-                    { id: 'all', label: 'All Plays', count: counts.all },
-                    { id: 'currently_running', label: 'On Stage', count: counts.currently_running, highlight: 'emerald' },
-                    { id: 'upcoming', label: 'Upcoming', count: counts.upcoming, highlight: 'blue' },
-                    { id: 'box_office', label: 'Box Office', count: counts.box_office, highlight: 'amber' },
-                    { id: 'archived', label: 'Archive', count: counts.archived },
-                  ].map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        className={`px-4 py-3.5 text-left transition-all duration-200 cursor-pointer select-none ${
-                          isActive ? 'bg-brand text-white shadow-xs' : 'hover:bg-surface-2 text-text-primary'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="block text-2xl font-black font-heading leading-none">
-                            {item.count || 0}
-                          </span>
-                          {item.highlight === 'emerald' && (
-                            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                          )}
-                          {item.highlight === 'blue' && (
-                            <span className="h-2 w-2 rounded-full bg-blue-400" />
-                          )}
-                          {item.highlight === 'amber' && (
-                            <span className="h-2 w-2 rounded-full bg-amber-400" />
-                          )}
-                        </div>
-                        <span
-                          className={`mt-1 block text-[10px] font-black uppercase tracking-[0.16em] ${
-                            isActive ? 'text-white/80' : 'text-text-muted'
-                          }`}
-                        >
-                          {item.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Featured Play Spotlight (Clean, Cinematic Spotlight) */}
-              {featuredPlay && (
-                <Link
-                  to={`/plays/${featuredPlay.slug || featuredPlay.id}`}
-                  className="group block border border-border/90 hover:border-brand/70 bg-surface overflow-hidden rounded-2xl shadow-xl shadow-black/20 transition-all duration-300 hover:-translate-y-1"
-                >
-                  <div className="grid grid-cols-[140px_1fr] sm:grid-cols-[175px_1fr] min-h-[230px]">
-                    <div className="relative bg-surface-2 overflow-hidden">
-                      <ImageWithFallback
-                        src={featuredPlay.poster_url || featuredPlay.banner_url}
-                        alt={featuredPlay.title}
-                        fallbackType="film"
-                        name={featuredPlay.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        width={384}
-                        sizes="175px"
-                      />
-                      <span className="absolute left-2.5 top-2.5 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-brand text-white shadow-md">
-                        Spotlight
+        <PageHeader
+          icon="solar:masks-bold"
+          eyebrow="Stage Plays & Repertoire"
+          title="Stage Plays & Musicals"
+          description="Discover live theatrical performances across Lagos, London, Abuja and beyond. Browse active runs at MUSON Centre, Terra Kulture and the National Theatre, upcoming tours, and historic stage archives."
+          count={counts.all}
+          countLabel="stage productions"
+          actions={
+            featuredPlay ? (
+              <Link
+                to={`/plays/${featuredPlay.slug || featuredPlay.id}`}
+                className="group block w-full md:w-[380px] lg:w-[420px] border border-border/90 hover:border-brand/70 bg-surface overflow-hidden rounded-2xl shadow-xl shadow-black/20 transition-all duration-300 hover:-translate-y-0.5"
+              >
+                <div className="grid grid-cols-[120px_1fr] min-h-[180px]">
+                  <div className="relative bg-surface-2 overflow-hidden">
+                    <ImageWithFallback
+                      src={featuredPlay.poster_url || featuredPlay.banner_url}
+                      alt={featuredPlay.title}
+                      fallbackType="film"
+                      name={featuredPlay.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      width={280}
+                      sizes="120px"
+                    />
+                    <span className="absolute left-2 top-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-brand text-white shadow-md">
+                      Spotlight
+                    </span>
+                  </div>
+                  <div className="p-4 flex flex-col justify-between min-w-0">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-brand block mb-1">
+                        {featuredPlay.genre || 'Stage Production'}
+                      </span>
+                      <h2 className="text-base font-black font-heading tracking-tight text-text-primary group-hover:text-brand transition-colors line-clamp-2 leading-snug">
+                        {featuredPlay.title}
+                      </h2>
+                      {(featuredPlay.director || featuredPlay.playwright) && (
+                        <p className="text-[11px] text-text-muted mt-1 truncate font-medium">
+                          {featuredPlay.director ? `Dir. ${featuredPlay.director}` : `By ${featuredPlay.playwright}`}
+                        </p>
+                      )}
+                    </div>
+                    <div className="pt-3 mt-2 border-t border-border/40 flex flex-wrap gap-1.5 text-[10px] font-bold text-text-muted">
+                      <span className="border border-border bg-bg/80 px-2 py-0.5 rounded-md flex items-center gap-1 text-text-secondary">
+                        <Icon icon="solar:calendar-minimalistic-bold" className="text-brand text-xs" />
+                        {getPlayDateLabel(featuredPlay, 'Date TBA')}
+                      </span>
+                      <span className="border border-border bg-bg/80 px-2 py-0.5 rounded-md flex items-center gap-1 text-text-secondary truncate max-w-[170px]">
+                        <Icon icon="solar:map-point-bold" className="text-brand text-xs shrink-0" />
+                        <span className="truncate">{featuredPlay.venue || featuredPlay.city || 'Venue TBA'}</span>
                       </span>
                     </div>
-
-                    <div className="p-5 sm:p-6 flex flex-col justify-between min-w-0">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-[0.22em] text-brand block mb-1">
-                          {featuredPlay.genre || 'Stage Production'}
-                        </span>
-                        <h2 className="text-xl font-black font-heading tracking-tight text-text-primary group-hover:text-brand transition-colors line-clamp-2 leading-snug">
-                          {featuredPlay.title}
-                        </h2>
-                        {(featuredPlay.director || featuredPlay.playwright) && (
-                          <p className="text-xs text-text-muted mt-1 truncate font-medium">
-                            {featuredPlay.director ? `Dir. ${featuredPlay.director}` : `By ${featuredPlay.playwright}`}
-                          </p>
-                        )}
-                        <p className="mt-2 text-xs text-text-muted leading-relaxed line-clamp-3">
-                          {featuredPlay.synopsis || 'Explore production schedule, venue, director, and full stage ensemble.'}
-                        </p>
-                      </div>
-
-                      <div className="pt-4 mt-2 border-t border-border/40 flex flex-wrap gap-2 text-[10px] font-bold text-text-muted">
-                        <span className="border border-border bg-bg/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-text-secondary">
-                          <Icon icon="solar:calendar-minimalistic-bold" className="text-brand text-xs" />
-                          {getPlayDateLabel(featuredPlay, 'Date TBA')}
-                        </span>
-                        <span className="border border-border bg-bg/80 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-text-secondary">
-                          <Icon icon="solar:map-point-bold" className="text-brand text-xs" />
-                          {featuredPlay.venue || featuredPlay.city || 'Venue TBA'}
-                        </span>
-                      </div>
-                    </div>
                   </div>
-                </Link>
-              )}
-            </div>
+                </div>
+              </Link>
+            ) : null
+          }
+        >
+          {/* Status Segment Tabs */}
+          <div className="grid grid-cols-5 border border-border bg-surface divide-x divide-border rounded-2xl overflow-hidden shadow-lg shadow-black/10 max-w-2xl">
+            {[
+              { id: 'all', label: 'All Plays', count: counts.all },
+              { id: 'currently_running', label: 'On Stage', count: counts.currently_running, highlight: 'emerald' },
+              { id: 'upcoming', label: 'Upcoming', count: counts.upcoming, highlight: 'blue' },
+              { id: 'box_office', label: 'Box Office', count: counts.box_office, highlight: 'amber' },
+              { id: 'archived', label: 'Archive', count: counts.archived },
+            ].map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`px-3.5 py-3 text-left transition-all duration-200 cursor-pointer select-none ${
+                    isActive ? 'bg-brand text-white shadow-xs' : 'hover:bg-surface-2 text-text-primary'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="block text-xl font-black font-heading leading-none">
+                      {item.count || 0}
+                    </span>
+                    {item.highlight === 'emerald' && (
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    )}
+                    {item.highlight === 'blue' && (
+                      <span className="h-2 w-2 rounded-full bg-blue-400" />
+                    )}
+                    {item.highlight === 'amber' && (
+                      <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    )}
+                  </div>
+                  <span
+                    className={`mt-1 block text-[10px] font-black uppercase tracking-[0.14em] ${
+                      isActive ? 'text-white/80' : 'text-text-muted'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </PageHeader>
+
+        <section className="relative">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-x border-border">
           </div>
         </section>
 

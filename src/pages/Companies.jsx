@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
-import { Link, useLoaderData, useSearchParams } from 'react-router';
+import { Link, useLoaderData, useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { toast } from 'react-hot-toast';
 import { Icon } from '@iconify/react';
 import { toTitleCase, toSentenceCase, formatFilmTitle } from '../utils/format';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
@@ -161,7 +163,26 @@ const CompanySkeleton = () => (
 
 export default function Companies() {
   const loaderData = useLoaderData();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Public Submit Company / Studio / Institution Modal
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [submittingCompany, setSubmittingCompany] = useState(false);
+  const [companyForm, setCompanyForm] = useState({
+    name: '',
+    company_type: 'Production Company',
+    headquarters: 'Lagos, Nigeria',
+    website: '',
+    founded_year: '',
+    logo_url: '',
+    banner_url: '',
+    contact_email: '',
+    instagram_url: '',
+    booking_url: '',
+    description: '',
+  });
   const seeded = !!loaderData?.seeded && (loaderData.companies?.length ?? 0) > 0;
   const [companies, setCompanies] = useState(loaderData?.companies ?? []);
   const [companyMetrics, setCompanyMetrics] = useState(loaderData?.companyMetrics ?? {});
@@ -398,6 +419,25 @@ export default function Companies() {
                 </span>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  toast('Sign in to submit a company, studio, or academy');
+                  navigate('/login?next=/companies');
+                  return;
+                }
+                setCompanyForm((prev) => ({
+                  ...prev,
+                  company_type: typeFilter === 'academy' ? 'Film Academy / Institute' : prev.company_type,
+                }));
+                setSubmitOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-bold hover:bg-brand/90 transition shadow-sm"
+            >
+              <Icon icon="solar:add-circle-bold" width="15" />
+              <span>{typeFilter === 'academy' ? 'Add Academy / Institution' : 'Add Company / Studio'}</span>
+            </button>
           </div>
         }
       />
@@ -552,6 +592,217 @@ export default function Companies() {
           </div>
         )}
       </section>
+
+      {/* Public Submit Company / Studio / Institution Modal */}
+      {submitOpen && (
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!companyForm.name.trim()) return toast.error('Name is required');
+              setSubmittingCompany(true);
+              try {
+                const { error } = await supabase.from('contributions').insert({
+                  type: 'new_person',
+                  submitted_by: user.id,
+                  status: 'pending',
+                  note: `Directory submission: ${companyForm.name.trim()} (${companyForm.company_type})`,
+                  payload: {
+                    kind: 'new_company',
+                    name: companyForm.name.trim(),
+                    company_type: companyForm.company_type,
+                    headquarters: companyForm.headquarters.trim() || null,
+                    website: companyForm.website.trim() || null,
+                    founded_year: companyForm.founded_year ? parseInt(companyForm.founded_year, 10) : null,
+                    logo_url: companyForm.logo_url.trim() || null,
+                    banner_url: companyForm.banner_url.trim() || null,
+                    contact_email: companyForm.contact_email.trim() || null,
+                    instagram_url: companyForm.instagram_url.trim() || null,
+                    booking_url: companyForm.booking_url.trim() || null,
+                    description: companyForm.description.trim() || null,
+                  },
+                });
+                if (error) throw error;
+                toast.success('Submitted! Admin will review and add it to the directory.');
+                setSubmitOpen(false);
+                setCompanyForm({
+                  name: '',
+                  company_type: 'Production Company',
+                  headquarters: 'Lagos, Nigeria',
+                  website: '',
+                  founded_year: '',
+                  logo_url: '',
+                  banner_url: '',
+                  contact_email: '',
+                  instagram_url: '',
+                  booking_url: '',
+                  description: '',
+                });
+              } catch (err) {
+                console.error('Company submit failed:', err);
+                toast.error(err.message || 'Could not submit company');
+              } finally {
+                setSubmittingCompany(false);
+              }
+            }}
+            className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-text-primary">Add Company, Studio, or Institution</h3>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  Own or run it?{' '}
+                  <Link to="/claim/company" className="text-brand font-semibold hover:underline">Register &amp; Claim directly →</Link>
+                </p>
+              </div>
+              <button type="button" onClick={() => setSubmitOpen(false)} className="text-text-muted hover:text-text-primary">
+                <Icon icon="solar:close-circle-bold" width="20" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={companyForm.name}
+                  onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
+                  placeholder="e.g. Inkblot Productions"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Classification</label>
+                <select
+                  value={companyForm.company_type}
+                  onChange={(e) => setCompanyForm({ ...companyForm, company_type: e.target.value })}
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                >
+                  <option value="Production Company">Production Company</option>
+                  <option value="Film Academy / Institute">Film Academy / Institute</option>
+                  <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
+                  <option value="Talent Agency">Talent Agency / Management</option>
+                  <option value="Distributor">Distributor / Studio</option>
+                  <option value="Post-Production">Post-Production &amp; VFX</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Headquarters / City</label>
+                <input
+                  type="text"
+                  value={companyForm.headquarters}
+                  onChange={(e) => setCompanyForm({ ...companyForm, headquarters: e.target.value })}
+                  placeholder="Lagos, Nigeria"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Website</label>
+                <input
+                  type="url"
+                  value={companyForm.website}
+                  onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Founded Year</label>
+                <input
+                  type="number"
+                  min="1900"
+                  max={new Date().getFullYear()}
+                  value={companyForm.founded_year}
+                  onChange={(e) => setCompanyForm({ ...companyForm, founded_year: e.target.value })}
+                  placeholder="e.g. 2018"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Contact / Admissions Email</label>
+                <input
+                  type="email"
+                  value={companyForm.contact_email}
+                  onChange={(e) => setCompanyForm({ ...companyForm, contact_email: e.target.value })}
+                  placeholder="info@..."
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Logo Image URL</label>
+                <input
+                  type="url"
+                  value={companyForm.logo_url}
+                  onChange={(e) => setCompanyForm({ ...companyForm, logo_url: e.target.value })}
+                  placeholder="https://.../logo.png"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Banner / Cover URL</label>
+                <input
+                  type="url"
+                  value={companyForm.banner_url}
+                  onChange={(e) => setCompanyForm({ ...companyForm, banner_url: e.target.value })}
+                  placeholder="https://.../banner.jpg"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Instagram URL</label>
+                <input
+                  type="url"
+                  value={companyForm.instagram_url}
+                  onChange={(e) => setCompanyForm({ ...companyForm, instagram_url: e.target.value })}
+                  placeholder="https://instagram.com/..."
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Admissions / Booking URL</label>
+                <input
+                  type="url"
+                  value={companyForm.booking_url}
+                  onChange={(e) => setCompanyForm({ ...companyForm, booking_url: e.target.value })}
+                  placeholder="https://.../apply"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Overview</label>
+              <textarea
+                rows={3}
+                value={companyForm.description}
+                onChange={(e) => setCompanyForm({ ...companyForm, description: e.target.value })}
+                placeholder="Briefly describe the studio, agency, or film academy..."
+                className="w-full rounded-xl border border-border bg-surface-2 p-2.5 text-text-primary outline-none focus:border-brand resize-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button type="button" onClick={() => setSubmitOpen(false)} className="rounded-xl border border-border px-4 py-2 font-bold text-text-muted">Cancel</button>
+              <button type="submit" disabled={submittingCompany} className="rounded-xl bg-brand px-5 py-2 font-bold text-white hover:bg-brand/90 disabled:opacity-50">
+                {submittingCompany ? 'Submitting…' : 'Submit for Review'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

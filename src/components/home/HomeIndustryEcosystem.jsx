@@ -593,8 +593,8 @@ export default function HomeIndustryEcosystem({
   }, [rawPeople]);
 
   return (
-    <section className="py-12 md:py-16 border-b border-hairline bg-surface/35">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+    <section className="py-7 sm:py-10 md:py-12 border-b border-hairline bg-surface/35">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
         
         {/* ─── 1. STUDIOS, ACADEMIES & AGENCIES (CLEAN EXECUTIVE BENTO CARDS) ─── */}
         <div className="space-y-6">
@@ -671,7 +671,7 @@ export default function HomeIndustryEcosystem({
           </div>
 
           {/* Clean Executive Bento Company Cards (Mobile App Swipe Carousel & Desktop Grid) */}
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-3 -mx-4 px-4 scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:mx-0 sm:px-0 sm:overflow-visible">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-3.5 px-3.5 scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:mx-0 sm:px-0 sm:overflow-visible">
             {filteredEntities.slice(0, 6).map((company) => {
               const boLabel = formatStudioBoxOffice(company.totalBoxOffice);
 
@@ -679,7 +679,7 @@ export default function HomeIndustryEcosystem({
                 <Link
                   key={company.id}
                   to={`/companies/${company.slug || company.id}`}
-                  className="group relative rounded-2xl border border-border/80 bg-surface hover:border-brand/60 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-xl shadow-sm overflow-hidden w-[85vw] sm:w-auto shrink-0 snap-start select-none"
+                  className="group relative rounded-2xl border border-border/80 bg-surface hover:border-brand/60 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-xl shadow-sm overflow-hidden w-[72vw] sm:w-auto shrink-0 snap-start select-none"
                 >
                   {/* Top Cover Image (Full-Bleed Header - Edge-to-Edge) */}
                   <div className="relative w-full h-36 sm:h-40 overflow-hidden bg-surface-2 shrink-0">
@@ -874,7 +874,7 @@ export default function HomeIndustryEcosystem({
           )}
 
           {/* 5-Column Portrait Cards (Aspect 4:5 Head-and-Shoulders Framing With Real Marketability & Power Rank) */}
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 sm:gap-4 pb-3 -mx-4 px-4 scrollbar-none md:grid md:grid-cols-5 md:mx-0 md:px-0 md:overflow-visible">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-4 pb-2 -mx-3.5 px-3.5 scrollbar-none md:grid md:grid-cols-5 md:mx-0 md:px-0 md:overflow-visible">
             {activePeople.slice(0, 5).map((person, idx) => {
               const rank = idx + 1;
               const delta = person._power?.delta || 0;
@@ -885,7 +885,7 @@ export default function HomeIndustryEcosystem({
                 <Link
                   key={person.id}
                   to={`/people/${person.slug || person.id}`}
-                  className="group relative rounded-xl border border-border/80 bg-surface overflow-hidden flex flex-col justify-between hover:border-brand/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg shadow-sm w-[72vw] sm:w-[44vw] md:w-auto shrink-0 snap-start select-none"
+                  className="group relative rounded-xl border border-border/80 bg-surface overflow-hidden flex flex-col justify-between hover:border-brand/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg shadow-sm w-[44vw] sm:w-[32vw] md:w-auto shrink-0 snap-start select-none"
                 >
                   {/* Portrait Headshot (Aspect 4:5 Prevents Awkward Top-of-Head Cropping) */}
                   <div className="relative aspect-[4/5] w-full bg-surface-2 overflow-hidden">

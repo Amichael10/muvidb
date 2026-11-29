@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -20,7 +20,9 @@ import VideoUploadModal from '../components/professional/VideoUploadModal';
 import ProVideoTheaterModal from '../components/professional/ProVideoTheaterModal';
 import PortfolioEditorModal from '../components/professional/PortfolioEditorModal';
 import DashboardWalkthroughModal from '../components/professional/DashboardWalkthroughModal';
+import ProMarketplaceTab from '../components/professional/ProMarketplaceTab';
 import { submitProProfileUpdate, notifyProAdminOnTelegram } from '../lib/proModeration';
+import YouTubeChannelPicker from '../components/youtube/YouTubeChannelPicker';
 
 const NIGERIAN_GUILDS = [
   { id: 'agn', label: 'Actors Guild of Nigeria (AGN)', badge: 'AGN' },
@@ -49,22 +51,22 @@ function StatusPill({ status }) {
 
 function MetricCard({ icon, label, value, detail, highlight }) {
   return (
-    <article className="group rounded-2xl border border-white/10 bg-[#161616] p-4 transition hover:-translate-y-0.5 hover:border-brand/40">
+    <article className="group rounded-2xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-brand/40">
       <div className="flex items-start justify-between">
-        <p className="text-[9px] font-black uppercase tracking-[.2em] text-text-muted">{label}</p>
+        <p className="text-[11px] font-semibold text-text-muted">{label}</p>
         <span className={`rounded-lg p-2 ${highlight ? 'bg-red-500/10 text-red-400' : 'bg-brand/10 text-brand'}`}>
           <Icon icon={icon} width="16" />
         </span>
       </div>
-      <p className="mt-2.5 text-2xl font-black tracking-tight text-text-primary">{value}</p>
-      <p className="mt-0.5 truncate text-[11px] text-text-muted">{detail}</p>
+      <p className="mt-2.5 text-2xl font-bold tracking-tight text-text-primary">{value}</p>
+      <p className="mt-0.5 truncate text-xs text-text-muted">{detail}</p>
     </article>
   );
 }
 
 function EmptyState({ icon, title, body, action }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/10 bg-white/[.015] px-6 py-10 text-center">
+    <div className="rounded-2xl border border-dashed border-border bg-white/[.015] px-6 py-10 text-center">
       <Icon icon={icon} width="32" className="mx-auto text-brand" />
       <h3 className="mt-3 text-sm font-black text-text-primary">{title}</h3>
       <p className="mx-auto mt-1.5 max-w-sm text-xs leading-5 text-text-muted">{body}</p>
@@ -84,6 +86,7 @@ function formatMoney(value, currency = 'NGN') {
 export default function ProDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -94,8 +97,20 @@ export default function ProDashboard() {
   const [creditRequests, setCreditRequests] = useState([]);
   const [profileRequests, setProfileRequests] = useState([]);
 
-  // Active Navigation Tab: 'overview' | 'filmography' | 'portfolio' | 'photos' | 'videos' | 'awards' | 'representation' | 'intelligence' | 'requests'
-  const [activeTab, setActiveTab] = useState('overview');
+  const initialTab = searchParams.get('tab') || 'overview';
+  const [activeTab, setActiveTabState] = useState(initialTab);
+  const setActiveTab = (tabId) => {
+    setActiveTabState(tabId);
+    if (tabId === 'overview') {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab: tabId }, { replace: true });
+    }
+  };
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab && paramTab !== activeTab) setActiveTabState(paramTab);
+  }, [searchParams]);
   const [showWalkthrough, setShowWalkthrough] = useState(false);
 
   // Check if user should see skippable walkthrough
@@ -110,11 +125,30 @@ export default function ProDashboard() {
   }, []);
 
   // Filmography Toolbar State
+  const [creditMedium, setCreditMedium] = useState('screen'); // 'screen' | 'stage'
   const [viewMode, setViewMode] = useState('table'); // 'table' | 'grid'
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [releaseFilter, setReleaseFilter] = useState('all');
   const [sortKey, setSortKey] = useState('year_desc');
+
+  // Edit Credit & Stage Credit Request States
+  const [editingCredit, setEditingCredit] = useState(null);
+  const [savingCreditEdit, setSavingCreditEdit] = useState(false);
+  const [addingStageCredit, setAddingStageCredit] = useState(false);
+  const [stagePlayQuery, setStagePlayQuery] = useState('');
+  const [stagePlayResults, setStagePlayResults] = useState([]);
+  const [selectedPlay, setSelectedPlay] = useState(null);
+  const [stageNewPlayMode, setStageNewPlayMode] = useState(false);
+  const [stageForm, setStageForm] = useState({
+    play_title: '',
+    year: new Date().getFullYear(),
+    venue: '',
+    role: 'Actor',
+    character_name: '',
+    note: '',
+  });
+  const [savingStageCredit, setSavingStageCredit] = useState(false);
 
   // Photos & Media State
   const [photoCategoryFilter, setPhotoCategoryFilter] = useState('all');
@@ -126,6 +160,35 @@ export default function ProDashboard() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [editingPortfolio, setEditingPortfolio] = useState(false);
+  const [togglingTalents, setTogglingTalents] = useState(false);
+
+  const handleToggleShowInTalents = async () => {
+    if (!person?.id || togglingTalents) return;
+    const nextValue = person?.show_in_talents === false;
+    setTogglingTalents(true);
+    try {
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'update-own-profile',
+          fields: { show_in_talents: nextValue },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to update visibility');
+      toast.success(
+        nextValue
+          ? 'Listed in Industry Talents (/talents)'
+          : 'Hidden from /talents. Your /people profile remains public.'
+      );
+      await load();
+    } catch (err) {
+      toast.error(err.message || 'Could not update Industry Talents visibility');
+    } finally {
+      setTogglingTalents(false);
+    }
+  };
 
   // Inline Form States (Less Pop-ups)
   const [inlineRepOpen, setInlineRepOpen] = useState(false);
@@ -143,6 +206,7 @@ export default function ProDashboard() {
   const [savingRep, setSavingRep] = useState(false);
 
   const [inlineAwardOpen, setInlineAwardOpen] = useState(false);
+  const [editingAwardIndex, setEditingAwardIndex] = useState(null);
   const [awardForm, setAwardForm] = useState({
     name: '',
     category: '',
@@ -156,6 +220,13 @@ export default function ProDashboard() {
   const [passportOpen, setPassportOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [exporting, setExporting] = useState(null);
+
+  // Quick YouTube Channel Connect (Overview)
+  const [ytConnectOpen, setYtConnectOpen] = useState(false);
+  const [ytConnectInput, setYtConnectInput] = useState('');
+  const [ytConnectPreview, setYtConnectPreview] = useState(null);
+  const [ytChecking, setYtChecking] = useState(false);
+  const [ytSaving, setYtSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -204,9 +275,9 @@ export default function ProDashboard() {
           .order('created_at', { ascending: false }),
         supabase
           .from('contributions')
-          .select('id,status,payload,note,created_at,reviewed_at')
+          .select('id,type,status,payload,note,created_at,reviewed_at')
           .eq('submitted_by', user.id)
-          .eq('type', 'edit_person')
+          .in('type', ['edit_person', 'edit_credit', 'stage_credit'])
           .eq('target_id', accessRow.person_id)
           .order('created_at', { ascending: false }),
       ]);
@@ -288,22 +359,18 @@ export default function ProDashboard() {
         updated_at: new Date().toISOString(),
       };
 
-      const res = await submitProProfileUpdate({
-        person,
-        updateType: 'representation',
-        proposedFields: { representation: updatedRep },
-        summary: `Representation & Guild update: ${updatedRep.agency || 'Direct'} (${updatedRep.guilds?.join(', ').toUpperCase()})`,
-        details: [
-          updatedRep.agency ? `Agency: ${updatedRep.agency}` : null,
-          updatedRep.agent_name ? `Agent: ${updatedRep.agent_name} (${updatedRep.agent_email || 'No email'})` : null,
-          updatedRep.manager_name ? `Manager: ${updatedRep.manager_name}` : null,
-          `Guilds: ${updatedRep.guilds?.join(', ').toUpperCase()}`,
-        ].filter(Boolean).join('\n'),
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'update-own-profile',
+          representation: updatedRep,
+        }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to update representation');
 
-      if (!res.ok) throw res.error;
-
-      toast.success('Representation & guild changes submitted for admin approval! Admin notified on Telegram.');
+      toast.success('Representation & guild memberships updated!');
       setInlineRepOpen(false);
       load();
     } catch (err) {
@@ -331,19 +398,22 @@ export default function ProDashboard() {
       };
 
       const existingAwards = Array.isArray(person.awards) ? [...person.awards] : [];
-      const updatedAwards = [newAwardItem, ...existingAwards];
+      const isEditing = editingAwardIndex !== null && existingAwards[editingAwardIndex];
+      const updatedAwards = isEditing
+        ? existingAwards.map((item, idx) => (idx === editingAwardIndex ? { ...item, ...newAwardItem, created_at: item.created_at || newAwardItem.created_at } : item))
+        : [newAwardItem, ...existingAwards];
 
       const res = await submitProProfileUpdate({
         person,
         updateType: 'awards',
         proposedFields: { awards: updatedAwards },
-        summary: `Added ${newAwardItem.status}: "${newAwardItem.name}" (${newAwardItem.year}) - ${newAwardItem.category}`,
+        summary: `${isEditing ? 'Edited' : 'Added'} ${newAwardItem.status}: "${newAwardItem.name}" (${newAwardItem.year}) - ${newAwardItem.category}`,
         details: `Award: ${newAwardItem.name}\nCategory: ${newAwardItem.category}\nYear: ${newAwardItem.year}\nStatus: ${newAwardItem.status}`,
       });
 
       if (!res.ok) throw res.error;
 
-      toast.success('Award submitted for review! Admin notified on Telegram.');
+      toast.success(isEditing ? 'Award edit submitted for admin approval!' : 'Award submitted for review! Admin notified on Telegram.');
       setAwardForm({
         name: '',
         category: '',
@@ -351,11 +421,48 @@ export default function ProDashboard() {
         status: 'Winner',
         organization: '',
       });
+      setEditingAwardIndex(null);
       setInlineAwardOpen(false);
       load();
     } catch (err) {
       console.error('Award submit error:', err);
       toast.error('Failed to submit award.');
+    } finally {
+      setSavingAward(false);
+    }
+  };
+
+  const handleStartEditAward = (award, index) => {
+    setEditingAwardIndex(index);
+    setAwardForm({
+      name: award.name || '',
+      category: award.category || '',
+      year: award.year || new Date().getFullYear(),
+      status: award.status || 'Winner',
+      organization: award.organization || '',
+    });
+    setInlineAwardOpen(true);
+  };
+
+  const handleDeleteAward = async (award, index) => {
+    if (!window.confirm(`Request removal of "${award.name}" (${award.year || ''}) from your awards?`)) return;
+    setSavingAward(true);
+    try {
+      const existingAwards = Array.isArray(person.awards) ? [...person.awards] : [];
+      const updatedAwards = existingAwards.filter((_, idx) => idx !== index);
+      const res = await submitProProfileUpdate({
+        person,
+        updateType: 'awards',
+        proposedFields: { awards: updatedAwards },
+        summary: `Removed award: "${award.name}" (${award.year || 'N/A'})`,
+        details: `Removed Award: ${award.name}\nCategory: ${award.category || ''}\nYear: ${award.year || ''}`,
+      });
+      if (!res.ok) throw res.error;
+      toast.success('Award removal submitted for admin approval!');
+      load();
+    } catch (err) {
+      console.error('Award delete error:', err);
+      toast.error('Failed to submit award removal.');
     } finally {
       setSavingAward(false);
     }
@@ -465,6 +572,157 @@ export default function ProDashboard() {
     }
   };
 
+  // Search plays for Stage Credit request
+  useEffect(() => {
+    if (!addingStageCredit || stageNewPlayMode || stagePlayQuery.trim().length < 2 || selectedPlay) {
+      setStagePlayResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase
+        .from('plays')
+        .select('id,title,year,poster_url,venue')
+        .ilike('title', `%${stagePlayQuery.trim()}%`)
+        .limit(6);
+      setStagePlayResults(data || []);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [addingStageCredit, stageNewPlayMode, stagePlayQuery, selectedPlay]);
+
+  const handleSubmitCreditEdit = async (e) => {
+    e.preventDefault();
+    if (!editingCredit?.credit) return;
+    setSavingCreditEdit(true);
+    try {
+      const c = editingCredit.credit;
+      const fields = {
+        role: editingCredit.role.trim() || c.role,
+        character_name: editingCredit.character_name.trim() || null,
+        billing_order: editingCredit.billing_order !== '' ? Number(editingCredit.billing_order) : null,
+      };
+      const filmTitle = c.films?.title || 'Film';
+      const summary = `Credit edit for "${filmTitle}": ${fields.role}${fields.character_name ? ` as ${fields.character_name}` : ''}`;
+      const { error } = await supabase.from('contributions').insert({
+        type: 'edit_person',
+        target_id: access.person_id,
+        submitted_by: user.id,
+        status: 'pending',
+        note: editingCredit.note?.trim() || summary,
+        payload: {
+          kind: 'edit_credit',
+          credit_id: c.id,
+          film_id: c.film_id,
+          film_title: filmTitle,
+          fields,
+        },
+      });
+      if (error) throw error;
+      notifyProAdminOnTelegram({
+        personId: access.person_id,
+        personName: person.name,
+        personSlug: person.slug,
+        updateType: 'credits',
+        summary,
+        details: `Credit ID: ${c.id}\nRole: ${fields.role}\nCharacter: ${fields.character_name || 'N/A'}\nBilling: ${fields.billing_order ?? 'N/A'}`,
+        link: '/admin/contributions',
+      }).catch(() => {});
+      toast.success('Credit edit submitted for admin approval.');
+      setEditingCredit(null);
+      load();
+    } catch (err) {
+      console.error('Credit edit submit failed:', err);
+      toast.error('Failed to submit credit edit.');
+    } finally {
+      setSavingCreditEdit(false);
+    }
+  };
+
+  const handleSubmitStageCredit = async (e) => {
+    e.preventDefault();
+    if (!stageNewPlayMode && !selectedPlay) return toast.error('Select a stage play or switch to propose a new play.');
+    if (stageNewPlayMode && !stageForm.play_title.trim()) return toast.error('Enter the stage play title.');
+    setSavingStageCredit(true);
+    try {
+      const playTitle = stageNewPlayMode ? stageForm.play_title.trim() : selectedPlay.title;
+      const summary = `Stage credit (${stageForm.role}) on "${playTitle}"`;
+      const { error } = await supabase.from('contributions').insert({
+        type: 'edit_person',
+        target_id: access.person_id,
+        submitted_by: user.id,
+        status: 'pending',
+        note: stageForm.note?.trim() || summary,
+        payload: {
+          kind: 'stage_credit',
+          action: 'add',
+          play_id: stageNewPlayMode ? null : selectedPlay.id,
+          play_title: playTitle,
+          proposed_play: stageNewPlayMode
+            ? { title: playTitle, year: Number(stageForm.year) || new Date().getFullYear(), venue: stageForm.venue.trim() || null }
+            : null,
+          role: stageForm.role || 'Actor',
+          character_name: stageForm.character_name.trim() || null,
+        },
+      });
+      if (error) throw error;
+      notifyProAdminOnTelegram({
+        personId: access.person_id,
+        personName: person.name,
+        personSlug: person.slug,
+        updateType: 'stage_credits',
+        summary,
+        details: `Play: ${playTitle}\nRole: ${stageForm.role}\nCharacter: ${stageForm.character_name || 'N/A'}`,
+        link: '/admin/contributions',
+      }).catch(() => {});
+      toast.success('Stage credit request sent for admin approval.');
+      setAddingStageCredit(false);
+      setSelectedPlay(null);
+      setStagePlayQuery('');
+      setStageForm({ play_title: '', year: new Date().getFullYear(), venue: '', role: 'Actor', character_name: '', note: '' });
+      load();
+    } catch (err) {
+      console.error('Stage credit submit failed:', err);
+      toast.error('Failed to submit stage credit.');
+    } finally {
+      setSavingStageCredit(false);
+    }
+  };
+
+  const handleRemoveStageCredit = async (sc) => {
+    const title = sc.plays?.title || sc.play_title || 'this stage play';
+    const reason = window.prompt(`Why should "${title}" be removed from your stage credits?`);
+    if (!reason?.trim()) return;
+    try {
+      const { error } = await supabase.from('contributions').insert({
+        type: 'edit_person',
+        target_id: access.person_id,
+        submitted_by: user.id,
+        status: 'pending',
+        note: reason.trim(),
+        payload: {
+          kind: 'stage_credit',
+          action: 'remove',
+          stage_credit_id: sc.id,
+          play_title: title,
+        },
+      });
+      if (error) throw error;
+      notifyProAdminOnTelegram({
+        personId: access.person_id,
+        personName: person.name,
+        personSlug: person.slug,
+        updateType: 'stage_credits',
+        summary: `Stage credit removal request for "${title}"`,
+        details: `Reason: ${reason.trim()}`,
+        link: '/admin/contributions',
+      }).catch(() => {});
+      toast.success('Stage credit removal sent for admin approval.');
+      load();
+    } catch (err) {
+      console.error('Stage credit removal failed:', err);
+      toast.error('Failed to submit stage credit removal.');
+    }
+  };
+
   // Set Primary Headshot
   const handleSetPrimaryPhoto = async (photoUrl) => {
     try {
@@ -547,16 +805,16 @@ export default function ProDashboard() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#0d0d0d] px-4 pb-20 pt-28">
+      <main className="min-h-screen bg-bg px-4 pb-20 pt-28">
         <div className="mx-auto max-w-7xl animate-pulse space-y-6">
-          <div className="h-64 rounded-3xl bg-white/[.04]" />
+          <div className="h-64 rounded-3xl bg-surface-2" />
           <div className="grid gap-4 sm:grid-cols-4">
-            <div className="h-24 rounded-2xl bg-white/[.04]" />
-            <div className="h-24 rounded-2xl bg-white/[.04]" />
-            <div className="h-24 rounded-2xl bg-white/[.04]" />
-            <div className="h-24 rounded-2xl bg-white/[.04]" />
+            <div className="h-24 rounded-2xl bg-surface-2" />
+            <div className="h-24 rounded-2xl bg-surface-2" />
+            <div className="h-24 rounded-2xl bg-surface-2" />
+            <div className="h-24 rounded-2xl bg-surface-2" />
           </div>
-          <div className="h-96 rounded-3xl bg-white/[.04]" />
+          <div className="h-96 rounded-3xl bg-surface-2" />
         </div>
       </main>
     );
@@ -564,12 +822,12 @@ export default function ProDashboard() {
 
   if (loadError) {
     return (
-      <main className="min-h-screen bg-[#0d0d0d] px-4 pb-20 pt-32">
-        <section className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-[#171717] p-9 text-center">
+      <main className="min-h-screen bg-bg px-4 pb-20 pt-32">
+        <section className="mx-auto max-w-xl rounded-3xl border border-border bg-surface p-9 text-center">
           <Icon icon="solar:cloud-cross-linear" width="40" className="mx-auto text-brand" />
           <h1 className="mt-4 text-2xl font-black text-text-primary">Dashboard Connection Issue</h1>
           <p className="mt-3 text-sm leading-6 text-text-muted">Your data is safe. Please check your network and refresh.</p>
-          <button onClick={load} className="mt-6 rounded-xl bg-brand px-6 py-3 text-xs font-black text-white">
+          <button onClick={load} className="mt-6 rounded-xl bg-brand px-6 py-3 text-xs font-black text-text-primary">
             Try again
           </button>
         </section>
@@ -579,8 +837,8 @@ export default function ProDashboard() {
 
   if (!access) {
     return (
-      <main className="min-h-screen bg-[#0d0d0d] px-4 pb-20 pt-32">
-        <section className="mx-auto max-w-2xl rounded-3xl border border-white/10 bg-[#171717] p-8 text-center md:p-12">
+      <main className="min-h-screen bg-bg px-4 pb-20 pt-32">
+        <section className="mx-auto max-w-2xl rounded-3xl border border-border bg-surface p-8 text-center md:p-12">
           {claim?.status === 'pending' ? (
             <>
               <Icon icon="solar:hourglass-line-bold" width="42" className="mx-auto text-brand" />
@@ -597,7 +855,7 @@ export default function ProDashboard() {
               <p className="mt-4 text-sm leading-7 text-text-muted">
                 Find your existing MuviDB page, claim it and bring your credits into your MuviDB Pro workspace.
               </p>
-              <Link to="/claim" className="mt-7 inline-flex rounded-xl bg-brand px-7 py-3 text-xs font-black text-white">
+              <Link to="/claim" className="mt-7 inline-flex rounded-xl bg-brand px-7 py-3 text-xs font-black text-text-primary">
                 Find my profile
               </Link>
             </>
@@ -608,289 +866,191 @@ export default function ProDashboard() {
   }
 
   const TAB_TITLES = {
-    overview: 'Creator Studio & Career Passport',
-    filmography: 'Filmography & Box Office Credits',
-    portfolio: 'Creator Link Showcase',
-    photos: 'Headshots & Production Stills Gallery',
-    videos: 'Video Showreels & Performance Reels',
-    awards: 'Industry Awards, Guilds & Accolades',
-    representation: 'Talent Agency, Manager & Inquiries',
+    overview: 'Studio Overview',
+    filmography: 'Credits & Filmography',
+    portfolio: 'Creator Link Studio',
+    photos: 'Headshots & Production Stills',
+    videos: 'Video Showreels',
+    awards: 'Awards & Recognition',
+    representation: 'Agency, Management & Guilds',
     intelligence: 'AI Studio & Career Insights',
-    requests: 'Editorial Verification & Submissions',
+    requests: 'Editorial Verification & Status',
+    casting: 'Opportunities & Casting Calls',
+    rentals: 'Gear & Studio Rentals',
   };
 
   const SIDE_NAV_SECTIONS = [
     {
-      category: 'Studio Workspace',
+      category: 'Studio',
       items: [
         { id: 'overview', label: 'Overview', icon: 'solar:home-smile-angle-bold' },
-        { id: 'filmography', label: 'Filmography', icon: 'solar:clapperboard-bold', count: credits.length },
+        { id: 'filmography', label: 'Credits & Filmography', icon: 'solar:clapperboard-bold', count: credits.length },
         { id: 'portfolio', label: 'Creator Link', icon: 'solar:link-circle-bold', badge: 'PUBLIC' },
-        { id: 'photos', label: 'Photos & Stills', icon: 'solar:camera-bold', count: photosList.length },
-        { id: 'videos', label: 'Video Showreels', icon: 'solar:videocamera-record-bold', count: videosList.length },
+        { id: 'photos', label: 'Headshots & Stills', icon: 'solar:camera-bold', count: photosList.length },
+        { id: 'videos', label: 'Showreels', icon: 'solar:videocamera-record-bold', count: videosList.length },
       ],
     },
     {
-      category: 'Industry & Career',
+      category: 'Career',
       items: [
-        { id: 'representation', label: 'Representation', icon: 'solar:users-group-two-rounded-bold' },
-        { id: 'awards', label: 'Awards & Guilds', icon: 'solar:cup-star-bold', count: awardsList.length },
-        { id: 'requests', label: 'Requests & Status', icon: 'solar:inbox-bold', count: openRequests.length },
+        { id: 'representation', label: 'Agency & Guilds', icon: 'solar:users-group-two-rounded-bold' },
+        { id: 'awards', label: 'Awards & Honors', icon: 'solar:cup-star-bold', count: awardsList.length },
+        { id: 'requests', label: 'Verification Status', icon: 'solar:inbox-bold', count: openRequests.length },
       ],
     },
     {
-      category: 'Tools & Discovery',
+      category: 'Marketplace',
       items: [
-        { id: 'public-profile', label: 'Public Profile', icon: 'solar:eye-linear', isLink: true, href: `/people/${person.slug || person.id}`, target: '_blank', external: true },
-        { id: 'adv-search', label: 'Advanced Search', icon: 'solar:tuning-square-2-bold', isLink: true, href: '/advanced-search', iconColor: 'text-brand' },
-        { id: 'feature-tour', label: 'Feature Tour', icon: 'solar:compass-bold', isAction: true, onClick: () => setShowWalkthrough(true), badge: 'GUIDE' },
+        { id: 'casting', label: 'Casting & Crew Calls', icon: 'solar:case-minimalistic-bold' },
+        { id: 'rentals', label: 'Gear & Rentals', icon: 'solar:camera-linear' },
       ],
     },
   ];
 
+  const isFullWidthPortfolio = false;
+
   return (
-    <main className="relative min-h-screen bg-[#0d0d0d] text-text-primary">
+    <main className="relative min-h-screen bg-bg text-text-primary">
       {/* Cinematic Ambient Glow */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(circle_at_80%_0%,rgba(255,83,31,.14),transparent_45%),radial-gradient(circle_at_20%_20%,rgba(255,255,255,.03),transparent_35%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(circle_at_80%_0%,rgba(255,83,31,.09),transparent_45%),radial-gradient(circle_at_20%_20%,rgba(255,255,255,.02),transparent_35%)]" />
 
-      <div className="relative mx-auto flex max-w-[1680px] gap-6 px-3 sm:px-6 pt-20 pb-24">
-        {/* Desktop Side Navigation Rail / Sidebar (Hidden on mobile) */}
-        <aside
-          data-lenis-prevent="true"
-          onWheel={(e) => {
-            e.currentTarget.scrollTop += e.deltaY;
-            e.stopPropagation();
-          }}
-          style={{
-            overscrollBehavior: 'contain',
-            scrollbarWidth: 'thin',
-            scrollbarColor: 'rgba(255,255,255,0.2) transparent',
-          }}
-          className="hidden lg:flex w-64 xl:w-72 shrink-0 flex-col gap-3 sticky top-24 self-start max-h-[calc(100vh-6.5rem)] overflow-y-auto overscroll-contain pr-1 custom-scrollbar"
-        >
-          {/* User Identity Card */}
-          <div data-tour="user-card" className="rounded-2xl border border-white/10 bg-[#141414] p-4 shadow-xl shrink-0">
-            <div className="flex items-center gap-3">
-              <img
-                src={person.photo_url || '/images/person-placeholder.png'}
-                alt={person.name}
-                className="h-12 w-12 rounded-xl border border-white/10 object-cover shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <h2 className="truncate text-sm font-black text-white">{person.name}</h2>
-                  <Icon icon="solar:verified-check-bold" className="text-brand shrink-0" width="15" />
-                </div>
-                <p className="truncate text-xs font-mono text-zinc-400">@{person.slug || 'creator'}</p>
-                <p className="text-[10px] font-black uppercase tracking-wider text-brand mt-0.5">
-                  Verified Talent
-                </p>
-              </div>
-            </div>
-
-            <button
-              data-tour="portfolio-btn"
-              onClick={() => setActiveTab('portfolio')}
-              className="w-full mt-3.5 flex items-center justify-center gap-2 rounded-xl bg-brand text-white font-bold py-2.5 text-xs shadow-lg shadow-brand/25 hover:brightness-110 transition"
-              title="Open Creator Link Studio"
-            >
-              <Icon icon="solar:link-circle-bold" width="16" />
-              <span>Creator Link</span>
-            </button>
-          </div>
-
-          {/* Sidebar Nav Items */}
-          <div data-tour="sidebar-nav" className="space-y-4 rounded-2xl border border-white/10 bg-[#141414] p-3 shadow-xl">
-            {SIDE_NAV_SECTIONS.map((section, sIdx) => (
-              <div key={sIdx} className="space-y-1">
-                <p className="px-2.5 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500 mb-1">
-                  {section.category}
-                </p>
-                <div className="space-y-1">
-                  {section.items.map((item) => {
-                    if (item.isLink) {
-                      return (
-                        <Link
-                          key={item.id}
-                          to={item.href}
-                          target={item.target}
-                          className="group flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-zinc-400 hover:bg-white/[0.04] hover:text-white transition"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon
-                              icon={item.icon}
-                              width="15"
-                              className={item.iconColor || 'text-zinc-400 group-hover:text-white'}
-                            />
-                            <span className="truncate">{item.label}</span>
-                          </div>
-                          {item.external && (
-                            <Icon icon="solar:arrow-right-up-linear" width="13" className="text-zinc-500 group-hover:text-zinc-300" />
-                          )}
-                        </Link>
-                      );
-                    }
-
-                    if (item.isAction) {
+      <div className="relative mx-auto flex max-w-7xl gap-8 px-4 sm:px-6 pt-[80px] pb-20">
+        {/* Desktop Side Navigation Rail (Flat Notion/Conceptzilla style, no rounded box or scrollbar) */}
+        {!isFullWidthPortfolio && (
+          <aside className="hidden lg:flex w-56 xl:w-60 shrink-0 flex-col sticky top-24 self-start border-r border-hairline pr-5">
+            <nav data-tour="sidebar-nav" className="space-y-6">
+              {SIDE_NAV_SECTIONS.map((section, sIdx) => (
+                <div key={sIdx} className="space-y-1">
+                  <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    {section.category}
+                  </p>
+                  <div className="space-y-0.5">
+                    {section.items.map((item) => {
+                      const isActive = activeTab === item.id;
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={item.onClick}
-                          className="group flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-zinc-400 hover:bg-white/[0.04] hover:text-white transition"
+                          title={
+                            item.id === 'overview'
+                              ? 'Studio home & profile summary'
+                              : item.id === 'filmography'
+                              ? 'Manage your film and stage credits'
+                              : item.id === 'portfolio'
+                              ? 'Customize your public Creator Link page'
+                              : item.id === 'casting'
+                              ? 'View your posted calls, applications, and applicants'
+                              : item.id === 'rentals'
+                              ? 'Manage your listed gear and rental enquiries'
+                              : item.label
+                          }
+                          onClick={() => setActiveTab(item.id)}
+                          className={`group flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13px] transition ${
+                            isActive
+                              ? 'bg-surface-2 text-text-primary font-semibold'
+                              : 'text-text-secondary hover:bg-surface-2/60 hover:text-text-primary font-medium'
+                          }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Icon
                               icon={item.icon}
-                              width="15"
-                              className="text-brand group-hover:brightness-125"
+                              width="16"
+                              className={isActive ? 'text-brand' : 'text-text-muted group-hover:text-text-primary'}
                             />
                             <span className="truncate">{item.label}</span>
                           </div>
-                          {item.badge && (
-                            <span className="rounded px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider bg-white/10 text-zinc-300">
-                              {item.badge}
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {item.count !== undefined && (
+                              <span
+                                className={`grid min-w-[20px] place-items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                                  isActive ? 'bg-brand/15 text-brand' : 'bg-surface-2 text-text-muted'
+                                }`}
+                              >
+                                {item.count}
+                              </span>
+                            )}
+                            {item.badge && (
+                              <span
+                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  isActive
+                                    ? 'bg-brand/15 text-brand'
+                                    : 'bg-surface-2 text-text-muted'
+                                }`}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       );
-                    }
-
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => setActiveTab(item.id)}
-                        className={`group flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
-                          isActive
-                            ? 'bg-brand text-white shadow-md shadow-brand/25'
-                            : 'text-zinc-400 hover:bg-white/[0.04] hover:text-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            icon={item.icon}
-                            width="15"
-                            className={isActive ? 'text-white' : 'text-zinc-400 group-hover:text-white'}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {item.count !== undefined && (
-                            <span
-                              className={`grid min-w-[18px] place-items-center rounded-full px-1.5 py-0.5 text-[9px] font-black leading-none ${
-                                isActive ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-zinc-400'
-                              }`}
-                            >
-                              {item.count}
-                            </span>
-                          )}
-                          {item.badge && (
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider ${
-                                isActive
-                                  ? 'bg-white/20 text-white'
-                                  : 'bg-white/10 text-zinc-300'
-                              }`}
-                            >
-                              {item.badge}
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </aside>
+              ))}
+            </nav>
+          </aside>
+        )}
 
         {/* Main Content Area */}
         <div className="min-w-0 flex-1 space-y-6">
           {/* Top Control Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex items-center gap-1.5 rounded-lg bg-brand/15 px-2.5 py-1 text-[10px] font-black tracking-widest text-brand uppercase shrink-0">
-                <Icon icon="solar:shield-check-bold" width="14" /> MuviDB Pro
-              </span>
-              <span className="text-xs font-bold text-text-muted truncate">
-                {TAB_TITLES[activeTab] || 'Creator Studio & Industry Passport'}
-              </span>
-            </div>
-
-            <div data-tour="top-actions" className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowWalkthrough(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[.04] px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-black text-text-primary hover:text-white hover:border-brand/40 transition"
-                title="Open guided walkthrough tour"
-              >
-                <Icon icon="solar:compass-bold" width="15" className="text-brand" /> Tour
-              </button>
-              <button
-                onClick={() => setUploadingPhoto(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[.04] px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-black text-text-primary transition hover:border-brand/40 hover:text-brand"
-              >
-                <Icon icon="solar:camera-add-bold" width="15" /> Add Photo
-              </button>
-              <button
-                onClick={() => setUploadingVideo(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[.04] px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-black text-text-primary transition hover:border-brand/40 hover:text-brand"
-              >
-                <Icon icon="solar:videocamera-record-bold" width="15" /> Add Reel
-              </button>
-              <button
-                onClick={() => setActiveTab('portfolio')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-brand/30 bg-brand/10 px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-black text-brand transition hover:bg-brand/20 hover:border-brand/50 shadow-sm"
-                title="Customize your Creator Link showcase and public showreel"
-              >
-                <Icon icon="solar:link-circle-bold" width="15" /> Creator Link
-              </button>
-              <button
-                onClick={() => setAddingCredit(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-black text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90"
-              >
-                <Icon icon="solar:add-circle-bold" width="15" /> Add Credit
-              </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
+            <div className="min-w-0">
+              {isFullWidthPortfolio ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('overview')}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline mb-1"
+                >
+                  <Icon icon="solar:arrow-left-linear" width="14" />
+                  <span>Back to Studio</span>
+                </button>
+              ) : (
+                <div className="text-xs font-semibold text-brand">MuviDB Pro</div>
+              )}
+              <h1 className="font-heading text-xl font-bold tracking-tight text-text-primary truncate">
+                {TAB_TITLES[activeTab] || 'Creator Studio'}
+              </h1>
             </div>
           </div>
 
           {/* Mobile Segmented Capsule Navigation (Hidden on desktop lg:) */}
           <div className="lg:hidden sticky top-20 z-30">
             <nav
-              className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-[#141414]/95 p-1.5 shadow-2xl backdrop-blur-xl no-scrollbar scrollbar-none"
+              className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-surface/95 p-1.5 shadow-xl backdrop-blur-xl no-scrollbar scrollbar-none"
               style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             >
               {[
                 { id: 'overview', label: 'Overview', icon: 'solar:home-smile-angle-bold' },
-                { id: 'filmography', label: 'Filmography', icon: 'solar:clapperboard-bold', count: credits.length },
-                { id: 'portfolio', label: 'Portfolio', icon: 'solar:link-circle-bold' },
+                { id: 'filmography', label: 'Credits', icon: 'solar:clapperboard-bold', count: credits.length },
+                { id: 'casting', label: 'Casting & Crew Calls', icon: 'solar:case-minimalistic-bold' },
+                { id: 'rentals', label: 'Rentals', icon: 'solar:camera-linear' },
+                { id: 'portfolio', label: 'Creator Link', icon: 'solar:link-circle-bold' },
                 { id: 'photos', label: 'Photos', icon: 'solar:camera-bold', count: photosList.length },
                 { id: 'videos', label: 'Showreels', icon: 'solar:videocamera-record-bold', count: videosList.length },
                 { id: 'awards', label: 'Awards', icon: 'solar:cup-star-bold', count: awardsList.length },
-                { id: 'representation', label: 'Rep', icon: 'solar:users-group-two-rounded-bold' },
-                { id: 'requests', label: 'Requests', icon: 'solar:inbox-bold', count: openRequests.length },
+                { id: 'representation', label: 'Agency', icon: 'solar:users-group-two-rounded-bold' },
+                { id: 'requests', label: 'Status', icon: 'solar:inbox-bold', count: openRequests.length },
               ].map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`group relative flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-black transition-all ${
+                    className={`group relative flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                       isActive
-                        ? 'bg-brand text-white shadow-lg shadow-brand/25'
-                        : 'text-text-muted hover:bg-white/[.05] hover:text-white'
+                        ? 'bg-brand text-black shadow-sm'
+                        : 'text-text-muted hover:bg-surface-2 hover:text-text-primary'
                     }`}
                   >
-                    <Icon icon={tab.icon} width="16" className={isActive ? 'text-white' : 'text-text-muted group-hover:text-white'} />
+                    <Icon icon={tab.icon} width="16" className={isActive ? 'text-black' : 'text-text-muted group-hover:text-text-primary'} />
                     <span>{tab.label}</span>
                     {tab.count !== undefined && (
                       <span
-                        className={`grid min-w-[18px] place-items-center rounded-full px-1.5 py-0.5 text-[9px] font-black leading-none ${
+                        className={`grid min-w-[18px] place-items-center rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none ${
                           isActive
-                            ? 'bg-white/25 text-white'
-                            : 'bg-white/[.07] text-text-muted group-hover:bg-white/15 group-hover:text-white'
+                            ? 'bg-black/15 text-black'
+                            : 'bg-surface-2 text-text-muted'
                         }`}
                       >
                         {tab.count}
@@ -902,280 +1062,443 @@ export default function ProDashboard() {
             </nav>
           </div>
 
-          {/* TAB 0: OVERVIEW (Hero, Metrics, Quick Launchers, Recent Credits) */}
+          {/* TAB 0: OVERVIEW (Notion-Inspired Calm Workspace Home) */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              {/* Cinematic Studio Hero Banner */}
-              <header className="relative overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#1a1a1a] via-[#141414] to-[#0d0d0d] p-5 shadow-2xl md:p-8">
-                <div className="absolute right-0 top-0 h-80 w-80 rounded-full bg-brand/10 blur-[110px] pointer-events-none" />
-
-                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center">
-                  {/* Avatar & Hover Quick Upload */}
-                  <div className="group relative shrink-0 mx-auto sm:mx-0">
-                    <img
-                      src={person.photo_url || '/images/person-placeholder.png'}
-                      alt={person.name}
-                      className="h-40 w-32 rounded-2xl border-2 border-white/15 object-cover shadow-2xl md:h-48 md:w-38"
-                    />
-                    <span className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-full border-2 border-[#141414] bg-brand text-white shadow-lg">
-                      <Icon icon="solar:verified-check-bold" width="16" />
+              {/* Calm Notion-Style Greeting */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <h2 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
+                    Welcome back, {(person.name || 'Creator').split(' ')[0]}
+                  </h2>
+                  <p className="mt-1 text-sm text-text-muted">
+                    Your Nollywood studio, verified credits, and marketplace workspace.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-text-muted">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 font-medium text-text-secondary">
+                    <Icon icon="solar:verified-check-bold" width="13" className="text-brand" />
+                    Verified Talent
+                  </span>
+                  {hasPendingProfileUpdate && (
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-400">
+                      In Review
                     </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Notion 2-Column Bento: Recent Credits (Warm Tint) + Profile Summary */}
+              <div className="grid gap-4 lg:grid-cols-12">
+                {/* Left: Recent Credits Card */}
+                <div className="lg:col-span-7 rounded-2xl border border-brand/20 bg-brand/[0.04] p-5">
+                  <div className="flex items-center justify-between mb-3.5">
+                    <div className="flex items-center gap-2">
+                      <Icon icon="solar:clapperboard-bold" width="16" className="text-brand" />
+                      <h3 className="text-sm font-bold text-text-primary">Recent Credits</h3>
+                    </div>
                     <button
-                      onClick={() => setUploadingPhoto(true)}
-                      className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-black/70 p-2 text-center opacity-0 backdrop-blur-sm transition duration-200 group-hover:opacity-100"
+                      type="button"
+                      onClick={() => setActiveTab('filmography')}
+                      className="text-xs font-semibold text-brand hover:underline"
                     >
-                      <Icon icon="solar:camera-bold" width="24" className="text-brand" />
-                      <span className="mt-1 text-[10px] font-black text-white">Change Headshot</span>
+                      View all ({credits.length})
                     </button>
                   </div>
 
-                  {/* Profile Identity Details */}
-                  <div className="min-w-0 flex-1 text-center sm:text-left">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-brand/25 bg-brand/10 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-brand">
-                        <Icon icon="solar:star-circle-bold" width="12" /> Verified Talent
-                      </span>
-                      {repData.guilds?.map((g) => (
-                        <span key={g} className="rounded-full border border-white/10 bg-white/[.04] px-2.5 py-0.5 text-[9px] font-black uppercase text-text-muted">
-                          {g.toUpperCase()}
-                        </span>
-                      ))}
-                      {hasPendingProfileUpdate && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[9px] font-black uppercase text-amber-400">
-                          <Icon icon="solar:hourglass-line-bold" width="11" /> In Review
-                        </span>
-                      )}
-                    </div>
-
-                    <h1 className="mt-2.5 truncate text-2xl font-black tracking-tight text-white sm:text-4xl md:text-5xl">{person.name}</h1>
-                    <p className="mt-1 text-xs sm:text-sm font-black text-brand tracking-wide">{roles.join(' · ')}</p>
-                    
-                    <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-text-muted line-clamp-2">
-                      {person.bio || 'Add a professional biography and career milestones so producers, casting directors, and international festival juries can discover your profile.'}
-                    </p>
-
-                    {/* Badges & Location */}
-                    <div className="mt-3.5 flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 text-xs text-text-muted">
-                      {person.nationality && (
-                        <span className="flex items-center gap-1">
-                          <Icon icon="solar:global-linear" className="text-brand" width="14" />
-                          {person.nationality}
-                        </span>
-                      )}
-                      {person.birthplace && (
-                        <span className="flex items-center gap-1">
-                          <Icon icon="solar:map-point-linear" className="text-brand" width="14" />
-                          {person.birthplace}
-                        </span>
-                      )}
-                      {repData.agency && (
-                        <span className="flex items-center gap-1">
-                          <Icon icon="solar:buildings-2-bold" className="text-emerald-400" width="14" />
-                          Rep: <strong className="text-white">{repData.agency}</strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Profile Strength & Passport Card */}
-                  <div className="w-full shrink-0 rounded-2xl border border-white/10 bg-black/40 p-4 sm:p-5 lg:w-72 shadow-inner">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-[9px] font-black uppercase tracking-wider text-text-muted">Profile Completeness</p>
-                        <p className="mt-0.5 text-2xl font-black text-white">{progress.percent}%</p>
-                      </div>
-                      <div
-                        className="relative grid h-12 w-12 place-items-center rounded-full"
-                        style={{ background: `conic-gradient(#ff531f ${progress.percent * 3.6}deg, rgba(255,255,255,.08) 0)` }}
-                      >
-                        <div className="grid h-9 w-9 place-items-center rounded-full bg-[#161616] text-[10px] font-black text-text-primary">
-                          {progress.completed}/{progress.total}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${progress.percent}%` }} />
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-2 gap-2">
+                  {credits.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border bg-surface/50 p-6 text-center">
+                      <p className="text-xs text-text-muted">No credits on record yet.</p>
                       <button
-                        onClick={() => setEditingProfile(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[.04] py-2 text-xs font-black text-text-primary transition hover:border-brand/40 hover:text-brand"
-                      >
-                        <Icon icon="solar:pen-2-bold" width="14" /> Edit Bio
-                      </button>
-                      <button
-                        onClick={() => setPassportOpen(true)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-brand py-2 text-xs font-black text-white shadow-lg shadow-brand/15 transition hover:bg-brand/90"
-                        title="Customize & Export PDF Casting CV or Social Card"
-                      >
-                        <Icon icon="solar:document-text-bold" width="14" /> Export CV / EPK
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </header>
-
-              {/* High-Level Stat Cards */}
-              <div className={`grid gap-3 sm:grid-cols-2 ${reportedBoxOffice > 0 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
-                <MetricCard
-                  icon="solar:clapperboard-play-bold"
-                  label="Total Repertoire"
-                  value={credits.length + stageCredits.length}
-                  detail={stageCredits.length > 0 ? `${credits.length} screen · ${stageCredits.length} stage` : "Verified Nollywood credits"}
-                />
-                {reportedBoxOffice > 0 && (
-                  <MetricCard
-                    icon="solar:ticket-sale-bold"
-                    label="Theatrical Gross"
-                    value={reportedBoxOffice >= 1000000 ? `₦${(reportedBoxOffice / 1000000).toFixed(1)}M` : `₦${reportedBoxOffice.toLocaleString()}`}
-                    detail={stageBoxOffice > 0 ? `Cinema ₦${(cinemaBoxOffice/1000000).toFixed(1)}M · Stage ₦${(stageBoxOffice/1000000).toFixed(1)}M` : "Verified Box Office"}
-                  />
-                )}
-                <MetricCard icon="solar:gallery-wide-bold" label="Portfolio Media" value={highlights.length} detail={`${photosList.length} photos · ${videosList.length} video reels`} />
-                <MetricCard icon="solar:cup-star-bold" label="Industry Awards" value={awardsList.length} detail={`${awardsList.filter((a) => a.status === 'Winner').length} wins · ${awardsList.filter((a) => a.status !== 'Winner').length} nominations`} />
-                <MetricCard
-                  icon="logos:youtube-icon"
-                  label="YouTube Channel Views"
-                  value={youtubeViews ? formatViewCount(youtubeViews) : '—'}
-                  detail={youtubeViews ? 'Synced from linked channel' : 'Connect in representation'}
-                  highlight={Boolean(youtubeViews)}
-                />
-              </div>
-
-              {/* Quick Action Hub */}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div
-                  onClick={() => setActiveTab('portfolio')}
-                  className="group cursor-pointer rounded-2xl border border-brand/25 bg-gradient-to-br from-brand/10 via-brand/5 to-transparent p-4 transition hover:border-brand/50 hover:bg-brand/15"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="p-2 rounded-xl bg-brand/20 text-brand">
-                      <Icon icon="solar:link-circle-bold" width="20" />
-                    </span>
-                    <span className="text-[10px] font-mono text-brand font-bold uppercase">Launch</span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-black text-white group-hover:text-brand transition">
-                    Creator Link
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
-                    Standalone reel, verified screen metrics, commercial footprint, and direct inquiry link at muvidb.com/@{person.slug || 'you'}.
-                  </p>
-                </div>
-
-                <div
-                  onClick={() => setAddingCredit(true)}
-                  className="group cursor-pointer rounded-2xl border border-white/10 bg-[#161616] p-4 transition hover:border-brand/40 hover:bg-white/[0.03]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="p-2 rounded-xl bg-brand/15 text-brand">
-                      <Icon icon="solar:add-circle-bold" width="20" />
-                    </span>
-                    <span className="text-[10px] font-mono text-brand font-bold uppercase">Submit</span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-black text-white group-hover:text-brand transition">
-                    Add Film Credit
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
-                    Submit verified cinema, streaming, or TV credits for automated box office tracking.
-                  </p>
-                </div>
-
-                <div
-                  onClick={() => setUploadingPhoto(true)}
-                  className="group cursor-pointer rounded-2xl border border-white/10 bg-[#161616] p-4 transition hover:border-blue-500/40 hover:bg-white/[0.03]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="p-2 rounded-xl bg-blue-500/15 text-blue-400">
-                      <Icon icon="solar:camera-add-bold" width="20" />
-                    </span>
-                    <span className="text-[10px] font-mono text-blue-400 font-bold uppercase">Upload</span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-black text-white group-hover:text-blue-400 transition">
-                    Portraits & Stills
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
-                    Upload 4K headshots, character looks, and film production stills.
-                  </p>
-                </div>
-
-                <div
-                  onClick={() => setPassportOpen(true)}
-                  className="group cursor-pointer rounded-2xl border border-white/10 bg-[#161616] p-4 transition hover:border-emerald-500/40 hover:bg-white/[0.03]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
-                      <Icon icon="solar:share-bold" width="20" />
-                    </span>
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold uppercase">Share</span>
-                  </div>
-                  <h3 className="mt-3 text-sm font-black text-white group-hover:text-emerald-400 transition">
-                    Industry Passport
-                  </h3>
-                  <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
-                    Export your official verified digital talent passport and casting card.
-                  </p>
-                </div>
-              </div>
-
-              {/* Recent Verified Credits Snapshot */}
-              <div className="rounded-2xl border border-white/10 bg-[#141414] p-5 shadow-xl">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-black text-white">Recent Filmography</h3>
-                    <p className="text-xs text-zinc-400">Latest productions on your verified record</p>
-                  </div>
-                  <ViewAllLink
-                    onClick={() => setActiveTab('filmography')}
-                    total={credits.length}
-                    shown={4}
-                    className="font-black hover:underline"
-                    label={(_remaining, total) => `View all ${total} credits`}
-                  />
-                </div>
-
-                {credits.length === 0 ? (
-                  <EmptyState
-                    icon="solar:clapperboard-linear"
-                    title="No credits on record yet"
-                    body="Search and claim your film appearances or submit a new project."
-                    action={
-                      <button
+                        type="button"
                         onClick={() => setAddingCredit(true)}
-                        className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-white"
+                        className="mt-3 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-bold text-black"
                       >
                         Add Your First Credit
                       </button>
-                    }
-                  />
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {credits.slice(0, 4).map((c) => {
-                      const film = c.films || {};
-                      return (
-                        <div
-                          key={c.id}
-                          className="flex gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-2.5 transition hover:border-white/15"
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {credits.slice(0, 4).map((c) => {
+                        const film = c.films || {};
+                        return (
+                          <Link
+                            key={c.id}
+                            to={`/films/${film.slug || c.film_id}`}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-surface/70 px-3 py-2 border border-hairline hover:border-brand/30 transition"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <img
+                                src={film.poster_url || '/images/placeholder-poster.png'}
+                                alt={film.title || 'Film'}
+                                className="h-9 w-7 rounded object-cover shrink-0 border border-border"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-text-primary">{film.title || 'Untitled'}</p>
+                                <p className="truncate text-[11px] text-text-muted">
+                                  {c.character_name ? `as ${c.character_name}` : formatRole(c.role)}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="shrink-0 rounded-md bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-secondary">
+                              {film.year || '—'}
+                            </span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Compact Profile & Strength Card */}
+                <div className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-border bg-surface p-5">
+                  <div>
+                    <div className="flex items-center gap-3.5">
+                      <div className="group relative shrink-0">
+                        <img
+                          src={person.photo_url || '/images/person-placeholder.png'}
+                          alt={person.name}
+                          className="h-14 w-14 rounded-xl border border-border object-cover"
+                        />
+                        <button
+                          onClick={() => setUploadingPhoto(true)}
+                          className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/70 opacity-0 transition group-hover:opacity-100"
+                          title="Change Photo"
                         >
-                          <img
-                            src={film.poster_url || '/images/placeholder-poster.png'}
-                            alt={film.title || 'Film'}
-                            className="h-16 w-11 rounded-lg object-cover shrink-0 border border-white/10"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <h4 className="truncate text-xs font-bold text-white">{film.title || 'Untitled'}</h4>
-                            <p className="truncate text-[10px] text-brand font-medium">
-                              {c.character_name ? `as ${c.character_name}` : formatRole(c.role)}
-                            </p>
-                            <p className="mt-1 text-[9px] text-zinc-400">
-                              {film.year || '—'} · {film.release_type || 'Film'}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
+                          <Icon icon="solar:camera-bold" width="16" className="text-brand" />
+                        </button>
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-bold text-text-primary">{person.name}</h3>
+                        <p className="truncate text-xs font-medium text-brand">{roles.slice(0, 3).join(' · ')}</p>
+                        {person.birthplace && (
+                          <p className="mt-0.5 truncate text-[11px] text-text-muted">{person.birthplace}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="mt-3 text-xs leading-relaxed text-text-muted line-clamp-2">
+                      {person.bio || 'Add a professional biography so producers and casting directors can discover your profile.'}
+                    </p>
                   </div>
-                )}
+
+                  <div className="mt-4 pt-4 border-t border-hairline">
+                    {progress.percent >= 100 ? (
+                      <div className={`rounded-xl border px-3 py-2.5 text-xs ${
+                        person?.show_in_talents !== false
+                          ? 'border-emerald-500/20 bg-emerald-500/10'
+                          : 'border-border bg-surface-2'
+                      }`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`flex items-center gap-1.5 font-semibold ${
+                            person?.show_in_talents !== false ? 'text-emerald-500' : 'text-text-secondary'
+                          }`}>
+                            <Icon
+                              icon={person?.show_in_talents !== false ? 'solar:check-circle-bold' : 'solar:eye-closed-linear'}
+                              width="15"
+                            />
+                            {person?.show_in_talents !== false ? 'Listed in Industry Talents' : 'Hidden from Industry Talents'}
+                          </span>
+                          <Link to="/talents" className={`text-[11px] font-semibold hover:underline ${
+                            person?.show_in_talents !== false ? 'text-emerald-500' : 'text-text-muted'
+                          }`}>
+                            View /talents →
+                          </Link>
+                        </div>
+                        <label className="mt-2 flex cursor-pointer items-center justify-between gap-2 border-t border-black/10 dark:border-white/10 pt-2 text-[11px] text-text-muted">
+                          <span>Appear in /talents directory</span>
+                          <input
+                            type="checkbox"
+                            checked={person?.show_in_talents !== false}
+                            disabled={togglingTalents}
+                            onChange={handleToggleShowInTalents}
+                            className="h-3.5 w-3.5 accent-brand cursor-pointer"
+                          />
+                        </label>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-text-muted">Industry Talents eligibility</span>
+                          <span className="font-bold text-text-primary">{progress.percent}%</span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                          <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${progress.percent}%` }} />
+                        </div>
+                        <p className="mt-1.5 text-[10px] text-text-muted">
+                          Complete 100% of your claimed profile to appear on{' '}
+                          <Link to="/talents" className="text-brand hover:underline">/talents</Link>.
+                        </p>
+                        {(() => {
+                          const nextMissing = progress.checks.find((c) => !c.complete);
+                          if (!nextMissing) return null;
+                          return (
+                            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                              <span className="truncate text-text-muted">Next: {nextMissing.label}</span>
+                              <button
+                                type="button"
+                                onClick={() => (nextMissing.key === 'credit' ? setAddingCredit(true) : setEditingProfile(true))}
+                                className="shrink-0 font-semibold text-brand hover:underline"
+                              >
+                                Complete →
+                              </button>
+                            </div>
+                          );
+                        })()}
+                        <label className="mt-2.5 flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-[11px] text-text-muted">
+                          <span>Appear in /talents when complete</span>
+                          <input
+                            type="checkbox"
+                            checked={person?.show_in_talents !== false}
+                            disabled={togglingTalents}
+                            onChange={handleToggleShowInTalents}
+                            className="h-3.5 w-3.5 accent-brand cursor-pointer"
+                          />
+                        </label>
+                      </>
+                    )}
+                    <div className="mt-3.5 grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => setEditingProfile(true)}
+                        className="rounded-xl border border-border bg-surface-2 py-2 text-xs font-semibold text-text-primary transition hover:border-brand/40"
+                      >
+                        Edit Bio
+                      </button>
+                      <button
+                        onClick={() => setPassportOpen(true)}
+                        className="rounded-xl bg-brand py-2 text-xs font-bold text-black transition hover:brightness-110"
+                      >
+                        Export EPK
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Official YouTube Channel & Company Studio Cards */}
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-2xl border border-border bg-surface p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-500/10 text-red-500">
+                        <Icon icon="logos:youtube-icon" width="18" />
+                      </span>
+                      <div>
+                        <h3 className="text-xs font-bold text-text-primary">Official YouTube Channel</h3>
+                        <p className="text-[11px] text-text-muted">
+                          {person.youtube_channel_id ? (person.youtube_handle || person.youtube_channel_id) : 'Not connected yet'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setYtConnectOpen((v) => !v)}
+                      className="rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-[11px] font-bold text-brand hover:border-brand/40"
+                    >
+                      {person.youtube_channel_id ? 'Change' : 'Connect'}
+                    </button>
+                  </div>
+
+                  {ytConnectOpen && (
+                    <div className="space-y-2.5 pt-2 border-t border-border">
+                      <YouTubeChannelPicker
+                        initialQuery={ytConnectInput}
+                        placeholder="Search channel by name (e.g. Lizzygold TV) or @handle…"
+                        onSelect={(ch) => setYtConnectPreview(ch)}
+                      />
+                      {ytConnectPreview && (
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2 p-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img src={ytConnectPreview.thumbnail || '/images/person-placeholder.png'} alt="" className="h-9 w-9 rounded-full object-cover" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-text-primary">{ytConnectPreview.title}</p>
+                              <p className="text-[10px] text-text-muted">{formatViewCount(ytConnectPreview.subscribers || 0)} subscribers</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={ytSaving}
+                            onClick={async () => {
+                              setYtSaving(true);
+                              try {
+                                const res = await fetch('/api/actor-claims', {
+                                  method: 'POST',
+                                  headers: await authHeaders({ 'Content-Type': 'application/json' }),
+                                  body: JSON.stringify({
+                                    action: 'update-own-profile',
+                                    fields: {
+                                      youtube_channel_id: ytConnectPreview.channelId,
+                                      youtube_handle: ytConnectPreview.handle || null,
+                                    },
+                                  }),
+                                });
+                                if (!res.ok) throw new Error('Failed to connect channel');
+                                toast.success('YouTube channel connected!');
+                                setYtConnectOpen(false);
+                                setYtConnectPreview(null);
+                                load();
+                              } catch (err) {
+                                toast.error(err.message);
+                              } finally {
+                                setYtSaving(false);
+                              }
+                            }}
+                            className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-bold text-white"
+                          >
+                            {ytSaving ? 'Saving…' : 'Save'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-border bg-surface p-5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+                      <Icon icon="solar:buildings-2-bold" width="18" />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-bold text-text-primary">
+                        {user?.hasCompany ? 'Your Company Studio' : 'Production Company / Agency / Academy'}
+                      </h3>
+                      <p className="text-[11px] text-text-muted truncate">
+                        {user?.hasCompany
+                          ? 'Manage your film slate, cast/crew, and talent roster.'
+                          : 'Own or run a studio, agency, or academy? Claim or register it.'}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to={user?.hasCompany ? '/company/dashboard' : '/claim/company'}
+                    className="shrink-0 rounded-lg bg-brand px-3.5 py-2 text-[11px] font-bold text-white hover:bg-brand/90 transition"
+                  >
+                    {user?.hasCompany ? 'Open Studio →' : 'Claim Company →'}
+                  </Link>
+                </div>
+              </div>
+
+              {/* 2 Suggested Action Cards */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Link
+                  to="/marketplace/opportunities"
+                  className="group rounded-2xl border border-border bg-surface p-4 transition hover:border-brand/40 flex items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-muted">
+                      <Icon icon="solar:case-minimalistic-linear" width="14" className="text-brand" />
+                      <span>Suggested Action</span>
+                    </div>
+                    <h3 className="mt-1 text-sm font-bold text-text-primary group-hover:text-brand transition">
+                      Browse Casting &amp; Crew Calls
+                    </h3>
+                  </div>
+                  <Icon icon="solar:arrow-right-linear" width="18" className="text-text-muted group-hover:text-brand shrink-0" />
+                </Link>
+
+                <Link
+                  to="/workspace/marketplace"
+                  className="group rounded-2xl border border-border bg-surface p-4 transition hover:border-brand/40 flex items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-muted">
+                      <Icon icon="solar:widget-2-linear" width="14" className="text-sky-400" />
+                      <span>Workspace</span>
+                    </div>
+                    <h3 className="mt-1 text-sm font-bold text-text-primary group-hover:text-brand transition">
+                      Applications, Pipeline &amp; Equipment
+                    </h3>
+                  </div>
+                  <Icon icon="solar:arrow-right-linear" width="18" className="text-text-muted group-hover:text-brand shrink-0" />
+                </Link>
+              </div>
+
+              {/* Notion-Style Workspace Summary List */}
+              <div className="rounded-2xl border border-border bg-surface overflow-hidden">
+                <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
+                  <div className="flex items-center gap-2">
+                    <Icon icon="solar:checklist-minimalistic-linear" width="16" className="text-text-muted" />
+                    <h3 className="text-sm font-bold text-text-primary">Studio Summary</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddingCredit(true)}
+                    className="rounded-lg border border-border bg-surface-2 px-3 py-1 text-xs font-semibold text-text-primary hover:border-brand/40 transition"
+                  >
+                    + Add Credit
+                  </button>
+                </div>
+
+                <div className="divide-y divide-hairline">
+                  {[
+                    {
+                      dot: 'bg-brand',
+                      title: 'Total Repertoire',
+                      meta: stageCredits.length > 0 ? `${credits.length} screen · ${stageCredits.length} stage` : 'Verified Nollywood credits',
+                      pill: `${credits.length + stageCredits.length} credits`,
+                      pillColor: 'bg-brand/15 text-brand',
+                      tab: 'filmography',
+                    },
+                    ...(reportedBoxOffice > 0
+                      ? [{
+                          dot: 'bg-emerald-400',
+                          title: 'Theatrical Gross',
+                          meta: stageBoxOffice > 0 ? `Cinema ₦${(cinemaBoxOffice / 1000000).toFixed(1)}M · Stage ₦${(stageBoxOffice / 1000000).toFixed(1)}M` : 'Verified Box Office',
+                          pill: reportedBoxOffice >= 1000000 ? `₦${(reportedBoxOffice / 1000000).toFixed(1)}M` : `₦${reportedBoxOffice.toLocaleString()}`,
+                          pillColor: 'bg-emerald-500/15 text-emerald-400',
+                          tab: 'filmography',
+                        }]
+                      : []),
+                    {
+                      dot: 'bg-sky-400',
+                      title: 'Portfolio Media',
+                      meta: `${photosList.length} photos · ${videosList.length} video reels`,
+                      pill: `${highlights.length} items`,
+                      pillColor: 'bg-sky-500/15 text-sky-400',
+                      tab: 'photos',
+                    },
+                    {
+                      dot: 'bg-amber-400',
+                      title: 'Industry Awards',
+                      meta: `${awardsList.filter((a) => a.status === 'Winner').length} wins · ${awardsList.filter((a) => a.status !== 'Winner').length} nominations`,
+                      pill: `${awardsList.length} awards`,
+                      pillColor: 'bg-amber-500/15 text-amber-400',
+                      tab: 'awards',
+                    },
+                    {
+                      dot: 'bg-red-400',
+                      title: 'YouTube Channel Views',
+                      meta: youtubeViews ? 'Synced from linked channel' : 'Connect in representation',
+                      pill: youtubeViews ? formatViewCount(youtubeViews) : 'Not linked',
+                      pillColor: youtubeViews ? 'bg-red-500/15 text-red-400' : 'bg-surface-2 text-text-muted',
+                      tab: 'representation',
+                    },
+                    {
+                      dot: 'bg-purple-400',
+                      title: 'Open Requests & Status',
+                      meta: repData.agency ? `Rep: ${repData.agency}` : 'Profile & credit updates',
+                      pill: `${openRequests.length} open`,
+                      pillColor: 'bg-purple-500/15 text-purple-400',
+                      tab: 'requests',
+                    },
+                  ].map((row) => (
+                    <button
+                      key={row.title}
+                      type="button"
+                      onClick={() => setActiveTab(row.tab)}
+                      className="flex w-full items-center justify-between gap-4 px-5 py-3 text-left hover:bg-surface-2/60 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${row.dot}`} />
+                        <span className="text-xs font-semibold text-text-primary">{row.title}</span>
+                        <span className="hidden sm:inline truncate text-xs text-text-muted">— {row.meta}</span>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${row.pillColor}`}>
+                        {row.pill}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -1195,8 +1518,300 @@ export default function ProDashboard() {
           {/* TAB 1: FILMOGRAPHY & CREDITS */}
           {activeTab === 'filmography' && (
           <div className="space-y-4">
+            {/* Screen vs Stage Segmented Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3">
+              <div className="inline-flex rounded-xl border border-border bg-surface-2 p-1">
+                <button
+                  type="button"
+                  onClick={() => setCreditMedium('screen')}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-black transition ${
+                    creditMedium === 'screen' ? 'bg-brand text-white shadow' : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  <Icon icon="solar:clapperboard-bold" width="16" />
+                  Screen Credits ({credits.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreditMedium('stage')}
+                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-black transition ${
+                    creditMedium === 'stage' ? 'bg-brand text-white shadow' : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  <Icon icon="solar:masks-bold" width="16" />
+                  Stage &amp; Theatre ({stageCredits.length})
+                </button>
+              </div>
+              {creditMedium === 'stage' ? (
+                <button
+                  type="button"
+                  onClick={() => setAddingStageCredit((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-white shadow-lg shadow-brand/20 hover:bg-brand/90"
+                >
+                  <Icon icon={addingStageCredit ? 'solar:close-circle-bold' : 'solar:add-circle-bold'} width="16" />
+                  {addingStageCredit ? 'Cancel' : 'Request Stage Credit'}
+                </button>
+              ) : null}
+            </div>
+
+            {creditMedium === 'screen' && editingCredit && (
+              <form onSubmit={handleSubmitCreditEdit} className="space-y-4 rounded-2xl border border-brand/30 bg-surface p-5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-wider text-brand">Credit Edit Request · Admin Approval</p>
+                    <h4 className="text-sm font-black text-text-primary">{editingCredit.credit.films?.title || 'Untitled Film'}</h4>
+                  </div>
+                  <button type="button" onClick={() => setEditingCredit(null)} className="text-text-muted hover:text-text-primary">
+                    <Icon icon="solar:close-circle-linear" width="20" />
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase text-text-muted">Role / Department</label>
+                    <input
+                      type="text"
+                      required
+                      value={editingCredit.role}
+                      onChange={(e) => setEditingCredit({ ...editingCredit, role: e.target.value })}
+                      placeholder="e.g. Actor, Director"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase text-text-muted">Character Name</label>
+                    <input
+                      type="text"
+                      value={editingCredit.character_name}
+                      onChange={(e) => setEditingCredit({ ...editingCredit, character_name: e.target.value })}
+                      placeholder="e.g. Inspector Tunde"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase text-text-muted">Billing Order</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editingCredit.billing_order}
+                      onChange={(e) => setEditingCredit({ ...editingCredit, billing_order: e.target.value })}
+                      placeholder="e.g. 1"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-text-muted">Note / Source for Editor</label>
+                  <input
+                    type="text"
+                    value={editingCredit.note}
+                    onChange={(e) => setEditingCredit({ ...editingCredit, note: e.target.value })}
+                    placeholder="e.g. Credited as Lead in end credits"
+                    className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setEditingCredit(null)} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted">Cancel</button>
+                  <button type="submit" disabled={savingCreditEdit} className="rounded-xl bg-brand px-5 py-2 text-xs font-black text-white disabled:opacity-50">
+                    {savingCreditEdit ? 'Submitting…' : 'Submit Edit for Approval'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {creditMedium === 'stage' && (
+              <div className="space-y-4">
+                {addingStageCredit && (
+                  <form onSubmit={handleSubmitStageCredit} className="space-y-4 rounded-2xl border border-brand/30 bg-surface p-5 shadow-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-brand">Stage &amp; Theatre · Admin Approval</p>
+                        <h4 className="text-sm font-black text-text-primary">Request Stage Play Credit</h4>
+                      </div>
+                      <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5 text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => { setStageNewPlayMode(false); setSelectedPlay(null); }}
+                          className={`rounded-md px-3 py-1 ${!stageNewPlayMode ? 'bg-brand text-white' : 'text-text-muted'}`}
+                        >
+                          Existing Play
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setStageNewPlayMode(true); setSelectedPlay(null); }}
+                          className={`rounded-md px-3 py-1 ${stageNewPlayMode ? 'bg-brand text-white' : 'text-text-muted'}`}
+                        >
+                          Propose New Play
+                        </button>
+                      </div>
+                    </div>
+
+                    {!stageNewPlayMode ? (
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-text-muted">Search Stage Play *</label>
+                        {selectedPlay ? (
+                          <div className="mt-1.5 flex items-center justify-between rounded-xl border border-brand/40 bg-brand/5 px-3.5 py-2.5">
+                            <div>
+                              <p className="text-xs font-black text-text-primary">{selectedPlay.title}</p>
+                              <p className="text-[11px] text-text-muted">{selectedPlay.year || 'TBA'}{selectedPlay.venue ? ` · ${selectedPlay.venue}` : ''}</p>
+                            </div>
+                            <button type="button" onClick={() => setSelectedPlay(null)} className="text-xs font-bold text-brand hover:underline">Change</button>
+                          </div>
+                        ) : (
+                          <div className="mt-1">
+                            <input
+                              type="text"
+                              value={stagePlayQuery}
+                              onChange={(e) => setStagePlayQuery(e.target.value)}
+                              placeholder="Type play title to search…"
+                              className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                            />
+                            {stagePlayResults.length > 0 && (
+                              <div className="mt-2 grid gap-1.5">
+                                {stagePlayResults.map((p) => (
+                                  <button
+                                    type="button"
+                                    key={p.id}
+                                    onClick={() => setSelectedPlay(p)}
+                                    className="flex items-center justify-between rounded-xl border border-border bg-surface-2 px-3 py-2 text-left text-xs hover:border-brand"
+                                  >
+                                    <span className="font-bold text-text-primary">{p.title}</span>
+                                    <span className="text-[11px] text-text-muted">{p.year || ''} {p.venue ? `· ${p.venue}` : ''}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="sm:col-span-2">
+                          <label className="text-[10px] font-bold uppercase text-text-muted">Play Title *</label>
+                          <input
+                            type="text"
+                            required
+                            value={stageForm.play_title}
+                            onChange={(e) => setStageForm({ ...stageForm, play_title: e.target.value })}
+                            placeholder="e.g. Death and the King's Horseman"
+                            className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-bold uppercase text-text-muted">Year</label>
+                          <input
+                            type="number"
+                            value={stageForm.year}
+                            onChange={(e) => setStageForm({ ...stageForm, year: e.target.value })}
+                            className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="text-[10px] font-bold uppercase text-text-muted">Theatre / Venue</label>
+                          <input
+                            type="text"
+                            value={stageForm.venue}
+                            onChange={(e) => setStageForm({ ...stageForm, venue: e.target.value })}
+                            placeholder="e.g. MUSON Centre, Lagos"
+                            className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-text-muted">Role *</label>
+                        <select
+                          value={stageForm.role}
+                          onChange={(e) => setStageForm({ ...stageForm, role: e.target.value })}
+                          className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        >
+                          {['Actor', 'Director', 'Playwright', 'Producer', 'Stage Manager', 'Choreographer', 'Lighting Designer'].map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-text-muted">Character Name (if Actor)</label>
+                        <input
+                          type="text"
+                          value={stageForm.character_name}
+                          onChange={(e) => setStageForm({ ...stageForm, character_name: e.target.value })}
+                          placeholder="e.g. Elesin Oba"
+                          className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-text-muted">Verification Note / Playbill Link</label>
+                      <input
+                        type="text"
+                        value={stageForm.note}
+                        onChange={(e) => setStageForm({ ...stageForm, note: e.target.value })}
+                        placeholder="Optional link or production run details"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setAddingStageCredit(false)} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted">Cancel</button>
+                      <button type="submit" disabled={savingStageCredit} className="rounded-xl bg-brand px-5 py-2 text-xs font-black text-white disabled:opacity-50">
+                        {savingStageCredit ? 'Submitting…' : 'Submit Stage Credit for Approval'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {stageCredits.length === 0 ? (
+                  <EmptyState
+                    icon="solar:masks-bold"
+                    title="No stage & theatre credits yet"
+                    body="Request a theatre or live stage production credit. Submissions are reviewed by the MuviDB editorial team."
+                    action={
+                      <button type="button" onClick={() => setAddingStageCredit(true)} className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-white">
+                        Request Stage Credit
+                      </button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {stageCredits.map((sc) => {
+                      const play = sc.plays || {};
+                      return (
+                        <article key={sc.id} className="flex gap-3 rounded-2xl border border-border bg-surface p-3.5">
+                          <img
+                            src={play.poster_url || '/images/film-placeholder.webp'}
+                            alt=""
+                            className="h-20 w-14 shrink-0 rounded-xl border border-border object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <Link to={`/stage/${play.slug || sc.play_id}`} className="block truncate text-xs font-black text-text-primary hover:text-brand">
+                              {play.title || sc.play_title || 'Stage Play'}
+                            </Link>
+                            <p className="mt-0.5 text-[11px] font-bold text-brand">{sc.role || 'Performer'}</p>
+                            {sc.character_name && <p className="truncate text-[11px] text-text-muted">as {sc.character_name}</p>}
+                            <p className="mt-1 text-[10px] text-text-muted">{play.year || 'TBA'}{play.venue ? ` · ${play.venue}` : ''}</p>
+                            <div className="mt-2 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveStageCredit(sc)}
+                                className="text-[10px] font-bold text-text-muted hover:text-red-400"
+                              >
+                                Request Removal
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {creditMedium === 'screen' && (
+            <>
             {/* Toolbar: Search, Role Filter, Release Filter, View Toggle, Sort */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#161616] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5">
               {/* Search Bar */}
               <div className="relative min-w-[220px] flex-1">
                 <Icon icon="solar:magnifer-linear" className="absolute left-3.5 top-3 text-text-muted" width="16" />
@@ -1205,7 +1820,7 @@ export default function ProDashboard() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search titles, characters..."
-                  className="w-full rounded-xl border border-white/10 bg-white/[.03] py-2 pl-10 pr-4 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="w-full rounded-xl border border-border bg-surface-2 py-2 pl-10 pr-4 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 />
               </div>
 
@@ -1221,7 +1836,7 @@ export default function ProDashboard() {
                     key={rf.id}
                     onClick={() => setRoleFilter(rf.id)}
                     className={`rounded-lg px-3 py-1.5 text-[11px] font-black transition ${
-                      roleFilter === rf.id ? 'bg-brand text-white' : 'bg-white/[.04] text-text-muted hover:bg-white/10 hover:text-white'
+                      roleFilter === rf.id ? 'bg-brand text-white' : 'bg-surface-2 text-text-muted hover:bg-surface-2 hover:text-text-primary'
                     }`}
                   >
                     {rf.label}
@@ -1234,7 +1849,7 @@ export default function ProDashboard() {
                 <select
                   value={sortKey}
                   onChange={(e) => setSortKey(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#202020] px-3 py-1.5 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 >
                   <option value="year_desc">Year (Newest)</option>
                   <option value="year_asc">Year (Oldest)</option>
@@ -1242,17 +1857,17 @@ export default function ProDashboard() {
                   <option value="box_office">Box Office / Views</option>
                 </select>
 
-                <div className="hidden sm:flex rounded-xl border border-white/10 bg-white/[.03] p-1">
+                <div className="hidden sm:flex rounded-xl border border-border bg-surface-2 p-1">
                   <button
                     onClick={() => setViewMode('table')}
-                    className={`rounded-lg p-1.5 transition ${viewMode === 'table' ? 'bg-brand text-white' : 'text-text-muted hover:text-white'}`}
+                    className={`rounded-lg p-1.5 transition ${viewMode === 'table' ? 'bg-brand text-white' : 'text-text-muted hover:text-text-primary'}`}
                     title="Table View"
                   >
                     <Icon icon="solar:list-bold" width="16" />
                   </button>
                   <button
                     onClick={() => setViewMode('grid')}
-                    className={`rounded-lg p-1.5 transition ${viewMode === 'grid' ? 'bg-brand text-white' : 'text-text-muted hover:text-white'}`}
+                    className={`rounded-lg p-1.5 transition ${viewMode === 'grid' ? 'bg-brand text-white' : 'text-text-muted hover:text-text-primary'}`}
                     title="Poster Grid View"
                   >
                     <Icon icon="solar:widget-4-bold" width="16" />
@@ -1283,11 +1898,11 @@ export default function ProDashboard() {
                   const film = credit.films || {};
                   const boxOffice = Number(film.streaming_links?.box_office?.domestic || film.box_office_domestic || film.box_office_worldwide) || 0;
                   return (
-                    <article key={credit.id} className="rounded-2xl border border-white/10 bg-[#161616] p-3.5 flex gap-3.5 items-start">
+                    <article key={credit.id} className="rounded-2xl border border-border bg-surface p-3.5 flex gap-3.5 items-start">
                       <img
                         src={film.poster_url || '/images/film-placeholder.webp'}
                         alt=""
-                        className="h-20 w-14 shrink-0 rounded-xl border border-white/10 object-cover shadow"
+                        className="h-20 w-14 shrink-0 rounded-xl border border-border object-cover shadow"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-1">
@@ -1297,7 +1912,7 @@ export default function ProDashboard() {
                           >
                             {film.title || 'Untitled Film'}
                           </Link>
-                          <span className="shrink-0 rounded bg-white/[.06] px-1.5 py-0.5 text-[10px] font-black text-text-primary">
+                          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-black text-text-primary">
                             {film.year || 'N/A'}
                           </span>
                         </div>
@@ -1307,7 +1922,7 @@ export default function ProDashboard() {
                           <p className="text-[11px] text-text-muted truncate">as {credit.character_name}</p>
                         )}
 
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
                           <div>
                             {boxOffice > 0 ? (
                               <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[9px] font-black text-emerald-300">
@@ -1320,13 +1935,22 @@ export default function ProDashboard() {
                             ) : null}
                           </div>
 
-                          <button
-                            disabled={pendingRemoval.has(credit.id)}
-                            onClick={() => requestRemoval(credit)}
-                            className="rounded-lg border border-white/10 px-2 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
-                          >
-                            {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCredit({ credit, role: credit.role || '', character_name: credit.character_name || '', billing_order: credit.billing_order ?? '', note: '' })}
+                              className="rounded-lg border border-border px-2 py-1 text-[10px] font-bold text-brand transition hover:border-brand/40"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              disabled={pendingRemoval.has(credit.id)}
+                              onClick={() => requestRemoval(credit)}
+                              className="rounded-lg border border-border px-2 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+                            >
+                              {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -1337,10 +1961,10 @@ export default function ProDashboard() {
 
             {/* Desktop Table View */}
             {viewMode === 'table' && (
-              <div className="hidden sm:block overflow-hidden rounded-2xl border border-white/10 bg-[#161616]">
+              <div className="hidden sm:block overflow-hidden rounded-2xl border border-border bg-surface">
                 <div className="overflow-x-auto no-scrollbar" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-white/10 bg-white/[.02] text-[10px] font-black uppercase tracking-wider text-text-muted">
+                    <thead className="border-b border-border bg-surface-2/60 text-[10px] font-black uppercase tracking-wider text-text-muted">
                       <tr>
                         <th className="py-3.5 pl-4 pr-2">Poster</th>
                         <th className="px-4 py-3.5">Production Title</th>
@@ -1350,7 +1974,7 @@ export default function ProDashboard() {
                         <th className="py-3.5 pl-4 pr-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5 font-medium text-text-muted">
+                    <tbody className="divide-y divide-hairline font-medium text-text-muted">
                       {filteredCredits.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="py-12 text-center">
@@ -1367,12 +1991,12 @@ export default function ProDashboard() {
                           const film = credit.films || {};
                           const boxOffice = Number(film.streaming_links?.box_office?.domestic || film.box_office_domestic || film.box_office_worldwide) || 0;
                           return (
-                            <tr key={credit.id} className="transition hover:bg-white/[.02]">
+                            <tr key={credit.id} className="transition hover:bg-surface-2/60">
                               <td className="py-3 pl-4 pr-2">
                                 <img
                                   src={film.poster_url || '/images/film-placeholder.webp'}
                                   alt=""
-                                  className="h-12 w-9 rounded-lg border border-white/10 object-cover shadow"
+                                  className="h-12 w-9 rounded-lg border border-border object-cover shadow"
                                 />
                               </td>
                               <td className="px-4 py-3">
@@ -1384,7 +2008,7 @@ export default function ProDashboard() {
                                 </Link>
                                 <div className="mt-0.5 flex flex-wrap gap-1.5">
                                   {film.release_type && (
-                                    <span className="rounded bg-white/[.04] px-1.5 py-0.5 text-[9px] font-bold uppercase text-text-muted">
+                                    <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[9px] font-bold uppercase text-text-muted">
                                       {film.release_type}
                                     </span>
                                   )}
@@ -1418,13 +2042,22 @@ export default function ProDashboard() {
                                 )}
                               </td>
                               <td className="py-3 pl-4 pr-4 text-right">
-                                <button
-                                  disabled={pendingRemoval.has(credit.id)}
-                                  onClick={() => requestRemoval(credit)}
-                                  className="rounded-lg border border-white/10 px-2.5 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
-                                >
-                                  {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
-                                </button>
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingCredit({ credit, role: credit.role || '', character_name: credit.character_name || '', billing_order: credit.billing_order ?? '', note: '' })}
+                                    className="rounded-lg border border-border px-2.5 py-1 text-[10px] font-bold text-brand transition hover:border-brand/40"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    disabled={pendingRemoval.has(credit.id)}
+                                    onClick={() => requestRemoval(credit)}
+                                    className="rounded-lg border border-border px-2.5 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+                                  >
+                                    {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1442,14 +2075,14 @@ export default function ProDashboard() {
                 {filteredCredits.map((credit) => {
                   const film = credit.films || {};
                   return (
-                    <article key={credit.id} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#161616] transition hover:-translate-y-1 hover:border-brand/40">
+                    <article key={credit.id} className="group overflow-hidden rounded-2xl border border-border bg-surface transition hover:-translate-y-1 hover:border-brand/40">
                       <div className="relative aspect-[2/3] w-full overflow-hidden bg-black">
                         <img
                           src={film.poster_url || '/images/film-placeholder.webp'}
                           alt={film.title}
                           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                         />
-                        <div className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-black text-white backdrop-blur-md">
+                        <div className="absolute right-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-black text-text-primary backdrop-blur-md">
                           {film.year || 'N/A'}
                         </div>
                       </div>
@@ -1461,7 +2094,14 @@ export default function ProDashboard() {
                         {credit.character_name && (
                           <p className="truncate text-[11px] text-text-muted">as {credit.character_name}</p>
                         )}
-                        <div className="mt-3 border-t border-white/5 pt-2 text-right">
+                        <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCredit({ credit, role: credit.role || '', character_name: credit.character_name || '', billing_order: credit.billing_order ?? '', note: '' })}
+                            className="text-[10px] font-bold text-brand hover:underline"
+                          >
+                            Edit Credit
+                          </button>
                           <button
                             disabled={pendingRemoval.has(credit.id)}
                             onClick={() => requestRemoval(credit)}
@@ -1476,6 +2116,8 @@ export default function ProDashboard() {
                 })}
               </div>
             )}
+            </>
+            )}
           </div>
         )}
 
@@ -1483,14 +2125,14 @@ export default function ProDashboard() {
         {/* Tab 2: Photos & Headshots */}
         {activeTab === 'photos' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#161616] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand">Portfolio Gallery</p>
                 <h3 className="text-base font-black text-text-primary">Professional Headshots & Production Stills</h3>
               </div>
               <button
                 onClick={() => setUploadingPhoto(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-brand/20 hover:bg-brand/90"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-text-primary shadow-lg shadow-brand/20 hover:bg-brand/90"
               >
                 <Icon icon="solar:camera-add-bold" width="18" /> Upload High-Res Photo
               </button>
@@ -1502,7 +2144,7 @@ export default function ProDashboard() {
                 title="No portfolio photos yet"
                 body="Upload professional headshots, production stills, behind-the-scenes moments, and red carpet captures."
                 action={
-                  <button onClick={() => setUploadingPhoto(true)} className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white">
+                  <button onClick={() => setUploadingPhoto(true)} className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-text-primary">
                     Upload Your First Photo
                   </button>
                 }
@@ -1510,11 +2152,11 @@ export default function ProDashboard() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {photosList.map((photo) => (
-                  <article key={photo.id || photo.url} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#161616]">
+                  <article key={photo.id || photo.url} className="group relative overflow-hidden rounded-2xl border border-border bg-surface">
                     <div className="relative aspect-[3/4] w-full overflow-hidden bg-black">
                       <img src={photo.url} alt={photo.title || 'Portfolio photo'} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                       {photo.is_primary && (
-                        <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[9px] font-black text-white shadow-lg">
+                        <span className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[9px] font-black text-text-primary shadow-lg">
                           <Icon icon="solar:star-bold" width="12" /> Primary Avatar
                         </span>
                       )}
@@ -1526,7 +2168,7 @@ export default function ProDashboard() {
                       <p className="truncate text-xs font-black text-text-primary">{photo.title || 'Official Photo'}</p>
                       {photo.photographer && <p className="text-[10px] text-text-muted">Photo by: {photo.photographer}</p>}
 
-                      <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px]">
+                      <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px]">
                         {!photo.is_primary && (
                           <button
                             onClick={() => handleSetPrimaryPhoto(photo.url)}
@@ -1553,14 +2195,14 @@ export default function ProDashboard() {
         {/* Tab 3: Videos & Showreels */}
         {activeTab === 'videos' && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#161616] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand">Performance Reels</p>
                 <h3 className="text-base font-black text-text-primary">Showreels, Monologues & Film Scene Clips</h3>
               </div>
               <button
                 onClick={() => setUploadingVideo(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-white shadow-lg shadow-brand/20 hover:bg-brand/90"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-black text-text-primary shadow-lg shadow-brand/20 hover:bg-brand/90"
               >
                 <Icon icon="solar:videocamera-record-bold" width="18" /> Add Video / Reel
               </button>
@@ -1572,7 +2214,7 @@ export default function ProDashboard() {
                 title="No video reels added yet"
                 body="Add acting showreels, dramatic monologues, audition tapes, or link scene clips directly from your films."
                 action={
-                  <button onClick={() => setUploadingVideo(true)} className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white">
+                  <button onClick={() => setUploadingVideo(true)} className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-text-primary">
                     Add Your First Reel
                   </button>
                 }
@@ -1580,7 +2222,7 @@ export default function ProDashboard() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {videosList.map((video) => (
-                  <article key={video.id || video.url} className="group overflow-hidden rounded-2xl border border-white/10 bg-[#161616] transition hover:border-brand/40">
+                  <article key={video.id || video.url} className="group overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-brand/40">
                     <div
                       onClick={() => setTheaterVideo(video)}
                       className="relative aspect-video w-full cursor-pointer overflow-hidden bg-black"
@@ -1607,7 +2249,7 @@ export default function ProDashboard() {
                         <p className="text-[10px] text-brand">as {video.character_name}</p>
                       )}
 
-                      <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5 text-[11px]">
+                      <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px]">
                         <button
                           onClick={() => setTheaterVideo(video)}
                           className="font-black text-brand hover:underline"
@@ -1632,14 +2274,23 @@ export default function ProDashboard() {
         {/* Tab 4: Awards & Honors */}
         {activeTab === 'awards' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#161616] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand">Recognition</p>
                 <h3 className="text-base font-black text-text-primary">Industry Awards & Nominations</h3>
               </div>
               <button
-                onClick={() => setInlineAwardOpen(!inlineAwardOpen)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90"
+                onClick={() => {
+                  if (inlineAwardOpen) {
+                    setInlineAwardOpen(false);
+                    setEditingAwardIndex(null);
+                  } else {
+                    setEditingAwardIndex(null);
+                    setAwardForm({ name: '', category: '', year: new Date().getFullYear(), status: 'Winner', organization: '' });
+                    setInlineAwardOpen(true);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-text-primary shadow-lg shadow-brand/20 transition hover:bg-brand/90"
               >
                 <Icon icon={inlineAwardOpen ? 'solar:close-circle-bold' : 'solar:add-circle-bold'} width="16" />
                 {inlineAwardOpen ? 'Cancel' : 'Add Award / Nomination'}
@@ -1648,18 +2299,18 @@ export default function ProDashboard() {
 
             {/* Inline Award Submission Form (No Pop-ups!) */}
             {inlineAwardOpen && (
-              <form onSubmit={handleSaveAward} className="space-y-4 rounded-2xl border border-brand/30 bg-[#191615] p-5 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <form onSubmit={handleSaveAward} className="space-y-4 rounded-2xl border border-brand/30 bg-surface p-5 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <div className="flex items-center gap-2.5">
                     <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500/15 text-amber-400">
                       <Icon icon="solar:cup-star-bold" width="18" />
                     </span>
                     <div>
-                      <h4 className="text-sm font-black text-white">Add Award or Industry Nomination</h4>
+                      <h4 className="text-sm font-black text-text-primary">{editingAwardIndex !== null ? 'Edit Award or Nomination' : 'Add Award or Industry Nomination'}</h4>
                       <p className="text-[11px] text-text-muted">Changes go to admin review and notify on Telegram before publishing.</p>
                     </div>
                   </div>
-                  <button type="button" onClick={() => setInlineAwardOpen(false)} className="text-text-muted hover:text-white">
+                  <button type="button" onClick={() => setInlineAwardOpen(false)} className="text-text-muted hover:text-text-primary">
                     <Icon icon="solar:close-circle-linear" width="20" />
                   </button>
                 </div>
@@ -1673,7 +2324,7 @@ export default function ProDashboard() {
                       value={awardForm.name}
                       onChange={(e) => setAwardForm({ ...awardForm, name: e.target.value })}
                       placeholder="e.g. Africa Magic Viewers' Choice Awards (AMVCA)"
-                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                   <div>
@@ -1683,7 +2334,7 @@ export default function ProDashboard() {
                       value={awardForm.category}
                       onChange={(e) => setAwardForm({ ...awardForm, category: e.target.value })}
                       placeholder="e.g. Best Actor in a Leading Role (Drama)"
-                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                   <div>
@@ -1692,7 +2343,7 @@ export default function ProDashboard() {
                       type="number"
                       value={awardForm.year}
                       onChange={(e) => setAwardForm({ ...awardForm, year: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                   <div>
@@ -1700,7 +2351,7 @@ export default function ProDashboard() {
                     <select
                       value={awardForm.status}
                       onChange={(e) => setAwardForm({ ...awardForm, status: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#222] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                     >
                       <option value="Winner">Winner / Won</option>
                       <option value="Nominee">Nominee / Nominated</option>
@@ -1714,7 +2365,7 @@ export default function ProDashboard() {
                       value={awardForm.organization}
                       onChange={(e) => setAwardForm({ ...awardForm, organization: e.target.value })}
                       placeholder="e.g. Multichoice / AMVCA Board of Jurors"
-                      className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.04] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                      className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                 </div>
@@ -1723,14 +2374,14 @@ export default function ProDashboard() {
                   <button
                     type="button"
                     onClick={() => setInlineAwardOpen(false)}
-                    className="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-text-muted hover:text-white"
+                    className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted hover:text-text-primary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={savingAward}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2 text-xs font-black text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2 text-xs font-black text-text-primary shadow-lg shadow-brand/20 transition hover:bg-brand/90 disabled:opacity-50"
                   >
                     {savingAward ? (
                       <>
@@ -1764,7 +2415,7 @@ export default function ProDashboard() {
                 action={
                   <button
                     onClick={() => setInlineAwardOpen(true)}
-                    className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-white"
+                    className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-text-primary"
                   >
                     Add Your First Award
                   </button>
@@ -1773,19 +2424,38 @@ export default function ProDashboard() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {awardsList.map((award, i) => (
-                  <article key={i} className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-[#161616] p-4">
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${award.status === 'Winner' ? 'bg-amber-500/15 text-amber-400' : 'bg-white/[.04] text-text-muted'}`}>
-                      <Icon icon="solar:cup-star-bold" width="22" />
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${award.status === 'Winner' ? 'bg-amber-500/15 text-amber-400' : 'bg-white/[.05] text-text-muted'}`}>
-                          {award.status || 'Nominee'}
-                        </span>
-                        <span className="text-[10px] font-bold text-text-muted">{award.year}</span>
+                  <article key={i} className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+                    <div className="flex items-start gap-3.5">
+                      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${award.status === 'Winner' ? 'bg-amber-500/15 text-amber-400' : 'bg-surface-2 text-text-muted'}`}>
+                        <Icon icon="solar:cup-star-bold" width="22" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${award.status === 'Winner' ? 'bg-amber-500/15 text-amber-400' : 'bg-surface-2 text-text-muted'}`}>
+                            {award.status || 'Nominee'}
+                          </span>
+                          <span className="text-[10px] font-bold text-text-muted">{award.year}</span>
+                        </div>
+                        <h4 className="mt-1 text-xs font-black text-text-primary">{award.name}</h4>
+                        <p className="mt-0.5 text-[11px] text-text-muted">{award.category}</p>
                       </div>
-                      <h4 className="mt-1 text-xs font-black text-text-primary">{award.name}</h4>
-                      <p className="mt-0.5 text-[11px] text-text-muted">{award.category}</p>
+                    </div>
+                    <div className="flex items-center justify-end gap-3 border-t border-border/60 pt-2.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditAward(award, i)}
+                        className="font-bold text-brand hover:underline"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingAward}
+                        onClick={() => handleDeleteAward(award, i)}
+                        className="font-bold text-text-muted hover:text-red-400 disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -1797,14 +2467,14 @@ export default function ProDashboard() {
         {/* Tab 5: Representation & Guilds */}
         {activeTab === 'representation' && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#161616] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand">Talent Representation & Guilds</p>
                 <h3 className="text-base font-black text-text-primary">Agent, Manager & Professional Guild Credentials</h3>
               </div>
               <button
                 onClick={() => setInlineRepOpen(!inlineRepOpen)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-black text-text-primary shadow-lg shadow-brand/20 transition hover:bg-brand/90"
               >
                 <Icon icon={inlineRepOpen ? 'solar:close-circle-bold' : 'solar:pen-2-bold'} width="16" />
                 {inlineRepOpen ? 'Cancel' : 'Edit Contacts & Guilds'}
@@ -1823,20 +2493,20 @@ export default function ProDashboard() {
 
             {/* Inline Representation Editor (No Pop-ups!) */}
             {inlineRepOpen && (
-              <form onSubmit={handleSaveRepresentation} className="space-y-6 rounded-2xl border border-brand/30 bg-[#191615] p-5 md:p-6 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <form onSubmit={handleSaveRepresentation} className="space-y-6 rounded-2xl border border-brand/30 bg-surface p-5 md:p-6 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <div>
-                    <h4 className="text-sm font-black text-white">Edit Representation, Contacts & Guild Memberships</h4>
+                    <h4 className="text-sm font-black text-text-primary">Edit Representation, Contacts & Guild Memberships</h4>
                     <p className="text-[11px] text-text-muted">Update your agent, manager, and affiliations. All changes go to admin for approval with immediate Telegram alert.</p>
                   </div>
-                  <button type="button" onClick={() => setInlineRepOpen(false)} className="text-text-muted hover:text-white">
+                  <button type="button" onClick={() => setInlineRepOpen(false)} className="text-text-muted hover:text-text-primary">
                     <Icon icon="solar:close-circle-linear" width="20" />
                   </button>
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2">
                   {/* Agency & Agent */}
-                  <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                  <div className="space-y-3 rounded-2xl border border-border bg-surface-2/60 p-4">
                     <p className="text-[10px] font-black uppercase text-brand">Talent Agency & Agent</p>
                     <div>
                       <label className="text-[10px] font-bold text-text-muted">Agency Name</label>
@@ -1845,7 +2515,7 @@ export default function ProDashboard() {
                         value={repForm.agency}
                         onChange={(e) => setRepForm({ ...repForm, agency: e.target.value })}
                         placeholder="e.g. The Temple Management Company"
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                       />
                     </div>
                     <div>
@@ -1855,7 +2525,7 @@ export default function ProDashboard() {
                         value={repForm.agent_name}
                         onChange={(e) => setRepForm({ ...repForm, agent_name: e.target.value })}
                         placeholder="e.g. Femi Adeyemi"
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                       />
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1866,7 +2536,7 @@ export default function ProDashboard() {
                           value={repForm.agent_email}
                           onChange={(e) => setRepForm({ ...repForm, agent_email: e.target.value })}
                           placeholder="agent@agency.com"
-                          className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                          className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                         />
                       </div>
                       <div>
@@ -1876,14 +2546,14 @@ export default function ProDashboard() {
                           value={repForm.agent_phone}
                           onChange={(e) => setRepForm({ ...repForm, agent_phone: e.target.value })}
                           placeholder="+234 800 000 0000"
-                          className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                          className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Manager & Publicist */}
-                  <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                  <div className="space-y-3 rounded-2xl border border-border bg-surface-2/60 p-4">
                     <p className="text-[10px] font-black uppercase text-brand">Management & Public Relations</p>
                     <div>
                       <label className="text-[10px] font-bold text-text-muted">Manager / Management Company</label>
@@ -1892,7 +2562,7 @@ export default function ProDashboard() {
                         value={repForm.manager_name}
                         onChange={(e) => setRepForm({ ...repForm, manager_name: e.target.value })}
                         placeholder="e.g. Raw Artistry Management (London / Lagos)"
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                       />
                     </div>
                     <div>
@@ -1902,7 +2572,7 @@ export default function ProDashboard() {
                         value={repForm.manager_email}
                         onChange={(e) => setRepForm({ ...repForm, manager_email: e.target.value })}
                         placeholder="management@rawartistry.com"
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                       />
                     </div>
                     <div>
@@ -1912,14 +2582,14 @@ export default function ProDashboard() {
                         value={repForm.publicist}
                         onChange={(e) => setRepForm({ ...repForm, publicist: e.target.value })}
                         placeholder="e.g. MediaRoom Hub PR & Communications"
-                        className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                        className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Guild Memberships Selection */}
-                <div className="rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                <div className="rounded-2xl border border-border bg-surface-2/60 p-4">
                   <p className="text-[10px] font-black uppercase text-brand">Guild & Union Affiliations</p>
                   <p className="mt-1 text-xs text-text-muted">Select all industry guilds and unions you currently hold membership in:</p>
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1940,10 +2610,10 @@ export default function ProDashboard() {
                           className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition ${
                             isSelected
                               ? 'border-brand bg-brand/10 text-white'
-                              : 'border-white/10 bg-white/[.02] text-text-muted hover:border-white/20'
+                              : 'border-border bg-surface-2/60 text-text-muted hover:border-border'
                           }`}
                         >
-                          <span className={`grid h-6 w-6 place-items-center rounded-md text-xs ${isSelected ? 'bg-brand text-white' : 'bg-white/10 text-text-muted'}`}>
+                          <span className={`grid h-6 w-6 place-items-center rounded-md text-xs ${isSelected ? 'bg-brand text-white' : 'bg-surface-2 text-text-muted'}`}>
                             <Icon icon={isSelected ? 'solar:check-square-bold' : 'solar:square-linear'} width="16" />
                           </span>
                           <span className="text-xs font-bold leading-tight">{g.label}</span>
@@ -1957,14 +2627,14 @@ export default function ProDashboard() {
                   <button
                     type="button"
                     onClick={() => setInlineRepOpen(false)}
-                    className="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-text-muted hover:text-white"
+                    className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted hover:text-text-primary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={savingRep}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-brand/20 transition hover:bg-brand/90 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-black text-text-primary shadow-lg shadow-brand/20 transition hover:bg-brand/90 disabled:opacity-50"
                   >
                     {savingRep ? (
                       <>
@@ -1982,7 +2652,7 @@ export default function ProDashboard() {
 
             {/* Read-only Display Cards */}
             <div className="grid gap-6 lg:grid-cols-2">
-              <section className="rounded-3xl border border-white/10 bg-[#161616] p-6 md:p-7">
+              <section className="rounded-3xl border border-border bg-surface p-6 md:p-7">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-wider text-brand">Talent Representation</p>
@@ -1990,14 +2660,14 @@ export default function ProDashboard() {
                   </div>
                   <button
                     onClick={() => setInlineRepOpen(true)}
-                    className="rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-black text-brand hover:border-brand/40"
+                    className="rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-black text-brand hover:border-brand/40"
                   >
                     Edit Contacts
                   </button>
                 </div>
 
                 <div className="mt-5 space-y-4 text-xs">
-                  <div className="rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                  <div className="rounded-2xl border border-border bg-surface-2/60 p-4">
                     <p className="text-[10px] font-black uppercase text-brand">Talent Agency</p>
                     <p className="mt-1 text-sm font-black text-text-primary">{repData.agency || 'Not specified'}</p>
                     {repData.agent_name && <p className="mt-1 text-text-muted">Agent: {repData.agent_name}</p>}
@@ -2005,7 +2675,7 @@ export default function ProDashboard() {
                     {repData.agent_phone && <p className="text-text-muted">WhatsApp/Phone: {repData.agent_phone}</p>}
                   </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                  <div className="rounded-2xl border border-border bg-surface-2/60 p-4">
                     <p className="text-[10px] font-black uppercase text-brand">Personal Management & Publicist</p>
                     <p className="mt-1 text-sm font-black text-text-primary">{repData.manager_name || 'Direct Management'}</p>
                     {repData.manager_email && <p className="mt-1 text-text-muted">Email: {repData.manager_email}</p>}
@@ -2014,7 +2684,7 @@ export default function ProDashboard() {
                 </div>
               </section>
 
-              <section className="rounded-3xl border border-white/10 bg-[#161616] p-6 md:p-7">
+              <section className="rounded-3xl border border-border bg-surface p-6 md:p-7">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-wider text-brand">Affiliations</p>
@@ -2022,7 +2692,7 @@ export default function ProDashboard() {
                   </div>
                   <button
                     onClick={() => setInlineRepOpen(true)}
-                    className="rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-black text-brand hover:border-brand/40"
+                    className="rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-black text-brand hover:border-brand/40"
                   >
                     Manage Guilds
                   </button>
@@ -2030,7 +2700,7 @@ export default function ProDashboard() {
 
                 <div className="mt-5 space-y-2.5">
                   {(repData.guilds || ['agn']).map((g) => (
-                    <div key={g} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[.02] p-3">
+                    <div key={g} className="flex items-center justify-between rounded-xl border border-border bg-surface-2/60 p-3">
                       <div className="flex items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand/10 text-brand">
                           <Icon icon="solar:shield-check-bold" width="18" />
@@ -2050,7 +2720,7 @@ export default function ProDashboard() {
 
         {/* Tab 6: Requests & History */}
         {activeTab === 'requests' && (
-          <section className="rounded-3xl border border-white/10 bg-[#161616] p-6 md:p-7">
+          <section className="rounded-3xl border border-border bg-surface p-6 md:p-7">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-brand">Editorial Queue</p>
@@ -2066,7 +2736,7 @@ export default function ProDashboard() {
                 </div>
               )}
               {profileRequests.map((req) => (
-                <article key={req.id} className="rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                <article key={req.id} className="rounded-2xl border border-border bg-surface-2/60 p-4">
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="text-[9px] font-black uppercase text-brand">Profile Update</p>
@@ -2078,7 +2748,7 @@ export default function ProDashboard() {
                 </article>
               ))}
               {creditRequests.map((req) => (
-                <article key={req.id} className="rounded-2xl border border-white/10 bg-white/[.02] p-4">
+                <article key={req.id} className="rounded-2xl border border-border bg-surface-2/60 p-4">
                   <div className="flex items-start justify-between">
                     <div>
                       <p className="text-[9px] font-black uppercase text-brand">{req.request_type.replaceAll('_', ' ')}</p>
@@ -2094,14 +2764,17 @@ export default function ProDashboard() {
             </div>
           </section>
         )}
+
+          {activeTab === 'casting' && <ProMarketplaceTab mode="casting" />}
+          {activeTab === 'rentals' && <ProMarketplaceTab mode="rentals" />}
         </div>
       </div>
 
       {/* Mobile Sticky Quick Action Dock (< lg) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden p-3 bg-black/85 backdrop-blur-xl border-t border-white/10 flex items-center justify-between gap-3">
+      <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden p-3 bg-black/85 backdrop-blur-xl border-t border-border flex items-center justify-between gap-3">
         <button
           onClick={() => setPassportOpen(true)}
-          className="flex-1 flex items-center justify-center gap-2 py-3 px-3 rounded-xl border border-white/15 bg-white/[0.04] text-xs font-black text-white hover:border-brand/40 transition active:scale-95"
+          className="flex-1 flex items-center justify-center gap-2 py-3 px-3 rounded-xl border border-border bg-surface-2 text-xs font-black text-text-primary hover:border-brand/40 transition active:scale-95"
         >
           <Icon icon="solar:document-text-bold" className="text-brand" width="16" />
           <span>Export CV / EPK</span>

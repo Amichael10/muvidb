@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 import AuthLayout from '../components/layout/AuthLayout';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { getFriendlyErrorMessage } from '../utils/errors';
@@ -32,18 +33,21 @@ export default function Login() {
 
   // Redirect if already logged in
   useEffect(() => {
-    if (user) {
-      if (nextPath) {
-        navigate(nextPath, { replace: true });
-      } else if (user.role === 'professional') {
-        navigate('/pro-dashboard', { replace: true });
-      } else if (user.role === 'admin' || user.role === 'admin_limited') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate('/dashboard', { replace: true });
-      }
+    if (!user || isLoading) return;
+    if (nextPath) {
+      navigate(nextPath, { replace: true });
+    } else if (user.user_metadata?.default_dashboard) {
+      navigate(user.user_metadata.default_dashboard, { replace: true });
+    } else if (user.role === 'professional') {
+      navigate('/pro-dashboard', { replace: true });
+    } else if (user.role === 'admin' || user.role === 'admin_limited') {
+      navigate('/admin', { replace: true });
+    } else if (user.hasCompany) {
+      navigate('/company/dashboard', { replace: true });
+    } else {
+      navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate, nextPath]);
+  }, [user, isLoading, navigate, nextPath]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,10 +67,21 @@ export default function Login() {
       let target = '/dashboard';
       if (nextPath) {
         target = nextPath;
+      } else if (authUser?.user_metadata?.default_dashboard) {
+        target = authUser.user_metadata.default_dashboard;
       } else if (role === 'professional') {
         target = '/pro-dashboard';
       } else if (role === 'admin' || role === 'admin_limited') {
         target = '/admin';
+      } else if (authUser?.id) {
+        const { data: companyMember } = await supabase
+          .from('company_members')
+          .select('id')
+          .eq('user_id', authUser.id)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle();
+        if (companyMember?.id) target = '/company/dashboard';
       }
       
       navigate(target, { replace: true });

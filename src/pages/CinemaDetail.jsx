@@ -345,7 +345,7 @@ const CinemaDetail = () => {
             alt=""
             className="w-full h-full object-cover filter blur-[1px] brightness-[0.3] scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/20" />
         </div>
 
         {/* Content Box */}

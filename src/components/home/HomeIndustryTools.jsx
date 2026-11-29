@@ -69,7 +69,7 @@ function GenreMotionCard({ genre, motionEnabled }) {
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsHovered(true)}
       onBlur={() => setIsHovered(false)}
-      className="group relative aspect-[4/3] min-h-[140px] rounded-xl overflow-hidden border border-border/80 hover:border-brand/70 bg-surface-2 transition-all duration-300 w-[64vw] sm:w-auto shrink-0 snap-start select-none"
+      className="group relative aspect-[4/3] min-h-[128px] sm:min-h-[140px] rounded-xl overflow-hidden border border-border/80 hover:border-brand/70 bg-surface-2 transition-all duration-300 w-[48vw] sm:w-auto shrink-0 snap-start select-none"
     >
       {/* Static WebP at rest */}
       <img
@@ -141,8 +141,8 @@ export default function HomeIndustryTools({ isAuthenticated = false }) {
   }, []);
 
   return (
-    <section className="py-10 md:py-14">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+    <section className="py-7 sm:py-10 md:py-12">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-8 sm:space-y-12">
         {/* Cinematic Genre Quick-Explorer (WebP at rest -> WebM on hover) */}
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -194,38 +194,38 @@ export default function HomeIndustryTools({ isAuthenticated = false }) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {INDUSTRY_TOOLS.map((tool) => (
               <Link
                 key={tool.title}
                 to={tool.to}
-                className="group rounded-2xl border border-border/80 bg-surface p-5 flex flex-col justify-between gap-4 hover:border-brand/50 transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
+                className="group rounded-2xl border border-border/80 bg-surface p-3.5 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 hover:border-brand/50 transition-all duration-200 hover:-translate-y-0.5 shadow-sm"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`w-9 h-9 rounded-xl border flex items-center justify-center ${tool.accent}`}>
-                      <Icon icon={tool.icon} className="text-lg" />
+                <div className="space-y-2 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 ${tool.accent}`}>
+                      <Icon icon={tool.icon} className="text-base sm:text-lg" />
                     </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
                       {tool.badge}
                     </span>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <h3 className="font-heading font-bold text-base text-text-primary group-hover:text-brand transition-colors">
+                  <div className="space-y-1">
+                    <h3 className="font-heading font-bold text-xs sm:text-base text-text-primary group-hover:text-brand transition-colors leading-snug">
                       {tool.title}
                     </h3>
-                    <p className="text-xs text-text-muted leading-relaxed">
+                    <p className="text-[11px] sm:text-xs text-text-muted leading-relaxed line-clamp-3 sm:line-clamp-none">
                       {tool.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs font-bold text-brand">
-                  <span>{tool.cta}</span>
+                <div className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-brand">
+                  <span className="truncate">{tool.cta}</span>
                   <Icon
                     icon="solar:alt-arrow-right-linear"
-                    className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
+                    className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-0.5 shrink-0"
                   />
                 </div>
               </Link>

@@ -97,7 +97,7 @@ export default function HomeTheatreSection({ plays = [], isLoading = false }) {
   const displayPlays = plays && plays.length > 0 ? plays : DEMO_THEATRE_PLAYS;
 
   return (
-    <section className="py-10 md:py-14 border-b border-hairline bg-surface/20">
+    <section className="py-6 sm:py-8 md:py-10 border-b border-hairline bg-surface/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -133,9 +133,20 @@ export default function HomeTheatreSection({ plays = [], isLoading = false }) {
           {displayPlays.slice(0, 5).map((play) => {
             const isRunning = play.status === 'currently_running';
             const dateStr = play.run_start_date ? getPlayDateLabel(play) : 'Dates Announced';
-            const tiers = play.ticket_tiers || (play.box_office_metrics?.ticket_tiers
-              ? play.box_office_metrics.ticket_tiers.map(t => `${t.tier} ${t.currency} ${t.price}`).join(' · ')
-              : null);
+            const rawTiers = play.ticket_tiers ?? play.box_office_metrics?.ticket_tiers;
+            const tiers = typeof rawTiers === 'string'
+              ? rawTiers
+              : Array.isArray(rawTiers)
+                ? rawTiers
+                    .map((t) => (typeof t === 'string' ? t : `${t?.tier || t?.type || t?.name || 'Ticket'} ${t?.currency || ''} ${t?.price ?? ''}`.trim()))
+                    .filter(Boolean)
+                    .join(' · ')
+                : rawTiers && typeof rawTiers === 'object'
+                  ? Object.entries(rawTiers)
+                      .map(([k, v]) => `${k}: ${typeof v === 'object' && v !== null ? (v.price ?? v.amount ?? '') : v}`.trim())
+                      .filter(Boolean)
+                      .join(' · ')
+                  : null;
 
             return (
               <div

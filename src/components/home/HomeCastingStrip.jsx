@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon } from '@iconify/react';
+
+/**
+ * Compact 1-row horizontal strip of live open Casting & Crew Calls for Home.jsx.
+ * Auto-hides if there are no active open calls so the homepage never looks empty or crowded.
+ */
+export default function HomeCastingStrip() {
+  const [calls, setCalls] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/marketplace?resource=opportunities&limit=4')
+      .then((res) => (res.ok ? res.json() : { opportunities: [] }))
+      .then((data) => {
+        if (!active) return;
+        setCalls(Array.isArray(data?.opportunities) ? data.opportunities.slice(0, 4) : []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!loaded || calls.length === 0) return null;
+
+  return (
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-border/60">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand flex items-center gap-1.5">
+            <Icon icon="solar:case-minimalistic-bold" width="13" />
+            <span>Industry Pulse</span>
+          </p>
+          <h2 className="font-heading text-xl sm:text-2xl font-extrabold tracking-tight text-text-primary mt-0.5">
+            Open Casting &amp; Crew Calls
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Link
+            to="/talents"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition"
+          >
+            <Icon icon="solar:star-circle-bold" width="14" className="text-brand" />
+            <span>Browse Talents</span>
+          </Link>
+          <Link
+            to="/casting-calls"
+            className="inline-flex items-center gap-1 rounded-lg bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand hover:text-white transition"
+          >
+            <span>View all</span>
+            <Icon icon="solar:arrow-right-linear" width="14" />
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {calls.map((item) => {
+          const roleCount = Array.isArray(item.roles) ? item.roles.length : Number(item.role_count || 0);
+          return (
+            <Link
+              key={item.id}
+              to={`/casting-calls/${item.slug || item.id}`}
+              className="group flex flex-col justify-between rounded-2xl border border-border bg-surface p-4 hover:border-brand/50 transition-all"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">
+                    {item.category?.replace(/_/g, ' ') || 'Casting'}
+                  </span>
+                  {item.compensation_type === 'paid' && (
+                    <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                      Paid
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm font-bold text-text-primary line-clamp-2 group-hover:text-brand transition-colors">
+                  {item.title}
+                </h3>
+              </div>
+
+              <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
+                <span className="truncate">{item.location || 'Nigeria'}</span>
+                <span className="shrink-0 font-semibold text-text-secondary">
+                  {roleCount > 0 ? `${roleCount} role${roleCount > 1 ? 's' : ''}` : item.pay_rate_text || 'Open'}
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

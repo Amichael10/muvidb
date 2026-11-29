@@ -21,7 +21,8 @@ export default function Browse() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialGenre = searchParams.get('genre') || '';
   const initialCountry = searchParams.get('country') || '';
-  const initialSort = searchParams.get('sort') || 'views';
+  const initialType = searchParams.get('type') === 'series' ? 'series' : 'movie';
+  const initialSort = searchParams.get('sort') || (initialType === 'series' ? 'newest' : 'views');
   const initialPlatform = searchParams.get('platform') || '';
   const currentPage = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
   const PAGE_SIZE = 48;
@@ -53,7 +54,7 @@ export default function Browse() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [genresExpanded, setGenresExpanded] = useState(false);
   const [countriesExpanded, setCountriesExpanded] = useState(!!initialCountry && initialCountry !== 'Nigeria');
-  const activeTab = 'movie';
+  const activeTab = searchParams.get('type') === 'series' ? 'series' : 'movie';
   const GENRE_PREVIEW = 10;
   const COUNTRY_PREVIEW = 8;
   const currentYear = new Date().getFullYear();
@@ -81,7 +82,7 @@ export default function Browse() {
 
   // Skip only the on-mount fetch when the loader already seeded results; every
   // later filter change still refetches through the normal client path.
-  const skipInitialFetch = useRef(seeded && currentPage === 1);
+  const skipInitialFetch = useRef(seeded && currentPage === 1 && activeTab === (loaderData?.contentType || 'movie'));
 
   useEffect(() => {
     setError(null);
@@ -90,7 +91,7 @@ export default function Browse() {
       return;
     }
     fetchFilms();
-  }, [selectedGenres, selectedCountries, selectedPlatform, selectedYear, selectedRatings, language, sortBy, debouncedSearchQuery, currentPage]);
+  }, [activeTab, selectedGenres, selectedCountries, selectedPlatform, selectedYear, selectedRatings, language, sortBy, debouncedSearchQuery, currentPage]);
 
   const fetchGenres = async () => {
     try {
@@ -112,19 +113,21 @@ export default function Browse() {
   const fetchFilms = async () => {
     setLoading(true);
     try {
-      let query = supabase.from('films').select(`
+      const baseFields = `
         id, slug, title, poster_url, backdrop_url, year, language, genres,
         runtime_minutes, view_count, average_rating, liked_percent, languages, audience_rating, tmdb_rating, nfvcb_rating, synopsis, tagline,
         release_type, streaming_links, source, youtube_watch_url,
+        season_count, episode_count, content_type, series_id, episode_number`;
+
+      let query = supabase.from('films').select(`
+        ${baseFields},
         film_genres!left(genres(name)),
         film_countries!left(countries(name))
       `, { count: 'exact' });
 
       if (selectedGenres.length > 0 && selectedCountries.length > 0) {
          query = supabase.from('films').select(`
-          id, slug, title, poster_url, backdrop_url, year, language, genres,
-          runtime_minutes, view_count, average_rating, liked_percent, languages, audience_rating, tmdb_rating, nfvcb_rating, synopsis, tagline,
-          release_type, streaming_links, source, youtube_watch_url,
+          ${baseFields},
           film_genres!inner(genres!inner(name)),
           film_countries!inner(countries!inner(name))
         `, { count: 'exact' });
@@ -132,18 +135,14 @@ export default function Browse() {
         query = query.in('film_countries.countries.name', selectedCountries);
       } else if (selectedGenres.length > 0) {
         query = supabase.from('films').select(`
-          id, slug, title, poster_url, backdrop_url, year, language, genres,
-          runtime_minutes, view_count, average_rating, liked_percent, languages, audience_rating, tmdb_rating, nfvcb_rating, synopsis, tagline,
-          release_type, streaming_links, source, youtube_watch_url,
+          ${baseFields},
           film_genres!inner(genres!inner(name)),
           film_countries!left(countries(name))
         `, { count: 'exact' });
         query = query.in('film_genres.genres.name', selectedGenres);
       } else if (selectedCountries.length > 0) {
         query = supabase.from('films').select(`
-          id, slug, title, poster_url, backdrop_url, year, language, genres,
-          runtime_minutes, view_count, average_rating, liked_percent, languages, audience_rating, tmdb_rating, nfvcb_rating, synopsis, tagline,
-          release_type, streaming_links, source, youtube_watch_url,
+          ${baseFields},
           film_genres!left(genres(name)),
           film_countries!inner(countries!inner(name))
         `, { count: 'exact' });
@@ -151,6 +150,9 @@ export default function Browse() {
       }
 
       query = query.eq('content_type', activeTab);
+      if (activeTab === 'series') {
+        query = query.is('series_id', null);
+      }
 
       if (debouncedSearchQuery.trim()) {
         query = query.ilike('title', `%${debouncedSearchQuery.trim()}%`);
@@ -204,6 +206,24 @@ export default function Browse() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleTypeSwitch = (nextType) => {
+    if (nextType === activeTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('page');
+    if (nextType === 'series') {
+      next.set('type', 'series');
+      if (!searchParams.get('sort') && sortBy === 'views') {
+        setSortBy('newest');
+      }
+    } else {
+      next.delete('type');
+      if (!searchParams.get('sort') && sortBy === 'newest') {
+        setSortBy('views');
+      }
+    }
+    setSearchParams(next);
   };
 
   const resetPage = () => {
@@ -291,12 +311,16 @@ export default function Browse() {
   const totalPages = Math.max(1, Math.ceil((totalCount || films.length) / PAGE_SIZE));
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen bg-bg overflow-x-clip">
       <PageHeader
-        icon="solar:clapperboard-play-bold"
+        icon={activeTab === 'series' ? 'solar:tv-bold' : 'solar:clapperboard-play-bold'}
         eyebrow="Browse"
-        title="Movies"
-        description="Explore the complete collection of Nollywood movies, from digital premieres to theatrical blockbusters."
+        title={activeTab === 'series' ? 'TV Shows' : 'Movies'}
+        description={
+          activeTab === 'series'
+            ? 'Explore Nollywood TV series, web shows, and episodic dramas across streaming and broadcast.'
+            : 'Explore the complete collection of Nollywood movies, from digital premieres to theatrical blockbusters.'
+        }
         count={totalCount > 0 ? totalCount : films.length}
         countLabel={totalCount > 0 ? 'titles in catalogue' : 'titles in view'}
         actions={
@@ -307,14 +331,16 @@ export default function Browse() {
               onClick={() => setIsMobileFiltersOpen(!isMobileFiltersOpen)}
             >
               <Icon icon="solar:filter-bold-duotone" width="16" className="text-brand" />
-              <span>{isMobileFiltersOpen ? 'Hide Filters' : 'Filter Movies'}</span>
+              <span>{isMobileFiltersOpen ? 'Hide Filters' : 'Filter Titles'}</span>
             </button>
 
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-surface/90 backdrop-blur-md p-4 sm:p-5 shadow-lg max-w-md w-full">
               <div className="space-y-1 pr-2">
                 <div className="flex items-center gap-2">
                   <span className="flex h-2 w-2 rounded-full bg-brand animate-pulse" />
-                  <p className="text-text-primary text-xs sm:text-sm font-bold">Know a missing movie?</p>
+                  <p className="text-text-primary text-xs sm:text-sm font-bold">
+                    {activeTab === 'series' ? 'Know a missing series?' : 'Know a missing movie?'}
+                  </p>
                 </div>
                 <p className="text-text-muted text-[11px] sm:text-xs">Add title details, cast credits, or streaming links.</p>
               </div>
@@ -323,7 +349,7 @@ export default function Browse() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-[10px] sm:text-xs font-black uppercase tracking-wider text-white transition-all hover:opacity-90 active:scale-95 shadow-md shadow-brand/20 whitespace-nowrap flex-shrink-0"
               >
                 <Icon icon="solar:clapperboard-add-bold" width="15" />
-                <span>Submit Movie</span>
+                <span>{activeTab === 'series' ? 'Submit Show' : 'Submit Movie'}</span>
               </Link>
             </div>
           </div>
@@ -332,10 +358,46 @@ export default function Browse() {
 
       <div className="max-w-7xl mx-auto border-x border-border min-h-screen">
         {/* Streamlined Top Horizontal Filter Bar */}
-        <div className="border-b border-border bg-surface-2/10 px-4 sm:px-6 lg:px-8 py-4 space-y-3">
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div className="border-b border-border bg-surface-2/10 px-3.5 sm:px-6 lg:px-8 py-3.5 sm:py-4 space-y-3">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
+            {/* Movies / TV Shows Switch */}
+            <div
+              role="tablist"
+              aria-label="Content type"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:justify-start h-10 p-1 rounded-xl bg-surface border border-border shadow-sm shrink-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'movie'}
+                onClick={() => handleTypeSwitch('movie')}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'movie'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Icon icon="solar:clapperboard-play-bold" className="text-sm" />
+                <span>Movies</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'series'}
+                onClick={() => handleTypeSwitch('series')}
+                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'series'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Icon icon="solar:tv-bold" className="text-sm" />
+                <span>TV Shows</span>
+              </button>
+            </div>
+
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <div className="col-span-2 sm:col-span-1 relative flex-1 min-w-0 sm:min-w-[200px] sm:max-w-xs">
               <Icon icon="solar:magnifer-linear" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted text-base pointer-events-none" />
               <input
                 type="text"
@@ -344,7 +406,7 @@ export default function Browse() {
                   resetPage();
                   setSearchQuery(e.target.value);
                 }}
-                placeholder="Search movies..."
+                placeholder={activeTab === 'series' ? 'Search TV shows...' : 'Search movies...'}
                 className="w-full h-10 bg-surface border border-border text-text-primary rounded-xl pl-9 pr-8 text-xs focus:border-brand focus:outline-none transition-all shadow-sm"
               />
               {searchQuery && (

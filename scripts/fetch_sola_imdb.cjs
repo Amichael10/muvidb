@@ -13,7 +13,7 @@ async function scrape(url) {
     const k = keys[(keyIdx++) % keys.length];
     try {
       console.log(`Scraping ${url} with key ...${k.slice(-6)}`);
-      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      const res = await fetch('https://api.firecrawl.dev/v2/scrape', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + k, 'Content-Type': 'application/json' },
         body: JSON.stringify({

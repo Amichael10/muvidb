@@ -15,6 +15,20 @@ export default function ClaimCompany() {
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState(null);
+  const [createMode, setCreateMode] = useState(false);
+  const [newCompany, setNewCompany] = useState({
+    name: '',
+    company_type: 'Production Company',
+    headquarters: 'Lagos, Nigeria',
+    website: '',
+    founded_year: '',
+    logo_url: '',
+    banner_url: '',
+    contact_email: '',
+    instagram_url: '',
+    booking_url: '',
+    description: '',
+  });
 
   // Verification method: 'work_email' vs 'instagram_dm'
   const [verificationMethod, setVerificationMethod] = useState('work_email');
@@ -87,8 +101,12 @@ export default function ClaimCompany() {
       return;
     }
 
-    if (!selectedCompany) {
-      toast.error('Please select a company to claim');
+    if (!createMode && !selectedCompany) {
+      toast.error('Please select a company or register a new one');
+      return;
+    }
+    if (createMode && !newCompany.name.trim()) {
+      toast.error('Please enter your company or institution name');
       return;
     }
 
@@ -119,7 +137,8 @@ export default function ClaimCompany() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          companyId: selectedCompany.id,
+          companyId: createMode ? null : selectedCompany.id,
+          newCompany: createMode ? newCompany : null,
           officialRole: officialRole.trim(),
           verificationMethod,
           workEmail: workEmail.trim(),
@@ -410,11 +429,156 @@ export default function ClaimCompany() {
               
               {/* 1. Target Studio Selection */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-text-primary mb-2">
-                  1. Select Production Studio or Agency <span className="text-brand">*</span>
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-primary">
+                    1. Select Production Studio, Agency, or Academy <span className="text-brand">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMode((v) => !v);
+                      setSelectedCompany(null);
+                      setSearchResults([]);
+                    }}
+                    className="text-xs font-bold text-brand hover:underline"
+                  >
+                    {createMode ? '← Search existing directory instead' : "+ Can't find it? Register & Claim New Company"}
+                  </button>
+                </div>
 
-                {selectedCompany ? (
+                {createMode ? (
+                  <div className="space-y-3 rounded-xl border border-brand/30 bg-surface-2/60 p-4 text-xs">
+                    <p className="text-[11px] font-bold text-brand uppercase tracking-wider">New Company / Institution Details</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Company / Institution Name *</label>
+                        <input
+                          type="text"
+                          required
+                          value={newCompany.name}
+                          onChange={(e) => setNewCompany({ ...newCompany, name: e.target.value })}
+                          placeholder="e.g. Eko Horizon Studios"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Classification</label>
+                        <select
+                          value={newCompany.company_type}
+                          onChange={(e) => setNewCompany({ ...newCompany, company_type: e.target.value })}
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        >
+                          <option value="Production Company">Production Company</option>
+                          <option value="Film Academy / Institute">Film Academy / Institute</option>
+                          <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
+                          <option value="Talent Agency">Talent Agency / Management</option>
+                          <option value="Distributor">Distributor / Studio</option>
+                          <option value="Post-Production">Post-Production &amp; VFX</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Headquarters / City</label>
+                        <input
+                          type="text"
+                          value={newCompany.headquarters}
+                          onChange={(e) => setNewCompany({ ...newCompany, headquarters: e.target.value })}
+                          placeholder="Lagos, Nigeria"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Official Website</label>
+                        <input
+                          type="url"
+                          value={newCompany.website}
+                          onChange={(e) => setNewCompany({ ...newCompany, website: e.target.value })}
+                          placeholder="https://yourstudio.com"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Founded Year</label>
+                        <input
+                          type="number"
+                          min="1900"
+                          max={new Date().getFullYear()}
+                          value={newCompany.founded_year}
+                          onChange={(e) => setNewCompany({ ...newCompany, founded_year: e.target.value })}
+                          placeholder="e.g. 2018"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Contact / Admissions Email</label>
+                        <input
+                          type="email"
+                          value={newCompany.contact_email}
+                          onChange={(e) => setNewCompany({ ...newCompany, contact_email: e.target.value })}
+                          placeholder="info@..."
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Logo Image URL</label>
+                        <input
+                          type="url"
+                          value={newCompany.logo_url}
+                          onChange={(e) => setNewCompany({ ...newCompany, logo_url: e.target.value })}
+                          placeholder="https://.../logo.png"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Banner / Cover URL</label>
+                        <input
+                          type="url"
+                          value={newCompany.banner_url}
+                          onChange={(e) => setNewCompany({ ...newCompany, banner_url: e.target.value })}
+                          placeholder="https://.../banner.jpg"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Instagram URL</label>
+                        <input
+                          type="url"
+                          value={newCompany.instagram_url}
+                          onChange={(e) => setNewCompany({ ...newCompany, instagram_url: e.target.value })}
+                          placeholder="https://instagram.com/..."
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">Admissions / Booking URL</label>
+                        <input
+                          type="url"
+                          value={newCompany.booking_url}
+                          onChange={(e) => setNewCompany({ ...newCompany, booking_url: e.target.value })}
+                          placeholder="https://.../apply"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Short Overview</label>
+                      <textarea
+                        rows={2}
+                        value={newCompany.description}
+                        onChange={(e) => setNewCompany({ ...newCompany, description: e.target.value })}
+                        placeholder="Briefly describe your studio, agency, or academy..."
+                        className="w-full bg-surface border border-border rounded-xl p-2.5 text-text-primary focus:outline-none focus:border-brand resize-none"
+                      />
+                    </div>
+                  </div>
+                ) : selectedCompany ? (
                   <div className="flex items-center justify-between p-4 bg-surface-2 border border-brand/40 rounded-xl">
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-12 h-12 rounded-xl bg-black/40 border border-border overflow-hidden shrink-0 flex items-center justify-center">
@@ -684,7 +848,7 @@ export default function ClaimCompany() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submitting || !selectedCompany || !confirmed}
+                disabled={submitting || (!selectedCompany && (!createMode || !newCompany.name.trim())) || !confirmed}
                 className="w-full bg-brand text-white font-black py-4 px-6 rounded-xl text-xs uppercase tracking-wider transition hover:bg-brand/90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-brand/20 cursor-pointer"
               >
                 {submitting ? (

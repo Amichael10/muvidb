@@ -109,8 +109,8 @@ export default function HomeStreamingHub({
     activeTab === 'all' ? 'Browse Full Catalogue' : `All on ${activeTabMeta?.name || 'Platform'}`;
 
   return (
-    <section className="py-10 md:py-12 border-b border-hairline bg-surface/35">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <section className="py-6 sm:py-8 md:py-10 border-b border-hairline bg-surface/35">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1">
@@ -175,9 +175,9 @@ export default function HomeStreamingHub({
 
         {/* Unified Decision Cards (Mobile App Swipe Carousel & Desktop Grid) */}
         {isLoading && activeFilms.length === 0 ? (
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 sm:gap-5 pb-3 -mx-4 px-4 scrollbar-none sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:mx-0 sm:px-0 sm:overflow-visible">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-5 pb-2 -mx-3.5 px-3.5 scrollbar-none sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:mx-0 sm:px-0 sm:overflow-visible">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="space-y-2 animate-pulse w-[52vw] sm:w-auto shrink-0 snap-start">
+              <div key={i} className="space-y-2 animate-pulse w-[40vw] sm:w-auto shrink-0 snap-start">
                 <div className="aspect-[2/3] w-full rounded-xl bg-surface-2" />
                 <div className="h-3.5 w-3/4 rounded bg-surface-2" />
                 <div className="h-3 w-1/2 rounded bg-surface-2" />
@@ -196,11 +196,11 @@ export default function HomeStreamingHub({
           </div>
         ) : (
           <>
-            <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 sm:gap-5 pb-3 -mx-4 px-4 scrollbar-none sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:mx-0 sm:px-0 sm:overflow-visible">
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-2.5 sm:gap-5 pb-2 -mx-3.5 px-3.5 scrollbar-none sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:mx-0 sm:px-0 sm:overflow-visible">
               {activeFilms.map((film) => (
                 <div
                   key={film.id}
-                  className="w-[52vw] sm:w-auto shrink-0 snap-start select-none"
+                  className="w-[40vw] sm:w-auto shrink-0 snap-start select-none"
                 >
                   <FilmCard
                     film={film}

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1080, height=1920">
+    <title>MuviDB Product Announcement</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+        :root {
+            --white: #FFFFFF;
+            --obsidian: #080A0D;
+            --orange: #FF5A1F;
+            --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        * { box-sizing: border-box; }
+        body, html {
+            margin: 0; padding: 0;
+            width: 1080px; height: 1920px;
+            background: var(--obsidian);
+            overflow: hidden;
+            font-family: var(--font);
+            -webkit-font-smoothing: antialiased;
+        }
+        #root {
+            width: 1080px; height: 1920px;
+            position: relative;
+            background: var(--obsidian);
+        }
+        .clip {
+            position: absolute;
+            top: 0; left: 0;
+            width: 1080px; height: 1920px;
+            overflow: hidden;
+        }
+        .scene-inner {
+            width: 100%; height: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        /* Typography */
+        .headline {
+            font-size: 110px;
+            font-weight: 900;
+            letter-spacing: -0.04em;
+            line-height: 1.0;
+            margin: 0;
+            text-transform: uppercase;
+        }
+        .sub-headline {
+            font-size: 48px;
+            font-weight: 400;
+            letter-spacing: -0.02em;
+            margin-top: 20px;
+        }
+        /* Components */
+        .white-bg { background: var(--white); color: var(--obsidian); }
+        .dark-bg { background: var(--obsidian); color: var(--white); }
+        
+        .orange-bar {
+            width: 120px;
+            height: 12px;
+            background: var(--orange);
+            margin-bottom: 40px;
+        }
+
+        .bezier-container {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 200px;
+            transform: translateY(-50%);
+        }
+
+        .card-carousel {
+            display: flex;
+            gap: 40px;
+            width: 2000px;
+        }
+        .card {
+            width: 500px;
+            height: 700px;
+            background: #121418;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 24px;
+            padding: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+        .card-title { font-size: 42px; font-weight: 700; color: var(--white); margin-bottom: 10px; }
+        .card-tag { font-size: 24px; color: var(--orange); font-weight: 600; text-transform: uppercase; }
+
+        .ui-mockup {
+            width: 800px;
+            height: 500px;
+            background: var(--white);
+            border-radius: 16px;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.2);
+            padding: 40px;
+            position: relative;
+        }
+        .cursor {
+            display: inline-block;
+            width: 4px;
+            height: 48px;
+            background: var(--orange);
+            vertical-align: middle;
+            margin-left: 4px;
+        }
+        .type-text {
+            font-size: 48px;
+            font-weight: 600;
+            color: var(--obsidian);
+        }
+
+        .pill-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            width: 900px;
+        }
+        .pill {
+            padding: 20px 40px;
+            border: 2px solid var(--orange);
+            border-radius: 100px;
+            color: var(--orange);
+            font-size: 32px;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="24" data-width="1080" data-height="1920">
+        
+        <!-- Scene 1: Intro (0-4s) -->
+        <div id="s1" class="clip dark-bg" data-start="0" data-duration="4" data-track-index="0">
+            <div class="scene-inner" id="s1-inner">
+                <div class="orange-bar" id="s1-bar"></div>
+                <h1 class="headline" id="s1-t1">Introducing</h1>
+                <h1 class="headline" style="color: var(--orange);" id="s1-t2">MuviDB</h1>
+            </div>
+        </div>
+
+        <!-- Scene 2: The Database (4-8s) -->
+        <div id="s2" class="clip white-bg" data-start="4" data-duration="4" data-track-index="0">
+            <div class="scene-inner" id="s2-inner">
+                <div class="ui-mockup" id="s2-ui">
+                    <div style="font-size: 20px; color: #888; margin-bottom: 20px;">Search African Cinema...</div>
+                    <div class="type-text"><span id="s2-typing"></span><span class="cursor" id="s2-cursor"></span></div>
+                    <div style="margin-top: 60px; height: 2px; width: 100%; background: #eee;"></div>
+                    <div style="margin-top: 30px; display: flex; gap: 20px;">
+                        <div style="width: 120px; height: 160px; background: #f0f0f0; border-radius: 8px;"></div>
+                        <div style="width: 120px; height: 160px; background: #f0f0f0; border-radius: 8px;"></div>
+                        <div style="width: 120px; height: 160px; background: #f0f0f0; border-radius: 8px;"></div>
+                    </div>
+                </div>
+                <h2 class="sub-headline" style="color: var(--obsidian); font-weight: 800; margin-top: 60px;" id="s2-label">AFRICA'S FILM ENGINE</h2>
+            </div>
+        </div>
+
+        <!-- Scene 3: Features Carousel (8-14s) -->
+        <div id="s3" class="clip dark-bg" data-start="8" data-duration="6" data-track-index="0">
+            <div class="scene-inner" id="s3-inner">
+                <div class="card-carousel" id="s3-carousel">
+                    <div class="card">
+                        <div class="card-tag">Database</div>
+                        <div class="card-title">10,000+ Titles</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-tag">Talent</div>
+                        <div class="card-title">Verified Profiles</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-tag">Cinema</div>
+                        <div class="card-title">Showtimes & Maps</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-tag">Stage</div>
+                        <div class="card-title">Theatre Listings</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 4: Capability Pills (14-19s) -->
+        <div id="s4" class="clip white-bg" data-start="14" data-duration="5" data-track-index="0">
+            <div class="scene-inner" id="s4-inner">
+                <div class="pill-container">
+                    <div class="pill" id="p1">PRODUCTION</div>
+                    <div class="pill" id="p2">CASTING</div>
+                    <div class="pill" id="p3">DISTRIBUTION</div>
+                    <div class="pill" id="p4">ARCHIVING</div>
+                    <div class="pill" id="p5">ANALYTICS</div>
+                </div>
+                <div id="s4-line" style="height: 4px; background: var(--orange); width: 0%; margin-top: 60px;"></div>
+            </div>
+        </div>
+
+        <!-- Scene 5: Outro (19-24s) -->
+        <div id="s5" class="clip dark-bg" data-start="19" data-duration="5" data-track-index="0">
+            <div class="scene-inner" id="s5-inner">
+                <svg width="200" height="200" viewBox="0 0 100 100" id="s5-logo">
+                    <rect x="20" y="20" width="60" height="60" fill="none" stroke="#FF5A1F" stroke-width="8"/>
+                    <path d="M40 35 L65 50 L40 65 Z" fill="#FF5A1F"/>
+                </svg>
+                <h1 class="headline" style="font-size: 80px; margin-top: 40px;" id="s5-url">muvidb.com</h1>
+                <div style="color: rgba(255,255,255,0.5); font-size: 24px; margin-top: 20px; letter-spacing: 0.2em;" id="s5-sub">THE NEW STANDARD</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const tl = gsap.timeline({ paused: true });
+
+        // Global Settings
+        gsap.set(".clip", { opacity: 0 });
+        
+        // --- SCENE 1: INTRO (0-4s) ---
+        tl.to("#s1", { opacity: 1, duration: 0.1 }, 0);
+        tl.from("#s1-bar", { scaleX: 0, transformOrigin: "left center", duration: 0.8, ease: "expo.out" }, 0.5);
+        tl.from("#s1-t1", { y: 100, opacity: 0, duration: 1, ease: "power4.out" }, 0.7);
+        tl.from("#s1-t2", { y: 100, opacity: 0, duration: 1, ease: "power4.out" }, 0.9);
+        tl.to("#s1-inner", { y: -100, opacity: 0, duration: 0.8, ease: "power3.in" }, 3.2);
+
+        // --- SCENE 2: THE DATABASE (4-8s) ---
+        tl.to("#s2", { opacity: 1, duration: 0.1 }, 4);
+        tl.from("#s2-ui", { scale: 0.8, opacity: 0, y: 100, duration: 1.2, ease: "expo.out" }, 4.2);
+        
+        // Typing effect
+        const searchTerms = "Nollywood Classics";
+        searchTerms.split("").forEach((char, i) => {
+            tl.to("#s2-typing", { 
+                text: searchTerms.substring(0, i + 1), 
+                duration: 0.05 
+            }, 4.8 + (i * 0.05));
+        });
+        tl.to("#s2-cursor", { opacity: 0, repeat: 5, yoyo: true, duration: 0.3 }, 4.8);
+        tl.from("#s2-label", { opacity: 0, y: 20, duration: 0.8 }, 6.0);
+        tl.to("#s2-inner", { scale: 1.1, opacity: 0, duration: 0.8, ease: "power3.in" }, 7.2);
+
+        // --- SCENE 3: CAROUSEL (8-14s) ---
+        tl.to("#s3", { opacity: 1, duration: 0.1 }, 8);
+        tl.from("#s3-carousel", { x: 1080, duration: 1.5, ease: "power4.out" }, 8.2);
+        tl.to("#s3-carousel", { x: -1000, duration: 4, ease: "none" }, 9.7);
+        tl.to("#s3-inner", { opacity: 0, duration: 0.6 }, 13.4);
+
+        // --- SCENE 4: PILLS (14-19s) ---
+        tl.to("#s4", { opacity: 1, duration: 0.1 }, 14);
+        const pills = ["#p1", "#p2", "#p3", "#p4", "#p5"];
+        pills.forEach((p, i) => {
+            tl.from(p, { scale: 0, opacity: 0, duration: 0.6, ease: "back.out(1.7)" }, 14.2 + (i * 0.15));
+        });
+        tl.to("#s4-line", { width: "80%", duration: 2, ease: "power2.inOut" }, 15.5);
+        tl.to("#s4-inner", { y: 100, opacity: 0, duration: 0.8, ease: "power3.in" }, 18.2);
+
+        // --- SCENE 5: OUTRO (19-24s) ---
+        tl.to("#s5", { opacity: 1, duration: 0.1 }, 19);
+        tl.from("#s5-logo", { rotation: -90, scale: 0, opacity: 0, duration: 1.2, ease: "expo.out" }, 19.5);
+        tl.from("#s5-url", { y: 50, opacity: 0, duration: 1, ease: "power4.out" }, 20.2);
+        tl.from("#s5-sub", { opacity: 0, duration: 1 }, 21.0);
+        
+        // Final Wipe
+        tl.to("#s5-inner", { scale: 0.9, opacity: 0, duration: 1, ease: "power4.in" }, 23.0);
+
+        // HyperFrames Registration
+        window.__timelines = window.__timelines || {};
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+    </script>
+</body>
+</html>

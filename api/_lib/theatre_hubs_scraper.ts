@@ -26,7 +26,7 @@ async function fcFetch(endpoint: string, body: Record<string, unknown>): Promise
   for (let attempt = 0; attempt < keys.length; attempt++) {
     const key = keys[fcKeyIdx % keys.length];
     try {
-      const res = await fetch(`https://api.firecrawl.dev/v1/${endpoint}`, {
+      const res = await fetch(`https://api.firecrawl.dev/v2/${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -567,7 +567,7 @@ export async function scrapeTixAfricaTheatre(): Promise<DiscoveredPlay[]> {
       limit: 10,
     });
 
-    const items = data?.data || [];
+    const items = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
     for (const item of items) {
       const url: string = item.url || '';
       const rawTitle: string = item.title || '';
@@ -840,7 +840,7 @@ export async function scrapeNairaboxTheatre(): Promise<DiscoveredPlay[]> {
       limit: 6,
     });
 
-    const items = data?.data || [];
+    const items = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
     for (const item of items) {
       const url: string = item.url || '';
       const rawTitle: string = item.title || '';
@@ -874,6 +874,81 @@ export async function scrapeNairaboxTheatre(): Promise<DiscoveredPlay[]> {
   return results;
 }
 
+export async function scrapeUseSwitchTheatre(): Promise<DiscoveredPlay[]> {
+  console.log('[theatre_hubs] Scraping UseSwitch theatre events & exact ticket sales...');
+  const discovered: DiscoveredPlay[] = [];
+
+  try {
+    const res = await fetch('https://www.useswitch.net/events?category=theatre', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+
+    // UseSwitch embeds Next.js RSC flight chunks with escaped JSON containing events & ticketTypes
+    const unescaped = html.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    const eventMatches = [
+      ...unescaped.matchAll(
+        /"slug":"([^"]+)","title":"([^"]+)"[\s\S]{0,1200}?"ticketTypes":(\[[^\]]*\])/g
+      ),
+    ];
+
+    const seen = new Set<string>();
+    for (const m of eventMatches) {
+      const evSlug = m[1];
+      const title = m[2].trim();
+      if (!title || seen.has(evSlug)) continue;
+      seen.add(evSlug);
+
+      let ticketTypes: any[] = [];
+      try {
+        ticketTypes = JSON.parse(m[3]);
+      } catch {
+        ticketTypes = [];
+      }
+
+      let ticketsSold = 0;
+      let grossNgn = 0;
+      const tierBreakdown = ticketTypes.map((t) => {
+        const priceNgn = Number(t.price || 0) / 100;
+        const sold = Number(t.sold || 0);
+        const qty = Number(t.quantity || 0);
+        ticketsSold += sold;
+        grossNgn += sold * priceNgn;
+        return {
+          tier: String(t.name || 'Ticket').trim(),
+          price: priceNgn,
+          currency: t.currency || 'NGN',
+          quantity: qty,
+          sold,
+          gross_revenue: sold * priceNgn,
+        };
+      });
+
+      discovered.push({
+        title,
+        slug: slugify(title),
+        country: 'Nigeria',
+        city: 'Lagos',
+        ticket_url: `https://www.useswitch.net/events/${evSlug}`,
+        source_url: `https://www.useswitch.net/events/${evSlug}`,
+        source_platform: 'useswitch',
+        ticket_tiers: tierBreakdown.map((b) => `${b.tier} ₦${b.price.toLocaleString()}`).join(' · '),
+        tickets_sold: ticketsSold,
+        gross_revenue: grossNgn,
+        box_office_currency: 'NGN',
+      });
+    }
+  } catch (err: any) {
+    console.error('[theatre_hubs] UseSwitch scraper error:', err?.message || err);
+  }
+
+  return discovered;
+}
+
 // ── MASTER SYNC & RECONCILIATION ─────────────────────────────────────────────
 export async function syncAllTheatricalHubs(): Promise<{
   total_discovered: number;
@@ -885,18 +960,20 @@ export async function syncAllTheatricalHubs(): Promise<{
     muson: number;
     anthill: number;
     nairabox: number;
+    useswitch: number;
   };
   discovered_titles: string[];
 }> {
-  console.log('[theatre_hubs] Starting multi-hub theatrical scrape (Ariiya, Tix, MUSON, Anthill, Nairabox)...');
+  console.log('[theatre_hubs] Starting multi-hub theatrical scrape (Ariiya, Tix, MUSON, Anthill, Nairabox, UseSwitch)...');
 
   // Run all hub scrapers with individual error boundaries
-  const [ariiyaPlays, tixPlays, musonPlays, anthillPlays, nairaboxPlays] = await Promise.all([
+  const [ariiyaPlays, tixPlays, musonPlays, anthillPlays, nairaboxPlays, useswitchPlays] = await Promise.all([
     scrapeAriiyaTheatre().catch(() => []),
     scrapeTixAfricaTheatre().catch(() => []),
     scrapeMusonTheatre().catch(() => []),
     scrapeAnthillTheatre().catch(() => []),
     scrapeNairaboxTheatre().catch(() => []),
+    scrapeUseSwitchTheatre().catch(() => []),
   ]);
 
   const allDiscovered = [
@@ -905,6 +982,7 @@ export async function syncAllTheatricalHubs(): Promise<{
     ...musonPlays,
     ...anthillPlays,
     ...nairaboxPlays,
+    ...useswitchPlays,
   ];
 
   let newPlaysCreated = 0;
@@ -1117,6 +1195,7 @@ export async function syncAllTheatricalHubs(): Promise<{
       muson: musonPlays.length,
       anthill: anthillPlays.length,
       nairabox: nairaboxPlays.length,
+      useswitch: useswitchPlays.length,
     },
     discovered_titles: Array.from(new Set(discoveredTitles)),
   };

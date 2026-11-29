@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MuviDB - Africa's Film Database</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <style>
+    :root {
+      --orange: #FF5A1F;
+      --obsidian: #080A0D;
+      --white: #FFFFFF;
+      --whatsapp: #25D366;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html {
+      width: 1080px;
+      height: 1920px;
+      background: var(--obsidian);
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+    }
+    .clip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .scene-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 84px;
+      text-align: center;
+    }
+    .headline {
+      font-family: 'Libre Franklin', sans-serif;
+      font-weight: 900;
+      font-size: 110px;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      margin-top: 60px;
+    }
+    .subhead {
+      font-size: 38px;
+      font-weight: 500;
+      margin-top: 30px;
+      color: rgba(255,255,255,0.7);
+    }
+    /* UI Cards */
+    .card {
+      background: var(--white);
+      border-radius: 40px;
+      width: 912px;
+      padding: 60px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+      text-align: left;
+      color: var(--obsidian);
+    }
+    .card-label {
+      font-size: 24px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--orange);
+      margin-bottom: 20px;
+      letter-spacing: 0.1em;
+    }
+    .card-title {
+      font-family: 'Libre Franklin', sans-serif;
+      font-weight: 800;
+      font-size: 64px;
+      margin-bottom: 40px;
+    }
+    .wa-button {
+      background: var(--whatsapp);
+      color: white;
+      padding: 30px 50px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+    .search-bar {
+      width: 100%;
+      height: 100px;
+      background: #F2F4F7;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      padding: 0 40px;
+      font-size: 36px;
+      color: #667085;
+      margin-bottom: 40px;
+    }
+    .cursor {
+      width: 4px;
+      height: 48px;
+      background: var(--orange);
+      margin-left: 4px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 20px;
+      font-weight: 700;
+      background: #E5E7EB;
+      margin-right: 12px;
+    }
+    .badge-orange { background: var(--orange); color: white; }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="24" data-width="1080" data-height="1920">
+    
+    <!-- BEAT 1: HOOK (0-3.5s) -->
+    <div id="scene-1" class="clip" data-start="0" data-duration="4" data-track-index="0">
+      <div class="scene-inner" style="background: var(--white);">
+        <img src="./assets/brand/logo-dark.svg" alt="MuviDB" style="height: 54px; width: auto; margin-bottom: 80px;" />
+        <h1 class="headline" style="color: var(--obsidian);">STOP MISSING<br/>NOLLYWOOD<br/><span style="color: var(--orange);">RELEASES.</span></h1>
+      </div>
+    </div>
+
+    <!-- BEAT 2: FEATURE REVEAL (3.5-7.5s) -->
+    <div id="scene-2" class="clip" data-start="4" data-duration="4" data-track-index="0">
+      <div class="scene-inner" style="background: var(--obsidian);">
+        <div class="card-label">Introducing</div>
+        <h1 class="headline" style="color: var(--white);">TRACK ANY<br/>ACTOR.</h1>
+        <div class="subhead">Instant WhatsApp Alerts</div>
+      </div>
+    </div>
+
+    <!-- BEAT 3: UI INTERACTION (7.5-14s) -->
+    <div id="scene-3" class="clip" data-start="8" data-duration="7" data-track-index="0">
+      <div class="scene-inner" style="background: #F2F4F7;">
+        <div class="card">
+          <div class="card-label">Search Database</div>
+          <div class="search-bar">
+            <span id="search-text"></span><div id="search-cursor" class="cursor"></div>
+          </div>
+          <div id="actor-result" style="display: flex; align-items: center; gap: 30px; opacity: 0;">
+            <img src="./assets/brand/icon.svg" alt="Icon" style="width: 120px; height: 120px; border-radius: 60px; background: #eee;" />
+            <div>
+              <div class="card-title" style="font-size: 48px; margin-bottom: 10px;">Funke Akindele</div>
+              <div style="font-size: 28px; color: #667085;">420+ Credits • Producer</div>
+            </div>
+          </div>
+          <div id="wa-cta" class="wa-button" style="margin-top: 60px; opacity: 0;">
+            Follow on WhatsApp
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 4: REAL WORLD PAYOFF (14-20s) -->
+    <div id="scene-4" class="clip" data-start="15" data-duration="6" data-track-index="0">
+      <div class="scene-inner" style="background: var(--obsidian);">
+        <div class="card" style="border-left: 12px solid var(--whatsapp);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+            <div style="display: flex; align-items: center; gap: 15px;">
+              <img src="./assets/brand/icon.svg" alt="MuviDB" style="width: 44px; height: 44px;" />
+              <span style="font-weight: 700; font-size: 24px;">MuviDB Alerts</span>
+            </div>
+            <span style="color: #667085; font-size: 22px;">Just now</span>
+          </div>
+          <div class="card-title" style="font-size: 42px; margin-bottom: 20px;">New Release: "A Tribe Called Judah"</div>
+          <p style="font-size: 28px; line-height: 1.5; color: #4B5563; margin-bottom: 30px;">
+            Starring <strong>Funke Akindele</strong>. Now showing at <strong>Filmhouse IMAX Lekki</strong>.
+          </p>
+          <div>
+            <span class="badge badge-orange">CINEMA</span>
+            <span class="badge">NOLLYWOOD</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 5: END CARD (20-24s) -->
+    <div id="scene-5" class="clip" data-start="21" data-duration="3" data-track-index="0">
+      <div class="scene-inner" style="background: var(--white);">
+        <img src="./assets/brand/logo-dark.svg" alt="MuviDB" style="height: 80px; width: auto; margin-bottom: 60px;" />
+        <h2 style="font-family: 'Libre Franklin', sans-serif; font-size: 48px; color: var(--obsidian); margin-bottom: 20px;">AFRICA'S FILM DATABASE</h2>
+        <div style="font-size: 54px; font-weight: 900; color: var(--orange); letter-spacing: -0.02em;">muvidb.com</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Scene 1: Hook
+    tl.fromTo("#scene-1 .scene-inner", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.out" }, 0);
+    tl.fromTo("#scene-1 .headline", { y: 100, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "expo.out" }, 0.3);
+    tl.to("#scene-1 .scene-inner", { opacity: 0, duration: 0.5, ease: "power2.in" }, 3.5);
+
+    // Scene 2: Feature
+    tl.fromTo("#scene-2 .scene-inner", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 4);
+    tl.fromTo("#scene-2 .headline", { x: -50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.8, ease: "power4.out" }, 4.3);
+    tl.to("#scene-2 .scene-inner", { opacity: 0, duration: 0.5 }, 7.5);
+
+    // Scene 3: UI Typing & Interaction
+    tl.fromTo("#scene-3 .scene-inner", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 8);
+    tl.fromTo("#scene-3 .card", { y: 100, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "back.out(1.2)" }, 8.3);
+    
+    // Typing Effect
+    const searchText = "Funke Akindele";
+    const searchNode = document.getElementById('search-text');
+    searchText.split('').forEach((char, i) => {
+      tl.to({}, {
+        duration: 0.1,
+        onStart: () => { searchNode.textContent += char; }
+      }, 9 + (i * 0.1));
+    });
+    
+    tl.fromTo("#search-cursor", { opacity: 1 }, { opacity: 0, duration: 0.4, repeat: 10, yoyo: true }, 9);
+    tl.to("#actor-result", { opacity: 1, y: -20, duration: 0.5, ease: "power2.out" }, 11);
+    tl.to("#wa-cta", { opacity: 1, scale: 1.05, duration: 0.4, ease: "back.out" }, 12);
+    tl.to("#wa-cta", { scale: 1, duration: 0.2 }, 12.4);
+    tl.to("#scene-3 .scene-inner", { opacity: 0, duration: 0.5 }, 14.5);
+
+    // Scene 4: Payoff Notification
+    tl.fromTo("#scene-4 .scene-inner", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 15);
+    tl.fromTo("#scene-4 .card", { x: 1080 }, { x: 0, duration: 0.8, ease: "expo.out" }, 15.5);
+    tl.to("#scene-4 .scene-inner", { opacity: 0, duration: 0.5 }, 20.5);
+
+    // Scene 5: End Card
+    tl.fromTo("#scene-5 .scene-inner", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 21);
+    tl.fromTo("#scene-5 img", { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 1, ease: "elastic.out(1, 0.75)" }, 21.5);
+
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = tl;
+    tl.seek(0);
+  </script>
+</body>
+</html>

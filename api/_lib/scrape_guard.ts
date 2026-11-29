@@ -15,8 +15,9 @@ const GOOD_BOT_RE = /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandex|appl
 
 /**
  * Malicious, unauthorized, or aggressive AI dataset scrapers blocked across all IPs.
+ * Includes malformed rotating-proxy bot signatures (e.g. `...Safari/537.36; c`).
  */
-export const BLOCKED_BOT_RE = /sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|cohere-ai|youbot/i;
+export const BLOCKED_BOT_RE = /sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|cohere-ai|youbot|Safari\/537\.36;\s*c\s*$/i;
 
 export function isBlockedUserAgent(ua: string): boolean {
   if (!ua) return false;

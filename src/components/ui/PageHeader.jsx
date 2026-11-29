@@ -49,7 +49,7 @@ export default function PageHeader({
                   <Icon icon={icon} className="text-xl text-brand sm:text-2xl" />
                 </div>
               )}
-              <h1 className="font-['Syne',ui-sans-serif,system-ui] text-4xl font-extrabold tracking-[-0.04em] text-text-primary sm:text-5xl md:text-6xl">
+              <h1 className="font-heading text-3xl font-black tracking-tight text-text-primary sm:text-4xl md:text-5xl">
                 {title}
               </h1>
             </div>
@@ -62,7 +62,7 @@ export default function PageHeader({
 
             {count != null && count > 0 && (
               <p className="mt-4 pl-5 text-xs text-text-muted sm:pl-6">
-                <span className="font-['Syne',ui-sans-serif,system-ui] text-base font-bold tabular-nums text-brand">
+                <span className="font-heading text-base font-black tabular-nums text-brand">
                   {count.toLocaleString()}
                 </span>
                 {' '}

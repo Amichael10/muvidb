@@ -20,6 +20,7 @@ const footerGroups = [
   {
     title: 'Talent & Guilds',
     links: [
+      { label: 'Industry Talents', to: '/talents', badge: 'Pro', badgeColor: 'bg-brand/15 text-brand border-brand/30' },
       { label: 'Actors & Actresses', to: '/people?role=actor' },
       { label: 'Film Directors', to: '/people?role=director' },
       { label: 'Writers & Creators', to: '/people?role=writer' },
@@ -233,9 +234,14 @@ export default function Footer() {
             <div className="space-y-3 max-w-md">
               <Link to="/" className="inline-flex items-center">
                 <img
-                  src={theme === 'light' ? "/images/MuviDB Brand/Wordmark.svg" : "/images/MuviDB Brand/White Wordmark.svg"}
+                  src="/images/MuviDB Brand/Wordmark.svg"
                   alt="MuviDB"
-                  className="h-7 w-auto object-contain"
+                  className="hidden [.light_&]:block h-7 w-auto object-contain"
+                />
+                <img
+                  src="/images/MuviDB Brand/White Wordmark.svg"
+                  alt="MuviDB"
+                  className="block [.light_&]:hidden h-7 w-auto object-contain"
                 />
               </Link>
               <p className="text-xs leading-relaxed text-text-muted">

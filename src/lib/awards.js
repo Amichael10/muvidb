@@ -30,6 +30,7 @@ export const AWARD_LOGOS = {
   FILM_AFRICA: 'https://www.filmafrica.org/wp-content/uploads/2022/02/cropped-favicon_FA-192x192.png',
   ENIFF: 'https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/lovp_63yzwegxh189stcshsa3sdenhv/44f6604b5084463ee722c5fd12fc97cb_1791215847407.png',
   EHA: 'https://ekoheritageawards.com.ng/wp-content/uploads/2021/05/eko-logo.png',
+  AAIFF: 'https://aaiffestival.com/android-chrome-512x512.png',
 };
 
 /**
@@ -37,6 +38,32 @@ export const AWARD_LOGOS = {
  * Enriched with location, categories, entry plans, submission timelines, and official portals.
  */
 export const AWARD_ORGS = [
+  {
+    id: 'AAIFF',
+    label: 'AAIFF',
+    full: 'All Africans Indie Film Festival',
+    tagline: 'Stories · People · Impact — African Stories, Global Conversations',
+    category: 'festival',
+    location: 'Lagos, Nigeria',
+    frequency: 'Annual (November)',
+    founded: 2024,
+    accent: '#C81E1E',
+    about:
+      'The All Africans Indie Film Festival (AAIFF) is a Nigerian-rooted pan-African platform celebrating independent cinema across Africa and the diaspora. Held in partnership with The Brixton Film Festival and endorsed by the Lagos State Film and Video Censors Board (LSFVCB), AAIFF champions emerging African storytelling, SDG impact cinema, student filmmaking, animation, and documentaries.',
+    when: 'Held annually in November at Silverbird Galleria, Victoria Island, Lagos.',
+    submissions:
+      'Open to independent feature films, short films, documentaries, student films, animation, and SDG/social-impact stories via the official AAIFF portal and FilmFreeway.',
+    entryPlan: {
+      fees: 'Standard / Student festival submissions',
+      eligibility: 'African and diaspora filmmakers as well as international indie collaborations.',
+      formats: 'Features, shorts, documentaries, animation, and student films.',
+      categoriesCount: '9 Competitive Award Categories',
+      platform: 'AAIFF Official Portal & FilmFreeway',
+    },
+    submitUrl: 'https://aaiffestival.com/',
+    submitLabel: 'AAIFF Official Portal',
+    tags: ['Lagos', 'Indie', 'Pan-African', 'SDG', 'Short Film', 'Documentary', 'Student Film'],
+  },
   {
     id: 'EHA',
     label: 'EHA',

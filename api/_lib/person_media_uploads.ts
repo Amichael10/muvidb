@@ -54,14 +54,14 @@ async function findPendingUpload(value: string) {
   return data;
 }
 
-export async function resolveMediaSubmissionUrl(value: string, userId: string, personId: string, isAdmin: boolean, approve: boolean, expectedType?: string) {
+export async function resolveMediaSubmissionUrl(value: string, userId: string, personId: string, canPublish: boolean, approve: boolean, expectedType?: string) {
   if (!value || value.length > 4096) throw mediaError('Invalid media URL');
   const upload = await findPendingUpload(value);
   if (!upload) return value;
-  if (upload.person_id !== personId || (!isAdmin && upload.uploaded_by !== userId)) throw mediaError('Upload access denied', 403);
+  if (upload.person_id !== personId || (!canPublish && upload.uploaded_by !== userId)) throw mediaError('Upload access denied', 403);
   if (expectedType && !upload.mime_type.startsWith(`${expectedType === 'photo' ? 'image' : 'video'}/`)) throw mediaError('Upload type does not match the media');
   if (!approve) return `pending-media:${upload.id}`;
-  if (!isAdmin) throw mediaError('Administrator approval required', 403);
+  if (!canPublish) throw mediaError('Administrator approval required', 403);
   if (upload.approved_url) return upload.approved_url;
   const { data: file, error } = await supabase.storage.from(BUCKET).download(upload.storage_path);
   if (error || !file) throw mediaError('Upload has not finished; retry after it completes', 409);

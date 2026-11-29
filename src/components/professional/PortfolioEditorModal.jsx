@@ -128,6 +128,38 @@ const THEME_OPTIONS = [
     buttonText: '#000000',
     previewTop: '/skins/obsidian-hero.png',
   },
+  {
+    id: 'ivory',
+    name: 'Studio Ivory',
+    tag: 'Clean Light & Editorial',
+    isLight: true,
+    bg: '#FAF9F6',
+    cardBg: '#FFFFFF',
+    glowColor: 'rgba(255, 90, 31, 0.14)',
+    accent: '#FF5A1F',
+    ring: 'ring-brand',
+    border: 'border-brand/50',
+    textAccent: 'text-brand',
+    buttonBg: '#FF5A1F',
+    buttonText: '#FFFFFF',
+    previewTop: null,
+  },
+  {
+    id: 'paper',
+    name: 'Minimal Paper',
+    tag: 'Crisp White & Monochrome',
+    isLight: true,
+    bg: '#FFFFFF',
+    cardBg: '#F4F4F5',
+    glowColor: 'rgba(17, 24, 39, 0.08)',
+    accent: '#111827',
+    ring: 'ring-zinc-900',
+    border: 'border-zinc-900/40',
+    textAccent: 'text-zinc-900',
+    buttonBg: '#111827',
+    buttonText: '#FFFFFF',
+    previewTop: null,
+  },
 ];
 
 const LAYOUT_OPTIONS = [
@@ -402,8 +434,13 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
   const liveUrl = `${window.location.origin}/@${sanitizeHandle(portfolio.handle || person.slug)}`;
   const videoPreview = formatVideoEmbed(portfolio.featured_reel_url);
 
+  const validFeaturedIds = useMemo(
+    () => (portfolio.featured_film_ids || []).filter((id) => availableFilms.some((f) => f.id === id)).slice(0, 3),
+    [portfolio.featured_film_ids, availableFilms]
+  );
+
   const handleToggleFilm = (filmId) => {
-    const current = portfolio.featured_film_ids || [];
+    const current = validFeaturedIds;
     if (current.includes(filmId)) {
       setPortfolio({ ...portfolio, featured_film_ids: current.filter((id) => id !== filmId) });
     } else {
@@ -416,7 +453,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
   };
 
   const handleMoveFilmOrder = (filmId, direction) => {
-    const current = [...(portfolio.featured_film_ids || [])];
+    const current = [...validFeaturedIds];
     const idx = current.indexOf(filmId);
     if (idx === -1) return;
     const targetIdx = idx + direction;
@@ -468,7 +505,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
       if (!matchesSearch) return false;
 
       if (filmFilter === 'selected') {
-        return (portfolio.featured_film_ids || []).includes(film.id);
+        return validFeaturedIds.includes(film.id);
       }
       if (filmFilter === 'recent') {
         return film.year && Number(film.year) >= 2022;
@@ -565,19 +602,19 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
     <div
       data-lenis-prevent="true"
       style={{ overscrollBehavior: 'contain' }}
-      className={`w-full flex flex-col rounded-3xl border border-white/10 bg-[#121214] shadow-2xl relative ${
+      className={`w-full flex flex-col rounded-3xl border border-border bg-surface shadow-2xl relative ${
         isInline ? 'overflow-visible' : 'max-w-6xl max-h-[94vh] overflow-hidden overscroll-contain'
       }`}
     >
       {/* Top Studio Bar */}
-      <div className="px-5 py-3.5 border-b border-white/10 bg-[#121214] flex items-center justify-between shrink-0">
+      <div className="px-5 py-3.5 border-b border-border bg-surface flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand/10 text-brand shrink-0">
             <Icon icon="solar:link-circle-bold" width="18" />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm sm:text-base font-black text-white tracking-tight truncate">
+              <h2 className="text-sm sm:text-base font-black text-text-primary tracking-tight truncate">
                 Creator Link Studio
               </h2>
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[9px] font-mono font-bold text-emerald-400">
@@ -585,7 +622,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 Live Sync
               </span>
             </div>
-            <p className="text-[10px] text-zinc-400 truncate font-mono">
+            <p className="text-[10px] text-text-muted truncate font-mono">
               {liveUrl}
             </p>
           </div>
@@ -594,12 +631,12 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
         {/* Right Actions: Mobile toggle + Share + Top Save + Close */}
         <div className="flex items-center gap-2">
           {/* Mobile View Toggle */}
-          <div className="flex lg:hidden bg-white/5 rounded-xl p-0.5 border border-white/10 text-xs font-bold">
+          <div className="flex lg:hidden bg-surface-2 rounded-xl p-0.5 border border-border text-xs font-bold">
             <button
               type="button"
               onClick={() => setMobilePane('editor')}
               className={`px-2.5 py-1 rounded-lg transition ${
-                mobilePane === 'editor' ? 'bg-brand text-white' : 'text-zinc-400'
+                mobilePane === 'editor' ? 'bg-brand text-white' : 'text-text-muted'
               }`}
             >
               Editor
@@ -608,7 +645,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
               type="button"
               onClick={() => setMobilePane('preview')}
               className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 ${
-                mobilePane === 'preview' ? 'bg-brand text-white' : 'text-zinc-400'
+                mobilePane === 'preview' ? 'bg-brand text-white' : 'text-text-muted'
               }`}
             >
               <Icon icon="solar:smartphone-bold" width="12" />
@@ -620,7 +657,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
             href={liveUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-semibold transition"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-2 text-text-secondary hover:text-text-primary text-xs font-semibold transition"
           >
             <span>View Public</span>
             <Icon icon="solar:arrow-right-up-linear" width="13" />
@@ -634,7 +671,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 toast.success('Portfolio link copied to clipboard!');
               }
             }}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-semibold transition"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-2 text-text-secondary hover:text-text-primary text-xs font-semibold transition"
             title="Share portfolio"
           >
             <Icon icon="solar:share-bold" width="13" />
@@ -655,7 +692,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
             <button
               type="button"
               onClick={onClose}
-              className="grid h-8 w-8 place-items-center rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition"
+              className="grid h-8 w-8 place-items-center rounded-xl bg-surface-2 hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
               title="Close modal"
             >
               <Icon icon="solar:close-circle-bold" width="18" />
@@ -678,7 +715,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
               }
             >
               {/* Linktree-Style Tab Navigation */}
-              <div className={`pb-2 border-b border-white/5 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0 ${isInline ? 'px-1' : 'px-6 pt-4'}`}>
+              <div className={`pb-2 border-b border-hairline flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0 ${isInline ? 'px-1' : 'px-6 pt-4'}`}>
               {[
                 { id: 'header', label: 'Header & Bio', icon: 'solar:user-bold' },
                 { id: 'showcase', label: 'Showcase & Metrics', icon: 'solar:clapperboard-play-bold' },
@@ -693,7 +730,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
                     activeTab === tab.id
                       ? 'bg-brand/10 text-brand border border-brand/30 shadow-sm'
-                      : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+                      : 'text-text-muted hover:text-text-primary hover:bg-surface-2 border border-transparent'
                   }`}
                 >
                   <Icon icon={tab.icon} width="14" />
@@ -703,7 +740,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
             </div>
 
             {loading ? (
-              <div className="py-24 text-center text-xs font-mono text-zinc-500 uppercase tracking-widest">
+              <div className="py-24 text-center text-xs font-mono text-text-muted uppercase tracking-widest">
                 Loading portfolio settings...
               </div>
             ) : (
@@ -711,60 +748,14 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* TAB 1: HEADER & BIO */}
                 {activeTab === 'header' && (
                   <div className="space-y-6 animate-fade-in">
-                    {/* Header Layout Options (Classic vs Hero vs Banner vs Cutout) */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
-                          Header Portrait Layout
-                        </label>
-                        <span className="text-[10px] font-mono text-brand uppercase">
-                          {portfolio.header_layout}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                        {LAYOUT_OPTIONS.map((lo) => {
-                          const isSel = portfolio.header_layout === lo.id;
-                          return (
-                            <button
-                              key={lo.id}
-                              type="button"
-                              onClick={() => setPortfolio({ ...portfolio, header_layout: lo.id })}
-                              className={`p-3 rounded-2xl border text-left transition ${
-                                isSel
-                                  ? 'border-brand bg-brand/10 ring-1 ring-brand'
-                                  : 'border-white/10 bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.04]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between mb-1">
-                                <p className="text-xs font-bold text-white">{lo.label}</p>
-                                {isSel && <Icon icon="solar:check-circle-bold" className="text-brand" width="14" />}
-                              </div>
-                              <p className="text-[10px] text-zinc-400 leading-snug">{lo.desc}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Image quality recommendation banner matching Linktree */}
-                    <div className="flex items-start gap-2.5 p-3 rounded-2xl border border-sky-500/20 bg-sky-500/10 text-sky-300 text-xs">
-                      <Icon icon="solar:info-circle-bold" className="shrink-0 text-sky-400 mt-0.5" width="16" />
-                      <div>
-                        <p className="font-bold">For best quality, use a larger image</p>
-                        <p className="text-[11px] text-sky-200/80 mt-0.5 leading-snug">
-                          The {portfolio.header_layout.toUpperCase()} layout looks best when your profile image is 1160×1160 pixels or larger.
-                        </p>
-                      </div>
-                    </div>
-
                     {/* Profile Image & Gallery Picker */}
-                    <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="p-4 rounded-2xl border border-border bg-surface-2/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-center gap-3">
                         <div className="relative">
                           <img
                             src={activeAvatar}
                             alt="Avatar"
-                            className="w-16 h-16 rounded-2xl border-2 border-white/20 object-cover shadow-lg"
+                            className="w-16 h-16 rounded-2xl border-2 border-border object-cover shadow-lg"
                           />
                           <button
                             type="button"
@@ -776,8 +767,8 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                           </button>
                         </div>
                         <div>
-                          <p className="text-xs font-bold text-white">Profile Portrait</p>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                          <p className="text-xs font-bold text-text-primary">Profile Portrait</p>
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Select from your uploaded portfolio photos or add a new shot.
                           </p>
                         </div>
@@ -787,12 +778,12 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         <button
                           type="button"
                           onClick={handleOpenPhotoPicker}
-                          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition flex items-center gap-1.5"
+                          className="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-surface-3 text-text-primary text-xs font-bold transition flex items-center gap-1.5"
                         >
                           <Icon icon="solar:gallery-bold" width="14" className="text-brand" />
                           <span>Choose from Photos</span>
                         </button>
-                        <label className="px-3.5 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5">
+                        <label className="px-3.5 py-2 rounded-xl border border-border bg-surface-2 hover:bg-surface-2 text-text-secondary hover:text-text-primary text-xs font-bold transition cursor-pointer flex items-center gap-1.5">
                           <Icon icon="solar:upload-track-2-bold" width="14" />
                           <span>Upload New</span>
                           <input
@@ -807,26 +798,26 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
                     {/* Photo Picker Modal Sheet */}
                     {showPhotoPicker && (
-                      <div className="p-4 rounded-2xl border border-brand/30 bg-black/60 space-y-3 animate-fade-in">
+                      <div className="p-4 rounded-2xl border border-brand/30 bg-surface space-y-3 animate-fade-in">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <Icon icon="solar:gallery-bold" className="text-brand" width="16" />
-                            <h4 className="text-xs font-bold text-white">Your Photo Gallery</h4>
+                            <h4 className="text-xs font-bold text-text-primary">Your Photo Gallery</h4>
                           </div>
                           <button
                             type="button"
                             onClick={() => setShowPhotoPicker(false)}
-                            className="text-xs text-zinc-400 hover:text-white"
+                            className="text-xs text-text-muted hover:text-text-primary"
                           >
                             Close
                           </button>
                         </div>
 
                         {loadingGallery ? (
-                          <p className="text-xs text-zinc-500 font-mono py-4 text-center">Loading gallery...</p>
+                          <p className="text-xs text-text-muted font-mono py-4 text-center">Loading gallery...</p>
                         ) : galleryPhotos.length === 0 ? (
                           <div className="text-center py-4">
-                            <p className="text-xs text-zinc-400">No photos found in your gallery.</p>
+                            <p className="text-xs text-text-muted">No photos found in your gallery.</p>
                             <label className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold cursor-pointer hover:bg-brand-hover transition">
                               Upload First Photo
                               <input type="file" accept="image/*" onChange={handleUploadNewPhoto} className="hidden" />
@@ -842,7 +833,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                   type="button"
                                   onClick={() => handleSelectGalleryPhoto(p.url)}
                                   className={`relative group aspect-square rounded-xl overflow-hidden border transition ${
-                                    isCurrent ? 'border-brand ring-2 ring-brand' : 'border-white/10 hover:border-white/40'
+                                    isCurrent ? 'border-brand ring-2 ring-brand' : 'border-border hover:border-brand/40'
                                   }`}
                                 >
                                   <img src={p.thumbnail || p.url} alt="" className="w-full h-full object-cover" />
@@ -862,22 +853,22 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     {/* Vanity Handle */}
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
+                        <label className="text-[11px] font-mono text-text-muted uppercase tracking-wider">
                           Vanity Handle * (@username)
                         </label>
-                        <span className="text-[10px] font-mono text-zinc-500">
+                        <span className="text-[10px] font-mono text-text-muted">
                           muvidb.com/@{portfolio.handle || 'username'}
                         </span>
                       </div>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-2.5 text-xs text-zinc-500 font-mono">@</span>
+                        <span className="absolute left-3.5 top-2.5 text-xs text-text-muted font-mono">@</span>
                         <input
                           type="text"
                           required
                           value={portfolio.handle}
                           onChange={(e) => setPortfolio({ ...portfolio, handle: sanitizeHandle(e.target.value) })}
                           placeholder="username"
-                          className="w-full rounded-xl border border-white/10 bg-white/5 pl-8 pr-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none font-mono"
+                          className="w-full rounded-xl border border-border bg-surface-2 pl-8 pr-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none font-mono"
                         />
                       </div>
                     </div>
@@ -885,10 +876,10 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     {/* Tagline / Title */}
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
+                        <label className="text-[11px] font-mono text-text-muted uppercase tracking-wider">
                           Title / Tagline
                         </label>
-                        <span className="text-[10px] font-mono text-zinc-500">
+                        <span className="text-[10px] font-mono text-text-muted">
                           {(portfolio.tagline || '').length}/50
                         </span>
                       </div>
@@ -898,17 +889,17 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         value={portfolio.tagline || ''}
                         onChange={(e) => setPortfolio({ ...portfolio, tagline: e.target.value })}
                         placeholder="e.g. Award-winning Director & Visual Storyteller"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                        className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                       />
                     </div>
 
                     {/* Bio Statement */}
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
+                        <label className="text-[11px] font-mono text-text-muted uppercase tracking-wider">
                           Bio Statement
                         </label>
-                        <span className="text-[10px] font-mono text-zinc-500">
+                        <span className="text-[10px] font-mono text-text-muted">
                           {(portfolio.bio_statement || '').length}/160
                         </span>
                       </div>
@@ -918,7 +909,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         value={portfolio.bio_statement || ''}
                         onChange={(e) => setPortfolio({ ...portfolio, bio_statement: e.target.value })}
                         placeholder="Creative Product Designer voyaging around emerging technologies e.g AI, Web3."
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none resize-none"
+                        className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none resize-none"
                       />
                     </div>
                   </div>
@@ -927,15 +918,30 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* TAB: SHOWCASE & METRICS */}
                 {activeTab === 'showcase' && (
                   <div className="space-y-6 animate-fade-in">
+                    {/* Featured Reel URL (moved forward to Showcase & Metrics) */}
+                    <div className="rounded-2xl border border-border bg-surface-2/60 p-4 sm:p-5 space-y-2">
+                      <label className="block text-xs font-bold text-text-primary flex items-center gap-2">
+                        <Icon icon="solar:videocamera-record-bold" width="16" className="text-brand" />
+                        <span>Featured Showreel or Teaser (YouTube / Vimeo)</span>
+                      </label>
+                      <input
+                        type="url"
+                        value={portfolio.featured_reel_url || ''}
+                        onChange={(e) => setPortfolio({ ...portfolio, featured_reel_url: e.target.value })}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+                      />
+                    </div>
+
                     {/* SECTION 1: METRICS VISIBILITY & TOGGLES */}
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5 space-y-4">
+                    <div className="rounded-2xl border border-border bg-surface-2/60 p-4 sm:p-5 space-y-4">
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-text-primary flex items-center gap-2">
                             <Icon icon="solar:chart-square-bold" width="16" className="text-brand" />
                             <span>Performance Metrics Visibility</span>
                           </h4>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
+                          <p className="text-[11px] text-text-muted mt-0.5">
                             Decide whether performance metrics appear on your Creator Link. You can turn everything off, or choose individual figures.
                           </p>
                         </div>
@@ -944,7 +950,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                           type="button"
                           onClick={() => setPortfolio({ ...portfolio, show_metrics: !portfolio.show_metrics })}
                           className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 ${
-                            portfolio.show_metrics ? 'bg-brand' : 'bg-white/10'
+                            portfolio.show_metrics ? 'bg-brand' : 'bg-surface-2'
                           }`}
                           title="Toggle all metrics"
                         >
@@ -958,23 +964,23 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
                       {/* Sub-toggles: Cinema Box Office & YouTube Views */}
                       {portfolio.show_metrics && (
-                        <div className="pt-3 border-t border-white/5 space-y-2.5">
+                        <div className="pt-3 border-t border-hairline space-y-2.5">
                           {/* Box Office Toggle */}
-                          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/5">
+                          <div className="flex items-center justify-between p-3 rounded-xl bg-surface-2/60 border border-hairline">
                             <div className="flex items-center gap-2.5">
                               <span className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
                                 <Icon icon="solar:ticket-bold" width="14" />
                               </span>
                               <div>
-                                <p className="text-xs font-bold text-white">Cinema Box Office Figures</p>
-                                <p className="text-[10px] text-zinc-400">Show documented theatrical box office milestones (e.g. ₦420M)</p>
+                                <p className="text-xs font-bold text-text-primary">Cinema Box Office Figures</p>
+                                <p className="text-[10px] text-text-muted">Show documented theatrical box office milestones (e.g. ₦420M)</p>
                               </div>
                             </div>
                             <button
                               type="button"
                               onClick={() => setPortfolio({ ...portfolio, show_box_office: !portfolio.show_box_office })}
                               className={`w-9 h-5 rounded-full transition-colors p-0.5 ${
-                                portfolio.show_box_office ? 'bg-amber-500' : 'bg-white/10'
+                                portfolio.show_box_office ? 'bg-amber-500' : 'bg-surface-2'
                               }`}
                             >
                               <div
@@ -986,21 +992,21 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                           </div>
 
                           {/* YouTube Views Toggle */}
-                          <div className="flex items-center justify-between p-3 rounded-xl bg-white/[0.02] border border-white/5">
+                          <div className="flex items-center justify-between p-3 rounded-xl bg-surface-2/60 border border-hairline">
                             <div className="flex items-center gap-2.5">
                               <span className="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center">
                                 <Icon icon="simple-icons:youtube" width="14" />
                               </span>
                               <div>
-                                <p className="text-xs font-bold text-white">YouTube View Counts</p>
-                                <p className="text-[10px] text-zinc-400">Show verified digital view totals across your films (e.g. 86M views)</p>
+                                <p className="text-xs font-bold text-text-primary">YouTube View Counts</p>
+                                <p className="text-[10px] text-text-muted">Show verified digital view totals across your films (e.g. 86M views)</p>
                               </div>
                             </div>
                             <button
                               type="button"
                               onClick={() => setPortfolio({ ...portfolio, show_youtube_views: !portfolio.show_youtube_views })}
                               className={`w-9 h-5 rounded-full transition-colors p-0.5 ${
-                                portfolio.show_youtube_views ? 'bg-red-500' : 'bg-white/10'
+                                portfolio.show_youtube_views ? 'bg-red-500' : 'bg-surface-2'
                               }`}
                             >
                               <div
@@ -1018,32 +1024,32 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     <div className="space-y-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                          <label className="text-xs font-bold text-white flex items-center gap-2">
+                          <label className="text-xs font-bold text-text-primary flex items-center gap-2">
                             <Icon icon="solar:stars-bold" width="15" className="text-brand" />
                             <span>Featured Showcase (3 Titles on a Straight Line)</span>
                           </label>
-                          <p className="text-[10px] text-zinc-400 mt-0.5">
+                          <p className="text-[10px] text-text-muted mt-0.5">
                             Select up to 3 lead works to display side-by-side in a straight row at the top of your Creator Link.
                           </p>
                         </div>
                         <span className="text-xs font-mono text-brand font-black px-2.5 py-1 rounded-full bg-brand/10 border border-brand/20 self-start sm:self-auto shrink-0">
-                          {(portfolio.featured_film_ids || []).length} / 3 Selected
+                          {validFeaturedIds.length} / 3 Selected
                         </span>
                       </div>
 
                       {/* Selected Showcase Row Preview / Order Controls */}
-                      {(portfolio.featured_film_ids || []).length > 0 && (
+                      {validFeaturedIds.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-brand/[0.04] border border-brand/20">
-                          {(portfolio.featured_film_ids || []).map((filmId, idx) => {
+                          {validFeaturedIds.map((filmId, idx) => {
                             const film = availableFilms.find((f) => f.id === filmId);
                             if (!film) return null;
                             return (
                               <div
                                 key={film.id}
-                                className="relative rounded-xl border border-white/10 bg-zinc-900/90 p-2.5 flex flex-col justify-between overflow-hidden shadow-sm"
+                                className="relative rounded-xl border border-border bg-surface-2 p-2.5 flex flex-col justify-between overflow-hidden shadow-sm"
                               >
                                 <div className="flex items-center gap-2 mb-2">
-                                  <div className="w-10 h-14 rounded-lg overflow-hidden bg-black shrink-0 border border-white/10">
+                                  <div className="w-10 h-14 rounded-lg overflow-hidden bg-black shrink-0 border border-border">
                                     {film.poster_url ? (
                                       <img src={film.poster_url} alt="" className="w-full h-full object-cover" />
                                     ) : (
@@ -1056,28 +1062,28 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                     <span className="text-[9px] font-mono font-bold text-brand block">
                                       Slot #{idx + 1}
                                     </span>
-                                    <p className="text-xs font-bold text-white truncate">{film.title}</p>
-                                    <p className="text-[10px] text-zinc-400 truncate">{film.year || 'Film'}</p>
+                                    <p className="text-xs font-bold text-text-primary truncate">{film.title}</p>
+                                    <p className="text-[10px] text-text-muted truncate">{film.year || 'Film'}</p>
                                   </div>
                                 </div>
 
-                                <div className="flex items-center justify-between pt-1.5 border-t border-white/5">
+                                <div className="flex items-center justify-between pt-1.5 border-t border-hairline">
                                   <div className="flex items-center gap-1">
                                     {idx > 0 && (
                                       <button
                                         type="button"
                                         onClick={() => handleMoveFilmOrder(film.id, -1)}
-                                        className="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition"
+                                        className="p-1 rounded-lg hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
                                         title="Move Left / Earlier"
                                       >
                                         <Icon icon="solar:arrow-left-linear" width="12" />
                                       </button>
                                     )}
-                                    {idx < (portfolio.featured_film_ids || []).length - 1 && (
+                                    {idx < validFeaturedIds.length - 1 && (
                                       <button
                                         type="button"
                                         onClick={() => handleMoveFilmOrder(film.id, 1)}
-                                        className="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition"
+                                        className="p-1 rounded-lg hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
                                         title="Move Right / Later"
                                       >
                                         <Icon icon="solar:arrow-right-linear" width="12" />
@@ -1101,34 +1107,34 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                       {/* Film Search & Selection for Showcase */}
                       <div className="space-y-2 pt-1">
                         <div className="relative">
-                          <Icon icon="solar:magnifer-linear" className="absolute left-3 top-2.5 text-zinc-400" width="15" />
+                          <Icon icon="solar:magnifer-linear" className="absolute left-3 top-2.5 text-text-muted" width="15" />
                           <input
                             type="text"
                             value={filmSearch}
                             onChange={(e) => setFilmSearch(e.target.value)}
                             placeholder="Search catalogue to add showcase titles..."
-                            className="w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-8 py-2 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                            className="w-full rounded-xl border border-border bg-surface-2 pl-9 pr-8 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                           />
                           {filmSearch && (
                             <button
                               type="button"
                               onClick={() => setFilmSearch('')}
-                              className="absolute right-2.5 top-2.5 text-zinc-400 hover:text-white"
+                              className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-primary"
                             >
                               <Icon icon="solar:close-circle-bold" width="14" />
                             </button>
                           )}
                         </div>
 
-                        <div className="max-h-56 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.02] p-2 space-y-1.5 custom-scrollbar">
+                        <div className="max-h-56 overflow-y-auto rounded-2xl border border-border bg-surface-2/60 p-2 space-y-1.5 custom-scrollbar">
                           {filteredFilms.length === 0 ? (
-                            <div className="py-6 text-center text-xs text-zinc-500 font-medium">
+                            <div className="py-6 text-center text-xs text-text-muted font-medium">
                               No matching titles found.
                             </div>
                           ) : (
                             filteredFilms.map((film) => {
-                              const isChecked = (portfolio.featured_film_ids || []).includes(film.id);
-                              const idx = (portfolio.featured_film_ids || []).indexOf(film.id);
+                              const isChecked = validFeaturedIds.includes(film.id);
+                              const idx = validFeaturedIds.indexOf(film.id);
                               return (
                                 <div
                                   key={film.id}
@@ -1136,25 +1142,25 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                   className={`group p-2 rounded-xl cursor-pointer flex items-center justify-between gap-3 transition border ${
                                     isChecked
                                       ? 'bg-brand/10 border-brand/40 shadow-sm'
-                                      : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.05]'
+                                      : 'bg-surface-2/60 border-hairline hover:bg-surface-2'
                                   }`}
                                 >
                                   <div className="flex items-center gap-2.5 min-w-0">
                                     <span
                                       className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 text-[9px] font-black ${
-                                        isChecked ? 'bg-brand text-white' : 'border border-white/20 text-transparent'
+                                        isChecked ? 'bg-brand text-white' : 'border border-border text-transparent'
                                       }`}
                                     >
                                       ✓
                                     </span>
-                                    <div className="w-8 h-11 rounded overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
+                                    <div className="w-8 h-11 rounded overflow-hidden bg-surface-2 shrink-0 border border-border">
                                       {film.poster_url && (
                                         <img src={film.poster_url} alt="" className="w-full h-full object-cover" />
                                       )}
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="text-xs font-bold text-white truncate">{film.title}</p>
-                                      <p className="text-[10px] text-zinc-400 truncate">{film.year} · {film.roles?.join(', ')}</p>
+                                      <p className="text-xs font-bold text-text-primary truncate">{film.title}</p>
+                                      <p className="text-[10px] text-text-muted truncate">{film.year} · {film.roles?.join(', ')}</p>
                                     </div>
                                   </div>
                                   {isChecked ? (
@@ -1162,7 +1168,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                       Slot #{idx + 1}
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] text-zinc-400 group-hover:text-brand font-medium">
+                                    <span className="text-[10px] text-text-muted group-hover:text-brand font-medium">
                                       Select
                                     </span>
                                   )}
@@ -1175,36 +1181,36 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     </div>
 
                     {/* SECTION 3: COMPLETE FILMOGRAPHY TOP 5 ORDER */}
-                    <div className="space-y-3 pt-3 border-t border-white/10">
+                    <div className="space-y-3 pt-3 border-t border-border">
                       <div>
-                        <label className="text-xs font-bold text-white flex items-center gap-2">
+                        <label className="text-xs font-bold text-text-primary flex items-center gap-2">
                           <Icon icon="solar:clapperboard-bold" width="15" className="text-brand" />
                           <span>Top 5 Filmography Order</span>
                         </label>
-                        <p className="text-[10px] text-zinc-400 mt-0.5">
+                        <p className="text-[10px] text-text-muted mt-0.5">
                           Arrange which 5 films appear first on your public filmography timeline. Visitors can click "View All" to expand the rest.
                         </p>
                       </div>
 
-                      <div className="space-y-1.5 p-3 rounded-2xl bg-white/[0.02] border border-white/10">
+                      <div className="space-y-1.5 p-3 rounded-2xl bg-surface-2/60 border border-border">
                         {(portfolio.filmography_order || []).slice(0, 5).map((filmId, idx) => {
                           const film = availableFilms.find((f) => f.id === filmId);
                           if (!film) return null;
                           return (
                             <div
                               key={film.id}
-                              className="p-2 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-between gap-3"
+                              className="p-2 rounded-xl bg-surface-2 border border-border flex items-center justify-between gap-3"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="w-6 h-6 rounded-full bg-white/10 text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                                <span className="w-6 h-6 rounded-full bg-surface-2 text-text-primary font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
                                   {idx + 1}
                                 </span>
-                                <div className="w-7 h-10 rounded overflow-hidden bg-black shrink-0 border border-white/10">
+                                <div className="w-7 h-10 rounded overflow-hidden bg-black shrink-0 border border-border">
                                   {film.poster_url && <img src={film.poster_url} alt="" className="w-full h-full object-cover" />}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-xs font-bold text-white truncate">{film.title}</p>
-                                  <p className="text-[10px] text-zinc-400 truncate">{film.year} · {film.roles?.join(', ')}</p>
+                                  <p className="text-xs font-bold text-text-primary truncate">{film.title}</p>
+                                  <p className="text-[10px] text-text-muted truncate">{film.year} · {film.roles?.join(', ')}</p>
                                 </div>
                               </div>
 
@@ -1213,7 +1219,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                   <button
                                     type="button"
                                     onClick={() => handleMoveFilmographyOrder(film.id, -1)}
-                                    className="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition"
+                                    className="p-1 rounded-lg hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
                                     title="Move up in order"
                                   >
                                     <Icon icon="solar:arrow-up-linear" width="13" />
@@ -1223,7 +1229,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                   <button
                                     type="button"
                                     onClick={() => handleMoveFilmographyOrder(film.id, 1)}
-                                    className="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition"
+                                    className="p-1 rounded-lg hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
                                     title="Move down in order"
                                   >
                                     <Icon icon="solar:arrow-down-linear" width="13" />
@@ -1241,21 +1247,21 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* TAB 2: THEMES & SKINS */}
                 {activeTab === 'themes' && (
                   <div className="space-y-6 animate-fade-in">
-                    <div className="flex items-center justify-between pb-3 border-b border-white/5">
+                    <div className="flex items-center justify-between pb-3 border-b border-hairline">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setActiveTab('header')}
-                          className="p-1 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition"
+                          className="p-1 rounded-lg hover:bg-surface-2 text-text-muted hover:text-text-primary transition"
                         >
                           <Icon icon="solar:alt-arrow-left-linear" width="16" />
                         </button>
-                        <h3 className="text-sm font-black text-white">Theme</h3>
+                        <h3 className="text-sm font-black text-text-primary">Theme</h3>
                       </div>
                       <button
                         type="button"
                         onClick={handleShuffleTheme}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-bold text-white transition shadow-sm"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-surface-2 hover:bg-surface-2 text-xs font-bold text-text-primary transition shadow-sm"
                       >
                         <Icon icon="solar:dice-bold" width="14" className="text-brand" />
                         <span>Shuffle</span>
@@ -1263,12 +1269,12 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     </div>
 
                     {/* Curated vs Customizable tabs */}
-                    <div className="flex items-center gap-4 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-4 border-b border-border pb-2">
                       <button
                         type="button"
                         onClick={() => setThemeSubTab('curated')}
                         className={`text-xs font-bold transition relative pb-1 ${
-                          themeSubTab === 'curated' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+                          themeSubTab === 'curated' ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
                         }`}
                       >
                         Curated
@@ -1280,7 +1286,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         type="button"
                         onClick={() => setThemeSubTab('custom')}
                         className={`text-xs font-bold transition relative pb-1 ${
-                          themeSubTab === 'custom' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+                          themeSubTab === 'custom' ? 'text-text-primary' : 'text-text-muted hover:text-text-secondary'
                         }`}
                       >
                         Customizable
@@ -1306,12 +1312,12 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                               }
                               className={`group relative cursor-pointer rounded-2xl border p-2 transition-all ${
                                 isSelected
-                                  ? 'border-brand bg-white/[0.08] shadow-lg shadow-brand/15 ring-2 ring-brand'
-                                  : 'border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.05]'
+                                  ? 'border-brand bg-surface-2 shadow-lg shadow-brand/15 ring-2 ring-brand'
+                                  : 'border-border bg-surface-2/60 hover:border-white/30 hover:bg-surface-2'
                               }`}
                             >
                               <div
-                                className="w-full aspect-square rounded-xl relative overflow-hidden border border-white/10 p-2.5 flex flex-col justify-between shadow-inner"
+                                className="w-full aspect-square rounded-xl relative overflow-hidden border border-border p-2.5 flex flex-col justify-between shadow-inner"
                                 style={{ backgroundColor: t.bg }}
                               >
                                 {t.previewTop && (
@@ -1328,7 +1334,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                   }}
                                 />
                                 <div className="relative z-1 flex items-center justify-between">
-                                  <span className="text-[10px] font-bold text-white/90 truncate">{t.name}</span>
+                                  <span className="text-[10px] font-bold text-text-primary/90 truncate">{t.name}</span>
                                   {isSelected && (
                                     <Icon icon="solar:check-circle-bold" className="text-brand" width="12" />
                                   )}
@@ -1345,8 +1351,8 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                 </div>
                               </div>
                               <div className="mt-2 px-1">
-                                <p className="text-[11px] font-bold text-white truncate">{t.name}</p>
-                                <p className="text-[9px] text-zinc-400 truncate">{t.tag}</p>
+                                <p className="text-[11px] font-bold text-text-primary truncate">{t.name}</p>
+                                <p className="text-[9px] text-text-muted truncate">{t.tag}</p>
                               </div>
                             </div>
                           );
@@ -1356,7 +1362,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
                     {/* Accent Color Preset Swatches */}
                     <div>
-                      <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-2">
+                      <label className="block text-[11px] font-mono text-text-muted uppercase tracking-wider mb-2">
                         Accent Highlight Color
                       </label>
                       <div className="flex items-center gap-2">
@@ -1376,30 +1382,16 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                   </div>
                 )}
 
-                {/* TAB 3: CONTENT & REELS */}
+                {/* TAB 3: LINKS & SOCIALS */}
                 {activeTab === 'content' && (
                   <div className="space-y-6 animate-fade-in">
-                    {/* Featured Reel URL */}
-                    <div>
-                      <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                        Featured Showreel or Teaser (YouTube / Vimeo)
-                      </label>
-                      <input
-                        type="url"
-                        value={portfolio.featured_reel_url || ''}
-                        onChange={(e) => setPortfolio({ ...portfolio, featured_reel_url: e.target.value })}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
-                      />
-                    </div>
-
                     {/* Custom Links Manager */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <label className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
+                        <label className="text-[11px] font-mono text-text-muted uppercase tracking-wider">
                           Custom Links (Press, Socials, Podcasts)
                         </label>
-                        <span className="text-[10px] font-mono text-zinc-500">
+                        <span className="text-[10px] font-mono text-text-muted">
                           {portfolio.custom_links?.length || 0} links
                         </span>
                       </div>
@@ -1420,7 +1412,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition ${
                                 active
                                   ? 'border-brand bg-brand/15 text-white'
-                                  : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white'
+                                  : 'border-border bg-surface-2 text-text-secondary hover:border-brand/40 hover:text-text-primary'
                               }`}
                             >
                               <Icon icon={sp.icon} width="13" />
@@ -1437,7 +1429,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                           value={newLink.title}
                           onChange={(e) => setNewLink({ ...newLink, title: e.target.value })}
                           placeholder="Title (optional)"
-                          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                          className="flex-1 rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                         />
                         <div className="flex-1 relative">
                           <input
@@ -1456,7 +1448,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                 ? '@channel or youtube.com/...'
                                 : '@handle or full link'
                             }
-                            className="w-full rounded-xl border border-white/10 bg-white/5 pl-3 pr-9 py-2 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                            className="w-full rounded-xl border border-border bg-surface-2 pl-3 pr-9 py-2 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                           />
                           {/* Live proof the icon was recognised, before saving. */}
                           {(() => {
@@ -1484,7 +1476,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         {(portfolio.custom_links || []).map((link) => (
                           <div
                             key={link.id}
-                            className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-white/10 bg-white/5"
+                            className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-border bg-surface-2"
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <Icon
@@ -1493,14 +1485,14 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                                 width="16"
                               />
                               <div className="min-w-0">
-                                <p className="text-xs font-bold text-white truncate">{link.title}</p>
-                                <p className="text-[10px] text-zinc-400 truncate">{link.url}</p>
+                                <p className="text-xs font-bold text-text-primary truncate">{link.title}</p>
+                                <p className="text-[10px] text-text-muted truncate">{link.url}</p>
                               </div>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleRemoveLink(link.id)}
-                              className="p-1.5 text-zinc-500 hover:text-red-400 transition"
+                              className="p-1.5 text-text-muted hover:text-red-400 transition"
                             >
                               <Icon icon="solar:trash-bin-trash-bold" width="14" />
                             </button>
@@ -1515,7 +1507,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {activeTab === 'contact' && (
                   <div className="space-y-4 animate-fade-in">
                     <div>
-                      <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
+                      <label className="block text-[11px] font-mono text-text-muted uppercase tracking-wider mb-1">
                         Work & Booking Inquiry Email
                       </label>
                       <input
@@ -1523,11 +1515,11 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         value={portfolio.inquiry_email || ''}
                         onChange={(e) => setPortfolio({ ...portfolio, inquiry_email: e.target.value })}
                         placeholder="agent@production.com"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                        className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
+                      <label className="block text-[11px] font-mono text-text-muted uppercase tracking-wider mb-1">
                         Inquiry Phone / WhatsApp (Optional)
                       </label>
                       <input
@@ -1535,11 +1527,11 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         value={portfolio.inquiry_phone || ''}
                         onChange={(e) => setPortfolio({ ...portfolio, inquiry_phone: e.target.value })}
                         placeholder="+234 800 000 0000"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                        className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
+                      <label className="block text-[11px] font-mono text-text-muted uppercase tracking-wider mb-1">
                         EPK / Lookbook Document Link (PDF)
                       </label>
                       <input
@@ -1547,7 +1539,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         value={portfolio.epk_pdf_url || ''}
                         onChange={(e) => setPortfolio({ ...portfolio, epk_pdf_url: e.target.value })}
                         placeholder="https://..."
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
+                        className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
                       />
                     </div>
                   </div>
@@ -1561,7 +1553,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
             className={
               isInline
                 ? `lg:col-span-5 xl:col-span-4 sticky top-28 self-start flex flex-col items-center justify-center ${mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'}`
-                : `w-full lg:w-[350px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-white/10 bg-black/40 flex-col items-center justify-center p-4 lg:p-6 overflow-hidden ${mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'}`
+                : `w-full lg:w-[350px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-border bg-black/40 flex-col items-center justify-center p-4 lg:p-6 overflow-hidden ${mobilePane === 'preview' ? 'flex' : 'hidden lg:flex'}`
             }
           >
             {/* Phone Bezel Frame */}
@@ -1588,8 +1580,11 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 </div>
               )}
 
-              {/* Scrollable Phone Content Screen */}
-              <div className="relative z-10 flex-1 overflow-y-auto pt-6 pb-4 px-3 space-y-2.5 text-center custom-scrollbar">
+              {/* Scrollable Phone Content Screen (no visible scrollbar) */}
+              <div
+                className="relative z-10 flex-1 overflow-y-auto pt-6 pb-4 px-3 space-y-2.5 text-center no-scrollbar scrollbar-none"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
                 {/* Header Section (reflecting selected layout: hero vs classic vs banner) */}
                 {portfolio.header_layout === 'hero' ? (
                   <div className="relative -mx-3 -mt-6 mb-2 h-36 overflow-hidden rounded-b-2xl">
@@ -1606,52 +1601,52 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                   <div className="space-y-2">
                     <div className="relative -mx-3 -mt-6 h-14 bg-gradient-to-r from-brand/20 to-brand/40 overflow-hidden" />
                     <div className="-mt-8 flex flex-col items-center">
-                      <img src={activeAvatar} alt="" className="w-12 h-12 rounded-full border-2 border-white/20 object-cover shadow-lg" />
+                      <img src={activeAvatar} alt="" className={`w-12 h-12 rounded-full border-2 object-cover shadow-lg ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/20'}`} />
                       <div className="flex items-center gap-1 mt-1">
-                        <span className="text-xs font-black text-white">{person.name}</span>
+                        <span className={`text-xs font-black ${currentTheme.isLight ? 'text-zinc-900' : 'text-white'}`}>{person.name}</span>
                         <Icon icon="solar:verified-check-bold" className="text-brand" width="12" />
                       </div>
-                      <p className="text-[9px] font-mono text-zinc-400">@{portfolio.handle || person.slug}</p>
+                      <p className={`text-[9px] font-mono ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>@{portfolio.handle || person.slug}</p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center pt-2">
-                    <img src={activeAvatar} alt="" className="w-14 h-14 rounded-full border-2 border-white/20 object-cover shadow-lg" />
+                    <img src={activeAvatar} alt="" className={`w-14 h-14 rounded-full border-2 object-cover shadow-lg ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/20'}`} />
                     <div className="flex items-center gap-1 mt-1.5">
-                      <span className="text-xs font-black text-white">{person.name}</span>
+                      <span className={`text-xs font-black ${currentTheme.isLight ? 'text-zinc-900' : 'text-white'}`}>{person.name}</span>
                       <Icon icon="solar:verified-check-bold" className="text-brand" width="12" />
                     </div>
-                    <p className="text-[9px] font-mono text-zinc-400">@{portfolio.handle || person.slug}</p>
+                    <p className={`text-[9px] font-mono ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>@{portfolio.handle || person.slug}</p>
                   </div>
                 )}
 
                 {/* Tagline */}
                 {portfolio.tagline && (
-                  <p className="text-[10px] text-zinc-300 font-medium px-1 leading-tight">
+                  <p className={`text-[10px] font-medium px-1 leading-tight ${currentTheme.isLight ? 'text-zinc-600' : 'text-zinc-300'}`}>
                     {portfolio.tagline}
                   </p>
                 )}
 
                 {/* Social icons row */}
-                <div className="flex items-center justify-center gap-1.5 py-0.5 text-zinc-400">
-                  <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="simple-icons:x" width="11" /></span>
-                  <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="simple-icons:instagram" width="11" /></span>
-                  <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="simple-icons:youtube" width="11" /></span>
-                  <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="simple-icons:imdb" width="11" /></span>
-                  <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="simple-icons:linkedin" width="11" /></span>
+                <div className={`flex items-center justify-center gap-1.5 py-0.5 ${currentTheme.isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
+                  <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="simple-icons:x" width="11" /></span>
+                  <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="simple-icons:instagram" width="11" /></span>
+                  <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="simple-icons:youtube" width="11" /></span>
+                  <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="simple-icons:imdb" width="11" /></span>
+                  <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="simple-icons:linkedin" width="11" /></span>
                   {portfolio.inquiry_email && (
-                    <span className="p-1 rounded-full bg-white/5 hover:text-white"><Icon icon="solar:letter-bold" width="11" /></span>
+                    <span className={`p-1 rounded-full ${currentTheme.isLight ? 'bg-zinc-200/70' : 'bg-white/10'}`}><Icon icon="solar:letter-bold" width="11" /></span>
                   )}
                 </div>
 
                 {/* Metrics Chip Preview inside Phone */}
                 {portfolio.show_metrics && (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] p-1.5 text-left space-y-0.5">
+                  <div className={`rounded-xl border p-1.5 text-left space-y-0.5 ${currentTheme.isLight ? 'border-zinc-200 bg-white' : 'border-white/10 bg-white/[0.05]'}`}>
                     <div className="flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" />
-                      <span className="text-[7px] font-mono uppercase text-zinc-400 font-bold">Screens &amp; Reach</span>
+                      <span className={`text-[7px] font-mono uppercase font-bold ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>Screens &amp; Reach</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[8px] font-bold text-white flex-wrap">
+                    <div className={`flex items-center gap-1.5 text-[8px] font-bold flex-wrap ${currentTheme.isLight ? 'text-zinc-900' : 'text-white'}`}>
                       {portfolio.show_box_office && <span>Box Office ✓</span>}
                       {portfolio.show_youtube_views && <span>YouTube Views ✓</span>}
                       {!portfolio.show_box_office && !portfolio.show_youtube_views && <span>Across Screens</span>}
@@ -1661,7 +1656,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
                 {/* Showreel Preview inside Phone */}
                 {videoPreview && (
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-black shadow-md border border-white/10">
+                  <div className={`aspect-video w-full rounded-xl overflow-hidden bg-black shadow-md border ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/10'}`}>
                     <iframe src={videoPreview} title="Reel" className="w-full h-full border-0 pointer-events-none" />
                   </div>
                 )}
@@ -1671,7 +1666,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                   {(portfolio.custom_links || []).map((link) => (
                     <div
                       key={link.id}
-                      className="w-full rounded-xl px-2.5 py-1.5 flex items-center justify-between border border-white/10 shadow-sm transition hover:scale-[1.01]"
+                      className={`w-full rounded-xl px-2.5 py-1.5 flex items-center justify-between border shadow-sm transition hover:scale-[1.01] ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/10'}`}
                       style={{ backgroundColor: currentTheme.cardBg }}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -1680,29 +1675,29 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                           className={`shrink-0 ${(platformFor(link.platform) || platformFor(link.title) || detectPlatform(link.url) || GENERIC_LINK).fg}`}
                           width="13"
                         />
-                        <span className="text-[10px] font-bold text-white truncate">{link.title}</span>
+                        <span className={`text-[10px] font-bold truncate ${currentTheme.isLight ? 'text-zinc-900' : 'text-white'}`}>{link.title}</span>
                       </div>
-                      <Icon icon="solar:arrow-right-linear" width="10" className="text-zinc-500" />
+                      <Icon icon="solar:arrow-right-linear" width="10" className={currentTheme.isLight ? 'text-zinc-400' : 'text-zinc-400'} />
                     </div>
                   ))}
                 </div>
 
                 {/* Featured Films Row inside Phone */}
-                {availableFilms.filter((f) => (portfolio.featured_film_ids || []).includes(f.id)).length > 0 && (
+                {availableFilms.filter((f) => validFeaturedIds.includes(f.id)).length > 0 && (
                   <div className="pt-1.5 text-left">
-                    <p className="text-[8px] font-mono uppercase tracking-wider text-zinc-400 mb-1">
+                    <p className={`text-[8px] font-mono uppercase tracking-wider mb-1 ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                       Featured Work
                     </p>
                     <div className="grid grid-cols-3 gap-1">
                       {availableFilms
-                        .filter((f) => (portfolio.featured_film_ids || []).includes(f.id))
+                        .filter((f) => validFeaturedIds.includes(f.id))
                         .slice(0, 3)
                         .map((f) => (
-                          <div key={f.id} className="aspect-[2/3] rounded-lg overflow-hidden border border-white/10 bg-zinc-900">
+                          <div key={f.id} className={`aspect-[2/3] rounded-lg overflow-hidden border ${currentTheme.isLight ? 'border-zinc-200 bg-zinc-100' : 'border-white/10 bg-zinc-900'}`}>
                             {f.poster_url ? (
                               <img src={f.poster_url} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[7px] text-zinc-500 p-1 text-center font-bold">
+                              <div className={`w-full h-full flex items-center justify-center text-[7px] p-1 text-center font-bold ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                                 {f.title}
                               </div>
                             )}
@@ -1715,7 +1710,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* Top 5 Filmography Preview inside Phone */}
                 {availableFilms.length > 0 && (
                   <div className="pt-1.5 text-left">
-                    <p className="text-[8px] font-mono uppercase tracking-wider text-zinc-400 mb-1">
+                    <p className={`text-[8px] font-mono uppercase tracking-wider mb-1 ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                       Filmography (Top 5)
                     </p>
                     <div className="space-y-1">
@@ -1723,12 +1718,19 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                         ? portfolio.filmography_order.slice(0, 5).map((id) => availableFilms.find((f) => f.id === id)).filter(Boolean)
                         : availableFilms.slice(0, 5)
                       ).map((f, idx) => (
-                        <div key={f.id || idx} className="flex items-center gap-1.5 p-1 rounded-lg bg-white/[0.03] border border-white/5">
-                          <div className="w-3.5 h-5 rounded bg-zinc-800 overflow-hidden shrink-0">
+                        <div
+                          key={f.id || idx}
+                          className={`flex items-center gap-1.5 p-1 rounded-lg border ${
+                            currentTheme.isLight
+                              ? 'bg-white border-zinc-200'
+                              : 'bg-white/[0.06] border-white/[0.08]'
+                          }`}
+                        >
+                          <div className={`w-3.5 h-5 rounded overflow-hidden shrink-0 ${currentTheme.isLight ? 'bg-zinc-200' : 'bg-zinc-800'}`}>
                             {f.poster_url && <img src={f.poster_url} alt="" className="w-full h-full object-cover" />}
                           </div>
-                          <p className="text-[8px] font-bold text-white truncate flex-1">{f.title}</p>
-                          <span className="text-[7px] font-mono text-zinc-500">{f.year}</span>
+                          <p className={`text-[8px] font-bold truncate flex-1 ${currentTheme.isLight ? 'text-zinc-900' : 'text-white'}`}>{f.title}</p>
+                          <span className={`text-[7px] font-mono ${currentTheme.isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{f.year}</span>
                         </div>
                       ))}
                     </div>
@@ -1736,8 +1738,8 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 )}
 
                 {/* Simulated Linktree-style MuviDB Footer */}
-                <div className="pt-2 pb-1 border-t border-white/10 text-center">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-[8px] font-bold text-zinc-300">
+                <div className={`pt-2 pb-1 border-t text-center ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/10'}`}>
+                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[8px] font-bold ${currentTheme.isLight ? 'bg-zinc-100 text-zinc-700' : 'bg-white/10 text-zinc-200'}`}>
                     <span className="w-1.5 h-1.5 rounded-full bg-brand" />
                     <span>See full profile on MuviDB</span>
                   </div>
@@ -1751,7 +1753,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 href={liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition shadow-sm hover:border-brand/40"
+                className="w-8 h-8 rounded-xl bg-surface-2 hover:bg-surface-2 border border-border flex items-center justify-center text-text-secondary hover:text-text-primary transition shadow-sm hover:border-brand/40"
                 title="Open live link"
               >
                 <Icon icon="solar:arrow-right-up-linear" width="14" />
@@ -1764,7 +1766,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                     toast.success('Link copied to clipboard!');
                   }
                 }}
-                className="w-8 h-8 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition shadow-sm hover:border-brand/40"
+                className="w-8 h-8 rounded-xl bg-surface-2 hover:bg-surface-2 border border-border flex items-center justify-center text-text-secondary hover:text-text-primary transition shadow-sm hover:border-brand/40"
                 title="Copy link"
               >
                 <Icon icon="solar:link-linear" width="14" />
@@ -1786,11 +1788,11 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
         {/* Sticky Footer: Only shown in Modal Mode (Eliminates redundant second save in Inline Studio) */}
         {!isInline && (
-          <div className="px-5 py-3 border-t border-white/10 bg-[#121214] flex items-center justify-between shrink-0">
+          <div className="px-5 py-3 border-t border-border bg-surface flex items-center justify-between shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white transition rounded-xl hover:bg-white/5"
+              className="px-4 py-2 text-xs font-semibold text-text-muted hover:text-text-primary transition rounded-xl hover:bg-surface-2"
             >
               Cancel
             </button>

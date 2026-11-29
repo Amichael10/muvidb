@@ -71,7 +71,7 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
       await savePersonMedia({ person_id: person.id, media_type: 'photo', category,
         title: title || 'Official Photo', url: finalUrl, thumbnail_url: finalUrl,
         photographer_credit: photographer || null, year: Number(year), is_primary: isPrimary });
-      toast.success('Photo submitted. It will appear after admin approval.');
+      toast.success('Photo published to your profile!');
       onSaved?.();
       onClose();
     } catch (err) {
@@ -87,9 +87,9 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
       className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md overscroll-contain sm:items-center sm:p-5"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#171717] shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+      <div className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
         {/* Pinned Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#171717] px-5 py-3.5 sm:px-6 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface px-5 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand sm:h-10 sm:w-10">
               <Icon icon="solar:camera-bold" width="20" />
@@ -103,7 +103,7 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="grid h-8 w-8 place-items-center rounded-full bg-white/[.05] text-text-muted transition hover:bg-white/10 hover:text-white"
+            className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-text-muted transition hover:bg-surface-2 hover:text-text-primary"
           >
             <Icon icon="solar:close-circle-linear" width="20" />
           </button>
@@ -118,7 +118,7 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
               onDragLeave={() => setDragOver(false)}
               onDrop={handleDrop}
               className={`relative flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition sm:min-h-[160px] sm:rounded-2xl sm:p-6 ${
-                dragOver ? 'border-brand bg-brand/5' : previewUrl ? 'border-brand/40 bg-black/40' : 'border-white/15 bg-white/[.02] hover:border-white/30'
+                dragOver ? 'border-brand bg-brand/5' : previewUrl ? 'border-brand/40 bg-black/40' : 'border-border bg-surface-2/60 hover:border-white/30'
               }`}
             >
               {previewUrl ? (
@@ -153,7 +153,7 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
                   <p className="mt-0.5 text-[11px] text-text-muted">
                     Supports JPEG, PNG, WebP up to 20MB • Direct Cloudflare R2 Upload
                   </p>
-                  <span className="mt-3 rounded-lg border border-white/10 bg-white/[.05] px-3.5 py-1.5 text-[11px] font-black text-text-primary sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs">
+                  <span className="mt-3 rounded-lg border border-border bg-surface-2 px-3.5 py-1.5 text-[11px] font-black text-text-primary sm:rounded-xl sm:px-4 sm:py-2 sm:text-xs">
                     Browse Files
                   </span>
                 </>
@@ -174,11 +174,11 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
                     className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition sm:p-3 ${
                       category === cat.id
                         ? 'border-brand bg-brand/10 text-text-primary'
-                        : 'border-white/10 bg-white/[.02] text-text-muted hover:border-white/20'
+                        : 'border-border bg-surface-2/60 text-text-muted hover:border-border'
                     }`}
                   >
                     <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${
-                      category === cat.id ? 'border-brand bg-brand text-white' : 'border-white/20'
+                      category === cat.id ? 'border-brand bg-brand text-white' : 'border-border'
                     }`}>
                       {category === cat.id && <Icon icon="solar:check-bold" width="10" />}
                     </span>
@@ -204,7 +204,7 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Official 2026 Headshot"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 />
               </div>
               <div>
@@ -216,13 +216,13 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
                   value={photographer}
                   onChange={(e) => setPhotographer(e.target.value)}
                   placeholder="e.g. Kelechi Amadi-Obi"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-white/[.03] px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
+                  className="mt-1 w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary outline-none focus:border-brand"
                 />
               </div>
             </div>
 
             {/* Primary Headshot Toggle */}
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[.02] p-3 transition hover:border-brand/40 sm:rounded-2xl sm:p-3.5">
+            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-surface-2/60 p-3 transition hover:border-brand/40 sm:rounded-2xl sm:p-3.5">
               <div className="flex items-center gap-2.5 sm:gap-3">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-500/10 text-amber-400 sm:h-9 sm:w-9">
                   <Icon icon="solar:star-bold" width="18" />
@@ -242,11 +242,11 @@ export default function PhotoUploadModal({ person, onClose, onSaved }) {
           </div>
 
           {/* Pinned Footer */}
-          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-white/10 bg-[#171717] px-5 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border bg-surface px-5 py-3 sm:px-6 sm:py-3.5">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-white/10 px-4 py-2 text-xs font-black text-text-muted transition hover:bg-white/[.04] hover:text-white"
+              className="rounded-xl border border-border px-4 py-2 text-xs font-black text-text-muted transition hover:bg-surface-2 hover:text-text-primary"
             >
               Cancel
             </button>
