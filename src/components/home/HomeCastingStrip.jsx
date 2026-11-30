@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
+import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 /**
  * Compact 1-row horizontal strip of live open Casting & Crew Calls for Home.jsx.
@@ -63,30 +64,43 @@ export default function HomeCastingStrip() {
       <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 scrollbar-none sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-3.5 sm:mx-0 sm:px-0 sm:overflow-visible">
         {calls.map((item) => {
           const roleCount = Array.isArray(item.roles) ? item.roles.length : Number(item.role_count || 0);
+          const poster = getOpportunityPoster(item);
           return (
             <Link
               key={item.id}
               to={`/casting-calls/${item.slug || item.id}`}
-              className="w-[260px] shrink-0 snap-start sm:w-auto group flex flex-col justify-between rounded-2xl border border-border bg-surface p-3.5 sm:p-4 hover:border-brand/50 transition-all"
+              className="w-[260px] shrink-0 snap-start sm:w-auto group flex flex-col justify-between rounded-2xl border border-border bg-surface overflow-hidden hover:border-brand/50 transition-all"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">
-                    {item.category?.replace(/_/g, ' ') || 'Casting'}
-                  </span>
-                  {item.compensation_type === 'paid' && (
-                    <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
-                      Paid
+                {poster.src && (
+                  <div className={`h-32 w-full overflow-hidden border-b border-border/60 ${poster.isLogo ? 'bg-surface-2 flex items-center justify-center p-4' : 'bg-surface-2'}`}>
+                    <img
+                      src={poster.src}
+                      alt={item.title}
+                      loading="lazy"
+                      className={poster.isLogo ? 'max-h-full max-w-[65%] object-contain' : 'h-full w-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300'}
+                    />
+                  </div>
+                )}
+                <div className="p-3.5 sm:p-4 pb-0">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand">
+                      {item.category?.replace(/_/g, ' ') || 'Casting'}
                     </span>
-                  )}
+                    {item.compensation_type === 'paid' && (
+                      <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                        Paid
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-sm font-bold text-text-primary line-clamp-2 group-hover:text-brand transition-colors">
+                    {item.title}
+                  </h3>
                 </div>
-                <h3 className="text-sm font-bold text-text-primary line-clamp-2 group-hover:text-brand transition-colors">
-                  {item.title}
-                </h3>
               </div>
 
-              <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
-                <span className="truncate">{item.location || 'Nigeria'}</span>
+              <div className="mx-3.5 sm:mx-4 mb-3.5 sm:mb-4 mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-text-muted">
+                <span className="truncate">{item.city ? `${item.city}, ${item.country || 'Nigeria'}` : item.location || 'Nigeria'}</span>
                 <span className="shrink-0 font-semibold text-text-secondary">
                   {roleCount > 0 ? `${roleCount} role${roleCount > 1 ? 's' : ''}` : item.pay_rate_text || 'Open'}
                 </span>

@@ -6,6 +6,7 @@ import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/ui/PageHeader';
 import EntitySearchSelect from '../../components/marketplace/EntitySearchSelect';
+import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 const CATEGORIES = [
   { value: 'casting_call', label: 'Casting Call (Actors / Talent)', mode: 'casting', discipline: 'acting' },
@@ -313,6 +314,7 @@ export default function OpportunitiesDirectory() {
                   ? String(opp.compensation_type).replace(/_/g, ' ')
                   : 'Compensation TBD';
               const postedDate = opp.published_at || opp.created_at;
+              const poster = getOpportunityPoster(opp);
 
               return (
                 <article
@@ -321,7 +323,23 @@ export default function OpportunitiesDirectory() {
                 >
                   <div className="grid gap-5 lg:grid-cols-12 items-start">
                     {/* Left Main Column: Mandy / Casting Networks Standard */}
-                    <div className="lg:col-span-8 space-y-2.5">
+                    <div className="lg:col-span-8 flex flex-col sm:flex-row gap-4 items-start">
+                      {poster.src && (
+                        <Link
+                          to={`/marketplace/opportunities/${opp.slug}`}
+                          className={`w-full h-44 sm:w-28 sm:h-36 rounded-xl overflow-hidden border border-border shrink-0 ${
+                            poster.isLogo ? 'bg-surface-2 flex items-center justify-center p-3' : 'bg-surface-2'
+                          }`}
+                        >
+                          <img
+                            src={poster.src}
+                            alt={opp.title}
+                            loading="lazy"
+                            className={poster.isLogo ? 'max-h-full max-w-full object-contain' : 'h-full w-full object-cover object-top'}
+                          />
+                        </Link>
+                      )}
+                      <div className="min-w-0 flex-1 space-y-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {opp.is_verified && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-500">
@@ -392,6 +410,7 @@ export default function OpportunitiesDirectory() {
                           <span>{opp.application_method === 'walk_in' ? 'View Audition Details' : 'View Details & Apply'}</span>
                           <Icon icon="solar:arrow-right-linear" width="14" />
                         </Link>
+                      </div>
                       </div>
                     </div>
 
