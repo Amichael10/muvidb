@@ -747,7 +747,7 @@ export default function FilmmakerPortfolio() {
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} ${theme.isLight ? 'light text-zinc-900' : 'text-white'} selection:bg-brand selection:text-black font-sans relative overflow-x-hidden`}
+      className={`min-h-screen ${theme.bg} ${theme.isLight ? 'light text-zinc-900' : 'text-white'} selection:bg-brand selection:text-black font-sans relative overflow-x-hidden md:py-8 md:px-4`}
       style={{
         '--color-brand': accentColor,
         '--color-brand-hover': accentColor,
@@ -794,9 +794,15 @@ export default function FilmmakerPortfolio() {
         </div>
       )}
 
-      {/* Main Content Container: Mobile-First linktree width */}
-      <main className="relative z-10 max-w-md sm:max-w-xl mx-auto px-4 py-4 sm:py-6 pb-20 space-y-4">
-        {/* Standalone Brand Header (Logo on left, "How it works" on right) */}
+      {/* Main Content Container: Mobile-First full-bleed, contained Linktree-style card on desktop */}
+      <main
+        className={`relative z-10 max-w-md sm:max-w-xl md:max-w-[540px] mx-auto px-4 py-4 sm:py-6 pb-20 md:pb-8 md:p-6 md:rounded-[32px] md:border md:backdrop-blur-2xl md:shadow-[0_24px_80px_rgba(0,0,0,0.75)] space-y-4 ${
+          theme.isLight
+            ? 'md:bg-white/92 md:border-black/10'
+            : 'md:bg-[#0b0d13]/90 md:border-white/10'
+        }`}
+      >
+        {/* Standalone Brand Header (Logo on left, Talent/People profile link on right) */}
         <header className="flex items-center justify-between py-2">
           <Link to="/" className="flex items-center group select-none">
             <img
@@ -806,13 +812,13 @@ export default function FilmmakerPortfolio() {
             />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setHowItWorksModalOpen(true)}
-            className="rounded-full bg-brand text-white px-3.5 py-1.5 text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-sm"
+          <Link
+            to={`/people/${person.slug || person.id}`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-3.5 py-1.5 text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-sm"
           >
-            How it works
-          </button>
+            <span>{person.is_verified && person.show_in_talents !== false ? 'Talent Profile' : 'MuviDB Profile'}</span>
+            <Icon icon="solar:arrow-right-up-linear" width="14" />
+          </Link>
         </header>
 
         {/* Profile Identity Card */}
