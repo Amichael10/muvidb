@@ -906,6 +906,30 @@ export default function FilmmakerPortfolio() {
           </div>
         </section>
 
+        {/* Linktree-style Social Icon Strip */}
+        {socialLinks.length > 0 && (
+          <nav aria-label="Social profiles" className="flex flex-wrap items-center justify-center gap-3 py-1">
+            {socialLinks.map(({ platform, url }) => (
+              <a
+                key={platform.key}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackPortfolioEvent(person.id, 'social_click', { platform: platform.key })}
+                title={platform.label}
+                aria-label={platform.label}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 ${
+                  theme.isLight
+                    ? 'bg-black/5 hover:bg-black/10 text-zinc-800 border border-black/10'
+                    : 'bg-white/[0.06] hover:bg-white/[0.14] text-zinc-100 border border-white/10'
+                }`}
+              >
+                <Icon icon={platform.icon} width="20" />
+              </a>
+            ))}
+          </nav>
+        )}
+
         {/* Showreel Section (Interactive video or Banner Preview) */}
         {portfolio.featured_reel_url && (
           <section>
