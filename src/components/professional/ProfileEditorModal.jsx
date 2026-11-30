@@ -114,6 +114,20 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!person?.id) return;
+    supabase
+      .from('person_aliases')
+      .select('alias')
+      .eq('person_id', person.id)
+      .then(({ data }) => {
+        const joined = (data || []).map((r) => r.alias).filter(Boolean).join(', ');
+        setAliasesText(joined);
+        setInitialAliasesText(joined);
+      })
+      .catch(() => {});
+  }, [person?.id]);
+
   const checkYoutube = async () => {
     const identifier = extractChannelIdentifier(youtubeInput.trim());
     if (!identifier) return toast.error('Enter a YouTube channel URL, handle or channel ID.');
@@ -154,21 +168,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         }
       }
 
-      useEffect(() => {
-    if (!person?.id) return;
-    supabase
-      .from('person_aliases')
-      .select('alias')
-      .eq('person_id', person.id)
-      .then(({ data }) => {
-        const joined = (data || []).map((r) => r.alias).filter(Boolean).join(', ');
-        setAliasesText(joined);
-        setInitialAliasesText(joined);
-      })
-      .catch(() => {});
-  }, [person?.id]);
-
-  // 2. Split general profile edits: self-managed fields (social, bio, location, etc.) update immediately;
+      // 2. Split general profile edits: self-managed fields (social, bio, location, etc.) update immediately;
       //    canonical identity changes (name, headshot photo) go to editorial review.
       const changedFields = getChangedProfileFields(person, { ...values, bio });
       const DIRECT_FIELDS = new Set([
