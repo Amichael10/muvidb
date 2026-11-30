@@ -222,6 +222,145 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       return res.status(201).json({ success: true, claim, notification });
     }
 
+    if (action === 'create-fresh-profile') {
+      if (!user) return res.status(403).json({ error: 'Authentication required' });
+
+      const rawName = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
+      const department = String(req.body?.department || 'Acting').trim() || 'Acting';
+      const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 2000) : '';
+      const nationality = typeof req.body?.nationality === 'string' ? req.body.nationality.trim().slice(0, 120) : '';
+      const socialPlatform = String(req.body?.socialPlatform || '').trim().toLowerCase();
+      const socialUrl = String(req.body?.socialUrl || '').trim();
+
+      if (rawName.length < 2 || rawName.length > 120) {
+        return res.status(400).json({ error: 'Please enter your professional name (2–120 characters).' });
+      }
+
+      const { data: existingAccess } = await supabase
+        .from('actor_profile_access')
+        .select('id, person_id')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle();
+
+      if (existingAccess?.person_id) {
+        return res.status(409).json({ error: 'Your account is already connected to a professional profile.' });
+      }
+
+      const { data: pendingClaim } = await supabase
+        .from('profile_claims')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('status', 'pending')
+        .limit(1)
+        .maybeSingle();
+
+      if (pendingClaim?.id) {
+        return res.status(409).json({ error: 'You already have a pending profile claim under review.' });
+      }
+
+      const baseSlug = rawName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'creator';
+      let slug = baseSlug;
+      const { data: slugClash } = await supabase
+        .from('people')
+        .select('id')
+        .eq('slug', slug)
+        .limit(1)
+        .maybeSingle();
+      if (slugClash) {
+        slug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
+      }
+
+      const socialColumnMap: Record<string, string> = {
+        instagram: 'instagram_url',
+        x: 'twitter_url',
+        tiktok: 'tiktok_url',
+        facebook: 'facebook_url',
+        youtube: 'youtube_handle',
+      };
+      const personInsert: Record<string, any> = {
+        name: rawName,
+        slug,
+        known_for_department: department,
+        bio: bio || null,
+        nationality: nationality || null,
+        claimed_by: user.id,
+        is_verified: false,
+        show_in_talents: true,
+      };
+      if (socialPlatform && socialUrl && socialColumnMap[socialPlatform]) {
+        personInsert[socialColumnMap[socialPlatform]] = socialUrl.slice(0, 500);
+      }
+
+      const { data: newPerson, error: personErr } = await supabase
+        .from('people')
+        .insert(personInsert)
+        .select('id, name, slug, known_for_department')
+        .single();
+
+      if (personErr || !newPerson) throw personErr || new Error('Could not create profile');
+
+      const { error: accessErr } = await supabase
+        .from('actor_profile_access')
+        .insert({
+          user_id: user.id,
+          person_id: newPerson.id,
+          access_role: 'owner',
+          status: 'active',
+          granted_by: user.id,
+        });
+
+      if (accessErr) throw accessErr;
+
+      await supabase
+        .from('users')
+        .update({
+          role: 'professional',
+          account_intent: 'professional',
+          linked_profile_id: newPerson.id,
+        })
+        .eq('id', user.id);
+
+      await supabase.auth.admin
+        .updateUserById(user.id, {
+          user_metadata: {
+            ...(user.user_metadata || {}),
+            name: user.user_metadata?.name || rawName,
+            role: 'professional',
+            account_intent: 'professional',
+            onboarded: true,
+          },
+        })
+        .catch(() => {});
+
+      const configured = (process.env.VITE_PUBLIC_SITE_URL || process.env.PUBLIC_SITE_URL || '').trim();
+      const base = (configured || 'https://muvidb.com').replace(/\/$/, '');
+      await sendTelegramMessage({
+        text: [
+          '✨ New Fresh Pro Profile Created',
+          `Name: ${newPerson.name}`,
+          `Craft: ${newPerson.known_for_department || department}`,
+          `User: ${user.email || user.id}`,
+          bio ? `Bio: ${bio.slice(0, 200)}` : null,
+          `Profile: ${base}/people/${newPerson.slug}`,
+        ].filter(Boolean).join('\n'),
+        replyMarkup: {
+          inline_keyboard: [
+            [
+              { text: 'View Profile', url: `${base}/people/${newPerson.slug}` },
+              { text: 'Admin People', url: `${base}/admin/people` },
+            ],
+          ],
+        },
+      }).catch(() => {});
+
+      return res.status(201).json({ success: true, person: newPerson });
+    }
+
     if (action === 'notify-pro-update') {
       if (!user) return res.status(403).json({ error: 'Authentication required' });
       const personId = String(req.body?.personId || '').trim();

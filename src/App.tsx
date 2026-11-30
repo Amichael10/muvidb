@@ -83,6 +83,7 @@ const TitleChecker = lazyWithRetry(() => import('./pages/TitleChecker'));
 const Support = lazyWithRetry(() => import('./pages/Support'));
 const Brand = lazyWithRetry(() => import('./pages/Brand'));
 const OAuthAuthorize = lazyWithRetry(() => import('./pages/OAuthAuthorize'));
+const McpPage = lazyWithRetry(() => import('./pages/McpPage'));
 
 // Lazy admin pages — kept entirely out of the public bundle
 const AdminLayout = lazyWithRetry(() => import('./pages/admin/AdminLayout'));
@@ -387,6 +388,7 @@ export default function App() {
                 <Route path="/brand" element={<Brand />} />
                 <Route path="/brand-kit" element={<Brand />} />
                 <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
+                <Route path="/mcp" element={<McpPage />} />
 
                 {/* Onboarding */}
                 <Route path="/waitlist" element={<Waitlist />} />

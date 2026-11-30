@@ -851,13 +851,23 @@ export default function ProDashboard() {
           ) : (
             <>
               <Icon icon="solar:user-check-linear" width="42" className="mx-auto text-brand" />
-              <h1 className="mt-5 text-3xl font-black text-text-primary">Connect your professional profile</h1>
+              <h1 className="mt-5 text-3xl font-black text-text-primary">Connect or create your professional profile</h1>
               <p className="mt-4 text-sm leading-7 text-text-muted">
-                Find your existing MuviDB page, claim it and bring your credits into your MuviDB Pro workspace.
+                Already credited on MuviDB? Find and claim your existing page. New to the archive or still building your credits? Create a fresh profile to unlock your Pro workspace, Casting Specs, and Creator Link.
               </p>
-              <Link to="/claim" className="mt-7 inline-flex rounded-xl bg-brand px-7 py-3 text-xs font-black text-text-primary">
-                Find my profile
-              </Link>
+              <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <Link to="/claim" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-7 py-3 text-xs font-black text-white hover:brightness-110 transition">
+                  <Icon icon="solar:magnifer-linear" width="16" />
+                  <span>Find my profile</span>
+                </Link>
+                <Link to="/claim?mode=create" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-7 py-3 text-xs font-black text-text-primary hover:border-brand/50 transition">
+                  <Icon icon="solar:user-plus-linear" width="16" className="text-brand" />
+                  <span>Create a fresh profile</span>
+                </Link>
+              </div>
+              <p className="mt-5 rounded-xl border border-border bg-surface-2/70 px-4 py-3 text-xs leading-relaxed text-text-muted">
+                <strong className="text-text-primary">Note:</strong> If we already have an existing profile for you on MuviDB, please search and claim it first. Any fresh profile that matches an existing record will be merged so all your credits stay in one place.
+              </p>
             </>
           )}
         </section>
