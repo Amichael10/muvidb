@@ -172,6 +172,22 @@ export default function ClaimProfile() {
   };
 
   if (submitted) {
+    const claimRef = String(submitted.id).slice(0, 8).toUpperCase();
+    const targetName = submitted.people?.name || person?.name || 'my profile';
+    const targetSlug = submitted.people?.slug || person?.slug || '';
+    const profileUrl = targetSlug ? `https://muvidb.com/people/${targetSlug}` : 'https://muvidb.com';
+    const igMessage = `Hi @muvidb_, I just submitted a claim for ${targetName} (${profileUrl}).\n\nClaim reference: ${claimRef}\nVerification code: ${submitted.verification_code}`;
+
+    const openInstagramDm = async () => {
+      try {
+        await navigator.clipboard.writeText(igMessage);
+        toast.success('Verification message copied! Paste and send it to @muvidb_.');
+      } catch {
+        toast('Send your claim reference and verification code to @muvidb_ on Instagram.');
+      }
+      window.open('https://ig.me/m/muvidb_', '_blank', 'noopener,noreferrer');
+    };
+
     return (
       <main className="min-h-screen bg-bg px-4 pt-32 pb-20">
         <section className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-8 text-center md:p-12">
@@ -181,16 +197,35 @@ export default function ClaimProfile() {
           <p className="mb-3 text-[10px] font-black uppercase tracking-[.25em] text-brand">Claim received</p>
           <h1 className="text-3xl font-black tracking-tight text-text-primary">We’ll contact the social account</h1>
           <p className="mt-5 text-sm leading-7 text-text-muted">
-            MuviDB will contact the social account in this claim from an official MuviDB account. Reply from that account with the claim reference and verification code.
+            MuviDB will contact the social account in this claim from an official MuviDB account, or you can message <span className="font-bold text-text-primary">@muvidb_</span> on Instagram now with your code.
           </p>
           <div className="mt-7 rounded-xl border border-border bg-surface-2 p-5 text-left">
             <p className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Claim reference</p>
-            <p className="mt-1 font-mono text-lg font-black text-text-primary">{String(submitted.id).slice(0, 8).toUpperCase()}</p>
+            <p className="mt-1 font-mono text-lg font-black text-text-primary">{claimRef}</p>
             <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-text-muted">Verification code</p>
             <p className="mt-1 font-mono text-2xl font-black text-brand">{submitted.verification_code}</p>
           </div>
-          <p className="mt-6 text-xs leading-6 text-text-muted">We will never ask for your password, login code, payment, or government ID.</p>
-          <Link to="/pro-dashboard" className="mt-8 inline-flex rounded-xl bg-brand px-7 py-3 text-xs font-black text-white">Track claim</Link>
+
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={openInstagramDm}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black text-white hover:brightness-110 transition active:scale-95 cursor-pointer"
+            >
+              <Icon icon="mdi:instagram" width="17" />
+              <span>Message @muvidb_ on Instagram</span>
+            </button>
+            <Link
+              to="/pro-dashboard"
+              className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl border border-border bg-surface-2 px-6 py-3 text-xs font-black text-text-primary hover:border-brand/50 transition"
+            >
+              Track claim
+            </Link>
+          </div>
+          <p className="mt-3 text-[11px] text-text-muted">
+            Clicking &ldquo;Message @muvidb_&rdquo; copies your verification message + profile link automatically — just paste and send in Instagram.
+          </p>
+          <p className="mt-4 text-xs leading-6 text-text-muted">We will never ask for your password, login code, payment, or government ID.</p>
         </section>
       </main>
     );
