@@ -480,17 +480,45 @@ export default function FilmmakerPortfolio() {
     return 'Filmmaker';
   }, [person, allFilms, stageCredits]);
 
-  // Loading state
+  // Loading state — sleek skeleton matching the Creator Link layout
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#08090b] text-white flex flex-col items-center justify-center p-6">
-        <div className="relative w-14 h-14 flex items-center justify-center">
-          <div className="absolute inset-0 rounded-full border-2 border-[#FF5A1F]/20 animate-ping" />
-          <div className="w-9 h-9 rounded-full border-2 border-[#FF5A1F] border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-[#08090b] text-white md:py-8 md:px-4">
+        <div className="max-w-md sm:max-w-xl md:max-w-[540px] mx-auto px-4 py-4 sm:py-6 md:p-6 md:rounded-[32px] md:border md:border-white/10 md:bg-[#0b0d13]/90 space-y-4 animate-pulse">
+          {/* Header skeleton */}
+          <div className="flex items-center justify-between py-2">
+            <div className="h-7 w-24 rounded-lg bg-white/10" />
+            <div className="h-7 w-28 rounded-full bg-white/10" />
+          </div>
+
+          {/* Hero card skeleton */}
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5 space-y-4">
+            <div className="flex items-start gap-4">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 shrink-0" />
+              <div className="flex-1 space-y-2.5 pt-1">
+                <div className="h-5 w-40 rounded-lg bg-white/10" />
+                <div className="h-3.5 w-28 rounded-lg bg-white/10" />
+                <div className="h-3 w-full rounded bg-white/[0.06]" />
+                <div className="h-3 w-4/5 rounded bg-white/[0.06]" />
+              </div>
+            </div>
+            <div className="h-10 w-full rounded-full bg-white/[0.06]" />
+          </div>
+
+          {/* Social icon strip skeleton */}
+          <div className="flex items-center justify-center gap-3 py-1">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="w-10 h-10 rounded-full bg-white/[0.07]" />
+            ))}
+          </div>
+
+          {/* Link cards skeleton */}
+          <div className="space-y-2.5 pt-1">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-14 w-full rounded-2xl bg-white/[0.05] border border-white/[0.06]" />
+            ))}
+          </div>
         </div>
-        <p className="mt-4 text-xs font-mono uppercase tracking-[0.2em] text-zinc-500">
-          Loading Creator Link...
-        </p>
       </div>
     );
   }
