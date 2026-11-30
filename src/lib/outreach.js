@@ -3,11 +3,12 @@
 const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://muvidb.com').replace(/\/$/, '');
 
 export const DEFAULT_OUTREACH_TEMPLATE = `Hi {first_name} 👋
-I came across your work while we were documenting cast and credits, and I realised you already have quite a body of work behind you.
-We’re building MuviDB to properly document African films and the people who make them, especially work that often gets missed because it lives on YouTube and other platforms.
+We came across your work while documenting cast and credits on MuviDB, and we love the body of work you’ve built so far.
+We’re building MuviDB to properly archive African films and the talent behind them — including YouTube, streaming, cinema, and stage credits that often go undocumented.
 We’ve started putting your filmography together here: {profile_url}
-If you notice anything missing or incorrect, I’d genuinely love for you to tell us. You can also claim the page whenever you want, which lets you update your photo and profile directly: {claim_url}
-Keep going. We’re looking forward to documenting more of your work 🎬`;
+You can claim your verified profile anytime here: {claim_url}
+Once verified, you get your own Creator Link-in-Bio, downloadable PDF CV / EPK, casting specs & Talent Directory listing, and direct media/credit management — plus fans can follow you for instant WhatsApp premiere alerts.
+If anything is missing or needs updating, we’d love to hear from you. Looking forward to documenting more of your work 🎬`;
 
 export const OUTREACH_STATUSES = [
   { id: 'pending', label: 'Not contacted', tone: 'muted' },
@@ -61,5 +62,6 @@ export function fillOutreachTemplate(template, person) {
     .replaceAll('{first_name}', first)
     .replaceAll('{name}', person?.name || first)
     .replaceAll('{profile_url}', profile)
+    .replaceAll('{claim_url}', `${SITE_URL}/claim`)
     .replaceAll('{instagram}', handle ? `@${handle}` : '');
 }
