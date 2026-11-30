@@ -49,12 +49,15 @@ const Signup = lazyWithRetry(() => import('./pages/Signup'));
 const Onboarding = lazyWithRetry(() => import('./pages/Onboarding'));
 const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'));
 const ProDashboard = lazyWithRetry(() => import('./pages/ProDashboard'));
+const CriticDashboard = lazyWithRetry(() => import('./pages/CriticDashboard'));
 const CompanyDashboard = lazyWithRetry(() => import('./pages/CompanyDashboard'));
 const ClaimCompany = lazyWithRetry(() => import('./pages/ClaimCompany'));
 const ClaimProfile = lazyWithRetry(() => import('./pages/ClaimProfile'));
+const ClaimCritic = lazyWithRetry(() => import('./pages/ClaimCritic'));
 
 const PersonDetail = lazyWithRetry(() => import('./pages/PersonDetailV2'));
 const FilmmakerPortfolio = lazyWithRetry(() => import('./pages/FilmmakerPortfolio'));
+const CriticPortfolio = lazyWithRetry(() => import('./pages/CriticPortfolio'));
 const Showtimes = lazyWithRetry(() => import('./pages/Showtimes'));
 const BoxOffice = lazyWithRetry(() => import('./pages/BoxOffice'));
 const FilmBoxOffice = lazyWithRetry(() => import('./pages/FilmBoxOffice'));
@@ -376,6 +379,7 @@ export default function App() {
                 <Route path="/careers/:slug" element={<CareerDetail />} />
                 <Route path="/critics" element={<CriticsList />} />
                 <Route path="/critics/:slug" element={<CriticDetail />} />
+                <Route path="/critic/:handle" element={<CriticPortfolio />} />
                 <Route path="/plays" element={<PlaysList />} />
                 <Route path="/plays/:slug/box-office" element={<PlayBoxOffice />} />
                 <Route path="/plays/:slug" element={<PlayDetail />} />
@@ -397,8 +401,10 @@ export default function App() {
                 {/* Protected Routes */}
                 <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/claim" element={<ProtectedRoute><ClaimProfile /></ProtectedRoute>} />
+                <Route path="/claim/critic" element={<ProtectedRoute><ClaimCritic /></ProtectedRoute>} />
                 <Route path="/claim/company" element={<ProtectedRoute><ClaimCompany /></ProtectedRoute>} />
                 <Route path="/claim-company" element={<ProtectedRoute><ClaimCompany /></ProtectedRoute>} />
+                <Route path="/critic-dashboard" element={<ProtectedRoute><CriticDashboard /></ProtectedRoute>} />
                 <Route path="/company/dashboard" element={<ProtectedRoute><CompanyDashboard /></ProtectedRoute>} />
                 <Route path="/company-dashboard" element={<ProtectedRoute><CompanyDashboard /></ProtectedRoute>} />
                 <Route path="/companies/:slug/manage" element={<ProtectedRoute><CompanyDashboard /></ProtectedRoute>} />

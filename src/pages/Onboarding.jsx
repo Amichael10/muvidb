@@ -58,7 +58,8 @@ export default function Onboarding() {
         // avatar_url: preview // This would be the storage URL normally
       });
       
-      navigate(isProfessional ? '/pro-dashboard?welcome=1' : '/dashboard');
+      const isOnlyCritic = isProfessional && professionalRoles.includes('critic') && professionalRoles.length === 1;
+      navigate(isOnlyCritic ? '/critic-dashboard' : isProfessional ? '/pro-dashboard?welcome=1' : '/dashboard');
     } catch (err) {
       console.error('Onboarding failed:', err);
       toast.error(err?.message || 'Could not complete onboarding.');

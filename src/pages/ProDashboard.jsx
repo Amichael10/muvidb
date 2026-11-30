@@ -868,6 +868,14 @@ export default function ProDashboard() {
               <p className="mt-5 rounded-xl border border-border bg-surface-2/70 px-4 py-3 text-xs leading-relaxed text-text-muted">
                 <strong className="text-text-primary">Note:</strong> If we already have an existing profile for you on MuviDB, please search and claim it first. Any fresh profile that matches an existing record will be merged so all your credits stay in one place.
               </p>
+              <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/5 px-4 py-3 text-xs text-text-muted flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  <strong className="text-text-primary">Are you a Film Critic or Reviewer?</strong> Publish uncensored reviews &amp; open your Press Shop in Critic Studio.
+                </span>
+                <Link to="/critic-dashboard" className="font-black text-brand hover:underline shrink-0">
+                  Open Critic Studio →
+                </Link>
+              </div>
             </>
           )}
         </section>

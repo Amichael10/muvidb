@@ -33,7 +33,8 @@ export default function Signup() {
       if (user.role === 'admin' || user.role === 'admin_limited') {
         navigate('/admin');
       } else if (user.role === 'professional') {
-        navigate(user.onboarded ? '/pro-dashboard' : '/onboarding');
+        const isOnlyCritic = Array.isArray(user.professional_roles) && user.professional_roles.includes('critic') && user.professional_roles.length === 1;
+        navigate(user.onboarded ? (isOnlyCritic ? '/critic-dashboard' : '/pro-dashboard') : '/onboarding');
       } else {
         // Fans and regular users land directly on their dashboard
         navigate('/dashboard');

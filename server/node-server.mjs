@@ -70,6 +70,7 @@ const API_ROUTE_HANDLERS = {
   '/api/marketplace': ['../api/_lib/marketplace_handler.ts', 'handleMarketplace'],
   '/api/content': ['../api/_lib/content_handler.ts', 'handleContent'],
   '/api/actor-claims': ['../api/_lib/actor_claims_handler.ts', 'handleActorClaims'],
+  '/api/critic-studio': ['../api/_lib/critic_studio_handler.ts', 'handleCriticStudio'],
   '/api/company-claims': ['../api/_lib/company_claims_handler.ts', 'handleCompanyClaims'],
   '/api/data': ['../api/data.ts', 'default'],
   '/api/pro-intel': ['../api/pro-intel.ts', 'default'],

@@ -138,6 +138,20 @@ export default function CriticsList() {
                 Verified
               </span>
             </div>
+            <Link
+              to="/critic-dashboard"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-black hover:brightness-110 transition shadow-sm"
+            >
+              <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5" />
+              <span>Launch Critic Studio</span>
+            </Link>
+            <Link
+              to="/claim/critic"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface border border-border hover:border-brand/50 text-text-primary text-xs font-bold transition"
+            >
+              <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-brand" />
+              <span>Claim Critic Page</span>
+            </Link>
           </div>
         }
       />

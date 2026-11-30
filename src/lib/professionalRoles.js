@@ -8,6 +8,7 @@ export const PROFESSIONAL_ROLES = [
   { value: 'composer', label: 'Composer' },
   { value: 'costume_designer', label: 'Costume Designer' },
   { value: 'production_designer', label: 'Production Designer' },
+  { value: 'critic', label: 'Film Critic / Reviewer' },
   { value: 'other', label: 'Other' },
 ];
 

@@ -18,6 +18,7 @@ const BLANK_CRITIC = {
   platform: '',
   handle: '',
   profile_url: '',
+  tier: 'flagship',
   is_verified: true,
 };
 
@@ -103,6 +104,7 @@ export default function AdminCritics() {
         platform: critic.platform || '',
         handle: critic.handle || '',
         profile_url: critic.profile_url || '',
+        tier: critic.tier || 'flagship',
         is_verified: critic.is_verified ?? true,
       });
       setReviewForm(prev => ({ ...prev, critic_id: critic.id, source_publication: critic.publication || '' }));
@@ -593,6 +595,19 @@ export default function AdminCritics() {
                     className="w-full bg-surface-2 border border-border rounded-md px-3.5 py-2.5 text-xs text-text-primary focus:border-brand outline-none resize-none leading-relaxed"
                     placeholder="Enter critic bio..."
                   />
+                </div>
+
+                {/* Critic Tier Selector */}
+                <div>
+                  <label className="block text-xs font-bold text-text-primary mb-1.5">Critic Tier Badge</label>
+                  <select
+                    value={criticFormData.tier || 'flagship'}
+                    onChange={e => setCriticFormData({ ...criticFormData, tier: e.target.value })}
+                    className="w-full bg-surface-2 border border-border rounded-md px-3.5 py-2.5 text-xs text-text-primary focus:border-brand outline-none"
+                  >
+                    <option value="flagship">Flagship Critic (Established / Major Outlet)</option>
+                    <option value="emerging">Emerging Critic (Independent / Rising Voice)</option>
+                  </select>
                 </div>
 
                 {/* Verified toggle switch */}

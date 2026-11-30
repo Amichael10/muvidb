@@ -243,6 +243,10 @@
       "destination": "/api/data?_r=actor-claims"
     },
     {
+      "source": "/api/critic-studio",
+      "destination": "/api/data?_r=critic-studio"
+    },
+    {
       "source": "/api/social",
       "destination": "/api/data?_r=social"
     },

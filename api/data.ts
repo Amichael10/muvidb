@@ -54,6 +54,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { handleActorClaims } = await import('./_lib/actor_claims_handler.js');
       return handleActorClaims(req, res);
     }
+    if (key === 'critic-studio') {
+      const { handleCriticStudio } = await import('./_lib/critic_studio_handler.js');
+      return handleCriticStudio(req, res);
+    }
     if (key === 'social') {
       const { default: handleSocial } = await import('./social.js');
       return handleSocial(req, res);

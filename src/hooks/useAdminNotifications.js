@@ -36,6 +36,8 @@ export function useAdminNotifications(enabled) {
       cinemaResult,
       claimCountResult,
       claimResult,
+      criticClaimCountResult,
+      criticClaimResult,
       actorCreditCountResult,
       contribCountResult,
       mediaCountResult,
@@ -47,6 +49,10 @@ export function useAdminNotifications(enabled) {
       supabase.from('profile_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('profile_claims')
         .select('id,created_at,social_platform,social_handle,verification_status,people!profile_claims_person_id_fkey(name)')
+        .eq('status', 'pending').order('created_at', { ascending: false }).limit(4),
+      supabase.from('critic_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('critic_claims')
+        .select('id,created_at,social_platform,social_handle,verification_status,critics!critic_claims_critic_id_fkey(name)')
         .eq('status', 'pending').order('created_at', { ascending: false }).limit(4),
       supabase.from('actor_credit_requests').select('id', { count: 'exact', head: true }).in('status', ['submitted', 'in_review', 'needs_information']),
       supabase.from('contributions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
@@ -61,7 +67,9 @@ export function useAdminNotifications(enabled) {
     }
 
     const cinemaCount = cinemaCountResult.count ?? 0;
-    const claimCount = claimCountResult.count ?? 0;
+    const actorClaimCount = claimCountResult.count ?? 0;
+    const criticClaimCount = criticClaimCountResult.error ? 0 : (criticClaimCountResult.count ?? 0);
+    const claimCount = actorClaimCount + criticClaimCount;
     const actorCreditCount = actorCreditCountResult.error ? 0 : (actorCreditCountResult.count ?? 0);
     const pendingContribs = contribCountResult.error ? 0 : (contribCountResult.count ?? 0);
     const pendingMediaCount = mediaCountResult.error ? 0 : (mediaCountResult.count ?? 0);
@@ -75,6 +83,14 @@ export function useAdminNotifications(enabled) {
         id: `claim-${item.id}`,
         type: 'actor_claim',
         title: item.people?.name || 'Actor profile claim',
+        detail: `${item.social_handle} on ${item.social_platform}`,
+        time: item.created_at,
+        href: '/admin/claims',
+      })),
+      ...(criticClaimResult.data || []).map((item) => ({
+        id: `critic-claim-${item.id}`,
+        type: 'critic_claim',
+        title: item.critics?.name || 'Critic claim',
         detail: `${item.social_handle} on ${item.social_platform}`,
         time: item.created_at,
         href: '/admin/claims',
@@ -112,6 +128,7 @@ export function useAdminNotifications(enabled) {
       .channel('admin-dashboard-notifications')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pending_cinema_films' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_claims' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'critic_claims' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'actor_credit_requests' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'contributions' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'person_media' }, refresh)

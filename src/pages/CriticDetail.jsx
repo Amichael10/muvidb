@@ -345,9 +345,13 @@ export default function CriticDetail() {
             {/* Editorial Bio, Metadata & Outlets */}
             <div className="flex-1 text-center lg:text-left min-w-0">
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-brand/10 border border-brand/25 text-brand text-[10px] font-black uppercase tracking-wider">
-                  <Icon icon="solar:pen-bold" className="w-3 h-3" />
-                  Verified Film Critic
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-wider ${
+                  critic.tier === 'emerging'
+                    ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                    : 'bg-brand/10 border-brand/25 text-brand'
+                }`}>
+                  <Icon icon={critic.tier === 'emerging' ? 'solar:bolt-bold' : 'solar:crown-bold'} className="w-3 h-3" />
+                  {critic.tier === 'emerging' ? 'Emerging Critic' : 'Flagship Critic'}
                 </span>
 
                 {critic.publication && (
@@ -398,6 +402,24 @@ export default function CriticDetail() {
                     <span>Read on {critic.publication || 'Official Outlet'}</span>
                     <Icon icon="solar:arrow-right-up-linear" className="w-3.5 h-3.5" />
                   </a>
+                )}
+
+                <Link
+                  to={`/critic/@${critic.slug}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-300 font-bold hover:bg-amber-400/25 transition-colors"
+                >
+                  <Icon icon="solar:shop-bold" className="w-3.5 h-3.5" />
+                  <span>Critic Desk &amp; Press Shop</span>
+                </Link>
+
+                {!critic.claimed_by && (
+                  <Link
+                    to={`/claim/critic?critic=${encodeURIComponent(critic.slug || critic.id)}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface border border-border text-text-primary font-bold hover:border-brand/50 transition-colors"
+                  >
+                    <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-brand" />
+                    <span>Claim this Critic Page</span>
+                  </Link>
                 )}
               </div>
             </div>
