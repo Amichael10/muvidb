@@ -36,6 +36,7 @@ const footerGroups = [
       { label: 'Title Registry Checker', to: '/tools/title-checker' },
       { label: 'Film Classification', to: '/classification' },
       { label: 'Developer API & Docs', to: '/developers' },
+      { label: 'MuviDB MCP Server', to: '/mcp', badge: 'AI', badgeColor: 'bg-brand/15 text-brand border-brand/30' },
       { label: 'Brand Kit & Assets', to: '/brand' },
     ],
   },

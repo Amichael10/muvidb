@@ -480,17 +480,45 @@ export default function FilmmakerPortfolio() {
     return 'Filmmaker';
   }, [person, allFilms, stageCredits]);
 
-  // Loading state
+  // Loading state — sleek skeleton matching the Creator Link layout
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#08090b] text-white flex flex-col items-center justify-center p-6">
-        <div className="relative w-14 h-14 flex items-center justify-center">
-          <div className="absolute inset-0 rounded-full border-2 border-[#FF5A1F]/20 animate-ping" />
-          <div className="w-9 h-9 rounded-full border-2 border-[#FF5A1F] border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-[#08090b] text-white md:py-8 md:px-4">
+        <div className="max-w-md sm:max-w-xl md:max-w-[540px] mx-auto px-4 py-4 sm:py-6 md:p-6 md:rounded-[32px] md:border md:border-white/10 md:bg-[#0b0d13]/90 space-y-4 animate-pulse">
+          {/* Header skeleton */}
+          <div className="flex items-center justify-between py-2">
+            <div className="h-7 w-24 rounded-lg bg-white/10" />
+            <div className="h-7 w-28 rounded-full bg-white/10" />
+          </div>
+
+          {/* Hero card skeleton */}
+          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-4 sm:p-5 space-y-4">
+            <div className="flex items-start gap-4">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 shrink-0" />
+              <div className="flex-1 space-y-2.5 pt-1">
+                <div className="h-5 w-40 rounded-lg bg-white/10" />
+                <div className="h-3.5 w-28 rounded-lg bg-white/10" />
+                <div className="h-3 w-full rounded bg-white/[0.06]" />
+                <div className="h-3 w-4/5 rounded bg-white/[0.06]" />
+              </div>
+            </div>
+            <div className="h-10 w-full rounded-full bg-white/[0.06]" />
+          </div>
+
+          {/* Social icon strip skeleton */}
+          <div className="flex items-center justify-center gap-3 py-1">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="w-10 h-10 rounded-full bg-white/[0.07]" />
+            ))}
+          </div>
+
+          {/* Link cards skeleton */}
+          <div className="space-y-2.5 pt-1">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-14 w-full rounded-2xl bg-white/[0.05] border border-white/[0.06]" />
+            ))}
+          </div>
         </div>
-        <p className="mt-4 text-xs font-mono uppercase tracking-[0.2em] text-zinc-500">
-          Loading Creator Link...
-        </p>
       </div>
     );
   }
@@ -747,7 +775,7 @@ export default function FilmmakerPortfolio() {
 
   return (
     <div
-      className={`min-h-screen ${theme.bg} ${theme.isLight ? 'light text-zinc-900' : 'text-white'} selection:bg-brand selection:text-black font-sans relative overflow-x-hidden`}
+      className={`min-h-screen ${theme.bg} ${theme.isLight ? 'light text-zinc-900' : 'text-white'} selection:bg-brand selection:text-black font-sans relative overflow-x-hidden lg:py-8 lg:px-4`}
       style={{
         '--color-brand': accentColor,
         '--color-brand-hover': accentColor,
@@ -760,7 +788,11 @@ export default function FilmmakerPortfolio() {
               '--color-surface-2': '#F4F4F5',
               '--color-border': 'rgba(17, 24, 39, 0.12)',
             }
-          : {}),
+          : {
+              '--color-text-primary': '#FFFFFF',
+              '--color-text-secondary': '#D4D4D8',
+              '--color-text-muted': '#A1A1AA',
+            }),
       }}
     >
       {/* Top Cinema Skin Backdrop Graphic */}
@@ -794,9 +826,15 @@ export default function FilmmakerPortfolio() {
         </div>
       )}
 
-      {/* Main Content Container: Mobile-First linktree width */}
-      <main className="relative z-10 max-w-md sm:max-w-xl mx-auto px-4 py-4 sm:py-6 pb-20 space-y-4">
-        {/* Standalone Brand Header (Logo on left, "How it works" on right) */}
+      {/* Main Content Container: Mobile-First full-bleed, contained Linktree-style card on desktop (lg+) */}
+      <main
+        className={`relative z-10 max-w-md sm:max-w-xl lg:max-w-[540px] mx-auto px-4 py-4 sm:py-6 pb-20 lg:pb-8 lg:p-6 lg:rounded-[32px] lg:border lg:backdrop-blur-2xl lg:shadow-[0_24px_80px_rgba(0,0,0,0.75)] space-y-4 ${
+          theme.isLight
+            ? 'lg:bg-white/92 lg:border-black/10'
+            : 'lg:bg-[#0b0d13]/90 lg:border-white/10'
+        }`}
+      >
+        {/* Standalone Brand Header (Logo on left, Talent/People profile link on right) */}
         <header className="flex items-center justify-between py-2">
           <Link to="/" className="flex items-center group select-none">
             <img
@@ -806,13 +844,13 @@ export default function FilmmakerPortfolio() {
             />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setHowItWorksModalOpen(true)}
-            className="rounded-full bg-brand text-white px-3.5 py-1.5 text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-sm"
+          <Link
+            to={`/people/${person.slug || person.id}`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand text-white px-3.5 py-1.5 text-xs font-bold hover:brightness-110 active:scale-95 transition shadow-sm"
           >
-            How it works
-          </button>
+            <span>{person.is_verified && person.show_in_talents !== false ? 'Talent Profile' : 'MuviDB Profile'}</span>
+            <Icon icon="solar:arrow-right-up-linear" width="14" />
+          </Link>
         </header>
 
         {/* Profile Identity Card */}
@@ -850,18 +888,22 @@ export default function FilmmakerPortfolio() {
             {/* Name, Roles, Bio & Share */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
+                <h1 className="text-xl sm:text-2xl font-bold text-text-primary tracking-tight truncate">
                   {person.name}
                 </h1>
 
                 <div className="flex items-center gap-2 shrink-0 ml-2">
-                  <span className="hidden sm:inline-block text-[11px] font-mono text-zinc-400">
+                  <span className="hidden sm:inline-block text-[11px] font-mono text-text-muted">
                     @{handle}
                   </span>
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white transition active:scale-90"
+                    className={`w-8 h-8 rounded-full border flex items-center justify-center transition active:scale-90 ${
+                      theme.isLight
+                        ? 'bg-black/5 hover:bg-black/10 border-black/10 text-zinc-700 hover:text-zinc-950'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-zinc-300 hover:text-white'
+                    }`}
                     title="Share Creator Link"
                   >
                     <Icon icon="solar:share-linear" width="16" />
@@ -870,34 +912,45 @@ export default function FilmmakerPortfolio() {
               </div>
 
               {/* Roles String */}
-              <p className="text-xs sm:text-sm font-medium text-zinc-400 mt-0.5 truncate">
+              <p className="text-xs sm:text-sm font-medium text-text-muted mt-0.5 truncate">
                 {rolesList}
               </p>
 
               {/* Bio Paragraph */}
-              <p className="text-xs text-zinc-300 leading-relaxed mt-2 line-clamp-3 sm:line-clamp-4">
+              <p className="text-xs text-text-secondary leading-relaxed mt-2 line-clamp-3 sm:line-clamp-4">
                 {portfolio.tagline || person.bio || 'Filmmaker, Director & Creative Producer.'}
               </p>
             </div>
           </div>
 
-          {/* Short Link Pill (Frosted Glass as in Image 5) */}
-          <div className="mt-4 rounded-full bg-white/[0.06] border border-white/10 px-4 py-2.5 flex items-center justify-between text-xs backdrop-blur-md shadow-md">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Icon icon="solar:link-minimalistic-2-bold" className="text-brand shrink-0" width="16" />
-              <span className="font-mono text-zinc-200 text-xs sm:text-sm font-semibold truncate">
-                muvidb.com/@{handle}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={copyPortfolioLink}
-              className="p-1 text-zinc-400 hover:text-white transition active:scale-90 shrink-0 flex items-center gap-1"
-              title="Copy creator link"
+          {/* Social Links Row inside Hero Card */}
+          {socialLinks.length > 0 && (
+            <nav
+              aria-label="Social profiles"
+              className={`mt-4 pt-3.5 border-t flex flex-wrap items-center justify-center gap-2.5 ${
+                theme.isLight ? 'border-black/10' : 'border-white/10'
+              }`}
             >
-              <Icon icon="solar:copy-linear" width="16" />
-            </button>
-          </div>
+              {socialLinks.slice(0, 6).map(({ platform, url }) => (
+                <a
+                  key={platform.key}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackPortfolioEvent(person.id, 'social_click', { platform: platform.key })}
+                  title={platform.label}
+                  aria-label={platform.label}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all hover:scale-110 active:scale-95 ${
+                    theme.isLight
+                      ? 'bg-black/[0.06] hover:bg-black/[0.12] text-zinc-800 border border-black/10'
+                      : 'bg-white/[0.07] hover:bg-white/[0.15] text-zinc-100 border border-white/10'
+                  }`}
+                >
+                  <Icon icon={platform.icon} width="18" />
+                </a>
+              ))}
+            </nav>
+          )}
         </section>
 
         {/* Showreel Section (Interactive video or Banner Preview) */}
@@ -967,7 +1020,7 @@ export default function FilmmakerPortfolio() {
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-2">
                 <span className="w-1 h-5 bg-brand rounded-full shrink-0" />
-                <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                <h3 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
                   Career Impact
                 </h3>
               </div>
@@ -975,7 +1028,7 @@ export default function FilmmakerPortfolio() {
               <button
                 type="button"
                 onClick={() => setMetricsInfoOpen(!metricsInfoOpen)}
-                className="text-zinc-500 hover:text-zinc-300 p-1 transition"
+                className="text-text-muted hover:text-text-primary p-1 transition"
                 title="About Career Impact"
               >
                 <Icon icon="solar:info-circle-linear" width="16" />
@@ -984,7 +1037,7 @@ export default function FilmmakerPortfolio() {
 
             {/* Informational Dropdown Tooltip */}
             {metricsInfoOpen && (
-              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 text-xs text-zinc-300 leading-relaxed mb-2">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-border text-xs text-text-secondary leading-relaxed mb-2">
                 Documented theatrical box office milestones from cinema exhibitors and verified digital viewership across credited productions.
               </div>
             )}
@@ -997,7 +1050,7 @@ export default function FilmmakerPortfolio() {
                   theme.cardBg || 'bg-white/[0.04] border border-white/10'
                 } p-5 relative overflow-hidden shadow-lg`}
               >
-                <div className="flex items-center gap-2 text-zinc-300 text-xs font-semibold mb-2">
+                <div className="flex items-center gap-2 text-text-secondary text-xs font-semibold mb-2">
                   <Icon
                     icon={activeMetricCards[0].icon}
                     className={activeMetricCards[0].iconColor}
@@ -1006,11 +1059,11 @@ export default function FilmmakerPortfolio() {
                   <span>{activeMetricCards[0].label}</span>
                 </div>
 
-                <div className={`text-3xl sm:text-4xl text-white tracking-tight ${activeMetricCards[0].fontClass || 'font-mono font-extrabold'}`}>
+                <div className={`text-3xl sm:text-4xl text-text-primary tracking-tight ${activeMetricCards[0].fontClass || 'font-mono font-extrabold'}`}>
                   {activeMetricCards[0].value}
                 </div>
 
-                <p className="text-xs text-zinc-400 mt-1.5">
+                <p className="text-xs text-text-muted mt-1.5">
                   {activeMetricCards[0].desc1}
                 </p>
 
@@ -1035,17 +1088,17 @@ export default function FilmmakerPortfolio() {
                     } p-4 relative overflow-hidden shadow-lg flex flex-col justify-between`}
                   >
                     <div>
-                      <div className="flex items-center gap-2 text-zinc-300 text-xs font-semibold mb-2">
+                      <div className="flex items-center gap-2 text-text-secondary text-xs font-semibold mb-2">
                         <Icon icon={card.icon} className={card.iconColor} width="16" />
                         <span className="truncate">{card.label}</span>
                       </div>
 
-                      <div className={`text-2xl sm:text-3xl text-white tracking-tight ${card.fontClass || 'font-mono font-extrabold'}`}>
+                      <div className={`text-2xl sm:text-3xl text-text-primary tracking-tight ${card.fontClass || 'font-mono font-extrabold'}`}>
                         {card.value}
                       </div>
                     </div>
 
-                    <p className="text-[11px] text-zinc-400 mt-2 line-clamp-2">
+                    <p className="text-[11px] text-text-muted mt-2 line-clamp-2">
                       {card.descMulti}
                     </p>
 
@@ -1072,17 +1125,17 @@ export default function FilmmakerPortfolio() {
                     } p-3 sm:p-3.5 relative overflow-hidden shadow-lg flex flex-col justify-between`}
                   >
                     <div>
-                      <div className="flex items-center gap-1.5 text-zinc-300 text-[11px] font-semibold mb-1.5">
+                      <div className="flex items-center gap-1.5 text-text-secondary text-[11px] font-semibold mb-1.5">
                         <Icon icon={card.icon} className={`${card.iconColor} shrink-0`} width="14" />
                         <span className="truncate">{card.label}</span>
                       </div>
 
-                      <div className={`text-lg sm:text-2xl text-white tracking-tight ${card.fontClass || 'font-mono font-extrabold'}`}>
+                      <div className={`text-lg sm:text-2xl text-text-primary tracking-tight ${card.fontClass || 'font-mono font-extrabold'}`}>
                         {card.value}
                       </div>
                     </div>
 
-                    <p className="text-[10px] text-zinc-400 mt-1.5 line-clamp-2 leading-tight">
+                    <p className="text-[10px] text-text-muted mt-1.5 line-clamp-2 leading-tight">
                       {card.descMulti}
                     </p>
 
@@ -1162,7 +1215,7 @@ export default function FilmmakerPortfolio() {
             {/* Featured Titles */}
             {topFeaturedTitles.length > 0 && (
               <section className="space-y-3">
-                <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                <h3 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
                   Featured Titles
                 </h3>
 
@@ -1194,7 +1247,7 @@ export default function FilmmakerPortfolio() {
 
             {/* Official Links */}
             <section className="space-y-3">
-              <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+              <h3 className="text-sm sm:text-base font-bold text-text-primary tracking-tight">
                 Official Links
               </h3>
 
@@ -1211,11 +1264,11 @@ export default function FilmmakerPortfolio() {
                         <div
                           className={`w-9 h-9 rounded-xl ${
                             link.badgeBg || 'bg-white/5'
-                          } border border-white/10 flex items-center justify-center shrink-0`}
+                          } border border-border flex items-center justify-center shrink-0`}
                         >
                           <Icon icon={link.icon} className={link.iconColor} width="18" />
                         </div>
-                        <span className="text-xs sm:text-sm font-semibold text-white group-hover:text-brand transition truncate">
+                        <span className="text-xs sm:text-sm font-semibold text-text-primary group-hover:text-brand transition truncate">
                           {link.title}
                         </span>
                       </div>
@@ -1223,7 +1276,7 @@ export default function FilmmakerPortfolio() {
                       <Icon
                         icon="solar:alt-arrow-right-linear"
                         width="16"
-                        className="text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0 ml-2"
+                        className="text-text-muted group-hover:text-text-primary group-hover:translate-x-0.5 transition shrink-0 ml-2"
                       />
                     </div>
                   );
@@ -1318,23 +1371,23 @@ export default function FilmmakerPortfolio() {
                           </div>
 
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-white group-hover:text-brand transition truncate flex items-center gap-2">
+                            <p className="text-sm font-bold text-text-primary group-hover:text-brand transition truncate flex items-center gap-2">
                               <span>{formatFilmTitle(play.title || 'Stage Production')}</span>
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold uppercase tracking-wider">
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 font-bold uppercase tracking-wider">
                                 Stage
                               </span>
                             </p>
-                            <p className="text-xs text-zinc-400">
+                            <p className="text-xs text-text-muted">
                               {stg.role_name || 'Performer'} {play.venue_name ? `· ${play.venue_name}` : ''}
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {play.year && <span className="text-xs font-mono text-zinc-500">{play.year}</span>}
+                          {play.year && <span className="text-xs font-mono text-text-muted">{play.year}</span>}
                           <Icon
                             icon="solar:alt-arrow-right-linear"
-                            className="text-zinc-600 group-hover:text-white transition"
+                            className="text-text-muted group-hover:text-text-primary transition"
                             width="16"
                           />
                         </div>
@@ -1342,7 +1395,7 @@ export default function FilmmakerPortfolio() {
                     );
                   })
                 ) : (
-                  <div className="p-8 text-center text-xs text-zinc-500 font-mono">
+                  <div className="p-8 text-center text-xs text-text-muted font-mono">
                     No verified stage credits listed.
                   </div>
                 )
@@ -1354,7 +1407,7 @@ export default function FilmmakerPortfolio() {
                     className="p-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.03] transition group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-14 rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                      <div className="w-10 h-14 rounded-lg overflow-hidden bg-zinc-900 border border-border shrink-0">
                         <ImageWithFallback
                           src={film.poster_url}
                           alt={film.title}
@@ -1363,10 +1416,10 @@ export default function FilmmakerPortfolio() {
                       </div>
 
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-white group-hover:text-brand transition truncate">
+                        <p className="text-sm font-bold text-text-primary group-hover:text-brand transition truncate">
                           {formatFilmTitle(film.title)}
                         </p>
-                        <p className="text-xs text-zinc-400 truncate">
+                        <p className="text-xs text-text-muted truncate">
                           {film.roles.join(', ')}
                         </p>
                       </div>
@@ -1385,28 +1438,28 @@ export default function FilmmakerPortfolio() {
                           <span>{formatViewsShort(film.view_count)}</span>
                         </span>
                       )}
-                      {film.year && <span className="text-xs font-mono text-zinc-500">{film.year}</span>}
+                      {film.year && <span className="text-xs font-mono text-text-muted">{film.year}</span>}
                       <Icon
                         icon="solar:alt-arrow-right-linear"
-                        className="text-zinc-600 group-hover:text-white transition"
+                        className="text-text-muted group-hover:text-text-primary transition"
                         width="16"
                       />
                     </div>
                   </Link>
                 ))
               ) : (
-                <div className="p-8 text-center text-xs text-zinc-500 font-mono">
+                <div className="p-8 text-center text-xs text-text-muted font-mono">
                   No credits found under {activeFilmographyTab}.
                 </div>
               )}
 
               {/* Show All Toggle */}
               {activeFilmographyTab !== 'stage' && filteredFilms.length > 5 && (
-                <div className="p-3 bg-zinc-950/80 text-center border-t border-white/5">
+                <div className="p-3 bg-surface-2/60 text-center border-t border-border">
                   <button
                     type="button"
                     onClick={() => setShowAllFilmography(!showAllFilmography)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-zinc-300 hover:text-white hover:bg-white/5 border border-white/10 transition"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-2 border border-border transition"
                   >
                     <span>
                       {showAllFilmography ? 'Show Top 5 Only' : `View All ${filteredFilms.length} Credits`}
@@ -1439,7 +1492,7 @@ export default function FilmmakerPortfolio() {
               <button
                 type="button"
                 onClick={() => setPassportModalOpen(true)}
-                className="rounded-2xl border border-white/15 bg-white/5 hover:bg-white/10 p-3.5 text-xs font-bold text-white transition flex items-center justify-center gap-2 hover:border-brand/40 shadow-sm active:scale-95"
+                className="rounded-2xl border border-border bg-surface-2/60 hover:bg-surface-2 p-3.5 text-xs font-bold text-text-primary transition flex items-center justify-center gap-2 hover:border-brand/40 shadow-sm active:scale-95"
               >
                 <Icon icon="solar:document-text-bold" width="16" className="text-brand" />
                 <span>Export PDF CV</span>
@@ -1451,13 +1504,13 @@ export default function FilmmakerPortfolio() {
                 href={portfolio.epk_pdf_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 p-3.5 text-xs font-bold text-white transition flex items-center justify-between"
+                className="w-full rounded-2xl border border-border bg-surface-2/60 hover:bg-surface-2 p-3.5 text-xs font-bold text-text-primary transition flex items-center justify-between"
               >
                 <div className="flex items-center gap-2.5">
                   <Icon icon="solar:download-minimalistic-linear" width="16" className="text-brand" />
                   <span>Download Electronic Press Kit (EPK)</span>
                 </div>
-                <Icon icon="solar:arrow-right-up-linear" width="14" className="text-zinc-400" />
+                <Icon icon="solar:arrow-right-up-linear" width="14" className="text-text-muted" />
               </a>
             )}
 
@@ -1479,20 +1532,20 @@ export default function FilmmakerPortfolio() {
                     } p-3.5 flex items-center justify-between group transition shadow-sm`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0">
                         <Icon icon={link.art.icon || 'solar:link-bold'} className="text-brand" width="16" />
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-xs sm:text-sm font-semibold text-white group-hover:text-brand transition truncate">
+                        <span className="block text-xs sm:text-sm font-semibold text-text-primary group-hover:text-brand transition truncate">
                           {link.title}
                         </span>
-                        <span className="block text-[10px] text-zinc-500 truncate">{link.subtitle}</span>
+                        <span className="block text-[10px] text-text-muted truncate">{link.subtitle}</span>
                       </div>
                     </div>
                     <Icon
                       icon="solar:arrow-right-up-linear"
                       width="16"
-                      className="text-zinc-500 group-hover:text-white transition shrink-0 ml-2"
+                      className="text-text-muted group-hover:text-text-primary transition shrink-0 ml-2"
                     />
                   </a>
                 ))}
@@ -1505,7 +1558,7 @@ export default function FilmmakerPortfolio() {
                 <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 block">
                   Official Channels
                 </span>
-                {socialLinks.map(({ platform, url }) => (
+                {socialLinks.slice(0, 6).map(({ platform, url }) => (
                   <a
                     key={platform.key}
                     href={url}
@@ -1517,14 +1570,14 @@ export default function FilmmakerPortfolio() {
                     } p-3.5 flex items-center justify-between group transition shadow-sm`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                        <Icon icon={platform.icon} className="text-white" width="16" />
+                      <div className="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0">
+                        <Icon icon={platform.icon} className="text-text-primary" width="16" />
                       </div>
                       <div className="min-w-0">
-                        <span className="block text-xs sm:text-sm font-semibold text-white group-hover:text-brand transition truncate">
+                        <span className="block text-xs sm:text-sm font-semibold text-text-primary group-hover:text-brand transition truncate">
                           {platform.label}
                         </span>
-                        <span className="block text-[10px] text-zinc-500 truncate">
+                        <span className="block text-[10px] text-text-muted truncate">
                           {handleFromUrl(url) || prettyUrl(url)}
                         </span>
                       </div>
@@ -1532,7 +1585,7 @@ export default function FilmmakerPortfolio() {
                     <Icon
                       icon="solar:arrow-right-up-linear"
                       width="16"
-                      className="text-zinc-500 group-hover:text-white transition shrink-0 ml-2"
+                      className="text-text-muted group-hover:text-text-primary transition shrink-0 ml-2"
                     />
                   </a>
                 ))}
@@ -1551,8 +1604,8 @@ export default function FilmmakerPortfolio() {
                     <Icon icon="solar:user-id-bold" width="20" />
                   </span>
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-white">Casting & Industry Specs</h3>
-                    <p className="text-[11px] text-zinc-400">Measurements, casting range & professional skills</p>
+                    <h3 className="text-sm sm:text-base font-bold text-text-primary">Casting & Industry Specs</h3>
+                    <p className="text-[11px] text-text-muted">Measurements, casting range & professional skills</p>
                   </div>
                 </div>
                 {castingProfile?.availability_status && (
@@ -1564,58 +1617,35 @@ export default function FilmmakerPortfolio() {
               </div>
 
               {/* Physical Attributes Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Height</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.height_feet_inches || (castingProfile?.height_cm ? `${castingProfile.height_cm} cm` : '5\'10" (178 cm)')}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Playing Age</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.playing_age_min && castingProfile?.playing_age_max 
-                      ? `${castingProfile.playing_age_min} – ${castingProfile.playing_age_max} yrs` 
-                      : '24 – 35 yrs'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Body Type</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.body_type || 'Athletic'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Complexion</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.skin_tone || 'Caramel / Olive'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Hair Color</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.hair_color || 'Black'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Eye Color</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.eye_color || 'Dark Brown'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Base Location</span>
-                  <p className="text-sm font-bold text-white mt-0.5 truncate">
-                    {castingProfile?.location || 'Lagos, Nigeria'}
-                  </p>
-                </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Experience</span>
-                  <p className="text-sm font-bold text-white mt-0.5">
-                    {castingProfile?.experience_level || 'Professional'}
-                  </p>
-                </div>
-              </div>
+              {(() => {
+                const heightText = castingProfile?.height_feet_inches || (castingProfile?.height_cm ? `${castingProfile.height_cm} cm` : null);
+                const ageText = castingProfile?.playing_age_min && castingProfile?.playing_age_max
+                  ? `${castingProfile.playing_age_min} – ${castingProfile.playing_age_max} yrs`
+                  : null;
+                const specs = [
+                  heightText && { label: 'Height', value: heightText },
+                  ageText && { label: 'Playing Age', value: ageText },
+                  castingProfile?.body_type && { label: 'Body Type', value: castingProfile.body_type },
+                  castingProfile?.skin_tone && { label: 'Complexion', value: castingProfile.skin_tone },
+                  castingProfile?.hair_color && { label: 'Hair Color', value: castingProfile.hair_color },
+                  castingProfile?.eye_color && { label: 'Eye Color', value: castingProfile.eye_color },
+                  castingProfile?.location && { label: 'Base Location', value: castingProfile.location, truncate: true },
+                  castingProfile?.experience_level && { label: 'Experience', value: castingProfile.experience_level },
+                ].filter(Boolean);
+                if (specs.length === 0) {
+                  return <p className="text-xs text-text-muted">No physical attributes added yet.</p>;
+                }
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {specs.map((spec) => (
+                      <div key={spec.label} className="rounded-xl bg-surface-2/60 border border-border p-3">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">{spec.label}</span>
+                        <p className={`text-sm font-bold text-text-primary mt-0.5 ${spec.truncate ? 'truncate' : ''}`}>{spec.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* Distinguishing Features */}
               {castingProfile?.distinguishing_features && (
@@ -1626,34 +1656,32 @@ export default function FilmmakerPortfolio() {
               )}
 
               {/* Languages & Accents */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Languages & Accents</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(castingProfile?.languages && castingProfile.languages.length > 0 
-                    ? castingProfile.languages 
-                    : ['English', 'Yoruba', 'Nigerian Pidgin']
-                  ).map((lang, idx) => (
-                    <span key={idx} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/5 text-zinc-300 border border-white/10">
-                      {lang}
-                    </span>
-                  ))}
+              {castingProfile?.languages && castingProfile.languages.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Languages & Accents</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {castingProfile.languages.map((lang, idx) => (
+                      <span key={idx} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-white/5 text-zinc-300 border border-white/10">
+                        {lang}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Skills & Talents */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Skills & Disciplines</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(castingProfile?.skills && castingProfile.skills.length > 0 
-                    ? castingProfile.skills 
-                    : ['Stage Combat', 'Voiceover', 'Accents (British / West African)', 'Improvisation', 'Driving']
-                  ).map((skill, idx) => (
-                    <span key={idx} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-brand/10 text-brand border border-brand/20">
-                      {skill}
-                    </span>
-                  ))}
+              {castingProfile?.skills && castingProfile.skills.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">Skills & Disciplines</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {castingProfile.skills.map((skill, idx) => (
+                      <span key={idx} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-brand/10 text-brand border border-brand/20">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Preferences & Travel */}
               <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
@@ -1696,9 +1724,9 @@ export default function FilmmakerPortfolio() {
             </Link>
           </div>
 
-          <p className="text-[11px] text-zinc-500 font-mono tracking-wider">
+          <p className="text-[11px] text-text-muted font-mono tracking-wider">
             Powered by{' '}
-            <Link to="/" className="text-zinc-300 hover:text-white font-bold underline underline-offset-2">
+            <Link to="/" className="text-text-primary hover:text-brand font-bold underline underline-offset-2">
               MuviDB
             </Link>{' '}
             — The living record of African film & theatre.
@@ -1706,140 +1734,85 @@ export default function FilmmakerPortfolio() {
         </footer>
       </main>
 
-      {/* Direct Work Inquiry Modal */}
-      {contactModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          data-lenis-prevent="true"
-          style={{ overscrollBehavior: 'contain' }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overscroll-contain"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setContactModalOpen(false);
-          }}
-        >
+      {/* External Email Handoff Notice Modal */}
+      {contactModalOpen && (() => {
+        const recipientEmail = portfolio.inquiry_email || person.booking_email;
+        const mailtoHref = recipientEmail
+          ? `mailto:${recipientEmail}?subject=${encodeURIComponent(`Work Inquiry for ${person.name} (via MuviDB)`)}`
+          : null;
+        return (
           <div
-            data-lenis-prevent="true"
-            style={{ overscrollBehavior: 'contain' }}
-            className="w-full max-w-lg rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-8 shadow-2xl relative overscroll-contain"
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setContactModalOpen(false);
+            }}
           >
-            <button
-              onClick={() => setContactModalOpen(false)}
-              className="absolute top-5 right-5 text-zinc-400 hover:text-white p-2"
-            >
-              <Icon icon="solar:close-circle-bold" width="22" />
-            </button>
+            <div className="w-full max-w-md rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-7 shadow-2xl relative text-left">
+              <button
+                type="button"
+                onClick={() => setContactModalOpen(false)}
+                className="absolute top-5 right-5 text-zinc-400 hover:text-white p-1"
+                aria-label="Close"
+              >
+                <Icon icon="solar:close-circle-bold" width="22" />
+              </button>
 
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-              <span className="text-[10px] font-mono uppercase tracking-widest text-brand">Official Channel</span>
+              <div className="flex items-center gap-2 mb-2">
+                <Icon icon="solar:arrow-right-up-bold" className="text-brand" width="16" />
+                <span className="text-[10px] font-mono uppercase tracking-widest text-brand">Leaving MuviDB</span>
+              </div>
+
+              <h3 className="text-lg font-black text-white">
+                Contact {person.name} directly
+              </h3>
+              {mailtoHref ? (
+                <>
+                  <p className="text-xs text-zinc-300 mt-2 leading-relaxed">
+                    MuviDB does not host an in-app inbox. Clicking continue will leave MuviDB and open your email app to message <span className="font-mono text-white">{recipientEmail}</span>.
+                  </p>
+                  <div className="mt-5 flex items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setContactModalOpen(false)}
+                      className="px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white transition"
+                    >
+                      Cancel
+                    </button>
+                    <a
+                      href={mailtoHref}
+                      onClick={() => {
+                        trackPortfolioEvent(person.id, 'inquiry_click', { method: 'mailto' });
+                        setContactModalOpen(false);
+                      }}
+                      className="rounded-full bg-brand text-white px-5 py-2.5 text-xs font-bold hover:brightness-110 transition inline-flex items-center gap-2"
+                    >
+                      <Icon icon="solar:letter-bold" width="14" />
+                      <span>Continue to Email</span>
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-zinc-400 mt-2 leading-relaxed">
+                    {person.name} hasn&apos;t added a public booking email yet. You can reach out via their official social channels listed on this page.
+                  </p>
+                  <div className="mt-5 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setContactModalOpen(false)}
+                      className="rounded-full bg-white/10 hover:bg-white/15 text-white px-5 py-2 text-xs font-bold transition"
+                    >
+                      Got it
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-
-            <h3 className="text-xl font-black text-white">
-              Work Inquiry with {person.name}
-            </h3>
-            <p className="text-xs text-zinc-400 mt-1">
-              Direct professional inquiry for directing, co-production, speaking, or brand collaboration.
-            </p>
-
-            <form onSubmit={handleSendInquiry} className="mt-5 space-y-4 text-left">
-              <div>
-                <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                  Your Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={inquiryForm.name}
-                  onChange={(e) => setInquiryForm({ ...inquiryForm, name: e.target.value })}
-                  placeholder="e.g. Adeola Johnson"
-                  className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                    Your Work Email *
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={inquiryForm.email}
-                    onChange={(e) => setInquiryForm({ ...inquiryForm, email: e.target.value })}
-                    placeholder="name@production.com"
-                    className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                    Project Type
-                  </label>
-                  <select
-                    value={inquiryForm.projectType}
-                    onChange={(e) => setInquiryForm({ ...inquiryForm, projectType: e.target.value })}
-                    className="w-full rounded-xl border border-white/10 bg-zinc-900 px-3.5 py-2.5 text-xs text-white focus:border-brand focus:outline-none"
-                  >
-                    <option value="Directing">Feature / Series Directing</option>
-                    <option value="Cinematography">Cinematography / DP</option>
-                    <option value="Producing">Co-Production Partnership</option>
-                    <option value="Writing">Screenwriting / Story</option>
-                    <option value="Acting">Lead / Featured Acting</option>
-                    <option value="Festival">Festival Programming / Jury</option>
-                    <option value="Other">Other Inquiry</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                  Budget / Scope (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={inquiryForm.budget}
-                  onChange={(e) => setInquiryForm({ ...inquiryForm, budget: e.target.value })}
-                  placeholder="e.g. $50k - $200k / Commercial / Independent"
-                  className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono text-zinc-400 uppercase tracking-wider mb-1">
-                  Project Brief & Dates *
-                </label>
-                <textarea
-                  required
-                  rows={4}
-                  value={inquiryForm.message}
-                  onChange={(e) => setInquiryForm({ ...inquiryForm, message: e.target.value })}
-                  placeholder="Brief summary of the script, timeline, location, and your company..."
-                  className="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-brand focus:outline-none resize-none"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setContactModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={inquirySent}
-                  className="rounded-full bg-brand text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:brightness-110 transition flex items-center gap-2"
-                >
-                  <Icon icon="solar:plain-bold" width="14" />
-                  <span>{inquirySent ? 'Opening Mail...' : 'Send Inquiry'}</span>
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Customizable Career Passport & PDF Export Studio Modal */}
       {passportModalOpen && (

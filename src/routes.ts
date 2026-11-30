@@ -76,6 +76,7 @@ export default [
   route('developers', 'pages/DeveloperApi.jsx'),
   route('api-docs', 'pages/DeveloperApi.jsx', { id: 'api-docs-alias' }),
   route('docs', 'pages/DocsPage.jsx'),
+  route('mcp', 'pages/McpPage.jsx'),
   // Hidden support routes:
   // route('support', 'pages/Support.jsx'),
   // route('support-us', 'pages/Support.jsx', { id: 'support-us-alias' }),

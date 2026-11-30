@@ -52,6 +52,7 @@ export default function PostOpportunityPage() {
     company_name: '',
     film_id: null,
     production_title: '',
+    poster_url: '',
     country: 'Nigeria',
     city: 'Lagos',
     work_arrangement: 'on_location',
@@ -243,6 +244,17 @@ export default function PostOpportunityPage() {
                         ? 'e.g. Sound Recordist & Screenwriter Needed for Limited Series'
                         : 'e.g. 2027 African Filmmakers Development Grant'
                   }
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-text-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-text-secondary mb-1.5">Casting Poster / Flyer Image URL (Optional)</label>
+                <input
+                  type="url"
+                  value={form.poster_url}
+                  onChange={(e) => setForm({ ...form, poster_url: e.target.value })}
+                  placeholder="https://.../casting-poster.jpg"
                   className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-text-primary"
                 />
               </div>

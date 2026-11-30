@@ -177,34 +177,30 @@ export async function fetchPortfolioByHandle(rawHandle: string): Promise<Portfol
   let portfolioRecord: FilmmakerPortfolio | null = null;
   let personId: string | null = null;
 
-  // 1. Try querying filmmaker_portfolios table
-  try {
-    const { data, error } = await supabase
-      .from('filmmaker_portfolios')
-      .select('*')
-      .ilike('handle', handle)
-      .maybeSingle();
+  // 1. Run custom-handle lookup and person-slug lookup in parallel to avoid a sequential waterfall
+  const [portfolioLookup, personLookup] = await Promise.all([
+    Promise.resolve(
+      supabase
+        .from('filmmaker_portfolios')
+        .select('*')
+        .ilike('handle', handle)
+        .maybeSingle()
+    ).catch(() => ({ data: null, error: true })),
+    Promise.resolve(
+      supabase
+        .from('people')
+        .select('id')
+        .or(`slug.eq.${handle},slug.ilike.${handle}`)
+        .limit(1)
+        .maybeSingle()
+    ).catch(() => ({ data: null })),
+  ]);
 
-    if (!error && data) {
-      portfolioRecord = data as FilmmakerPortfolio;
-      personId = data.person_id;
-    }
-  } catch {
-    // Table might not exist yet before migration
-  }
-
-  // 2. If not found by custom handle, try finding person by slug or handle
-  if (!personId) {
-    const { data: personData } = await supabase
-      .from('people')
-      .select('id')
-      .or(`slug.eq.${handle},slug.ilike.${handle}`)
-      .limit(1)
-      .maybeSingle();
-
-    if (personData?.id) {
-      personId = personData.id;
-    }
+  if (!portfolioLookup?.error && portfolioLookup?.data) {
+    portfolioRecord = portfolioLookup.data as FilmmakerPortfolio;
+    personId = portfolioLookup.data.person_id;
+  } else if (personLookup?.data?.id) {
+    personId = personLookup.data.id;
   }
 
   if (!personId) return null;

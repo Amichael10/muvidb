@@ -14,7 +14,7 @@ import {
   personProfileUrl,
 } from '../../lib/outreach';
 
-const TEMPLATE_KEY = 'muvidb_outreach_template_v1';
+const TEMPLATE_KEY = 'muvidb_outreach_template_v2';
 const PAGE_SIZE = 40;
 
 function statusMeta(id) {

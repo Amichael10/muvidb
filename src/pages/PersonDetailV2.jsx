@@ -1841,7 +1841,27 @@ export default function PersonDetailV2() {
       )}
 
       {/* ── CASTING & TALENT SPECIFICATIONS ── */}
-      {(castingProfile || person?.known_for_department?.toLowerCase().includes('act')) && (
+      {(() => {
+        if (!castingProfile) return null;
+        const heightText = castingProfile.height_feet_inches || (castingProfile.height_cm ? `${castingProfile.height_cm} cm` : null);
+        const ageText = castingProfile.playing_age_min && castingProfile.playing_age_max
+          ? `${castingProfile.playing_age_min} – ${castingProfile.playing_age_max} yrs`
+          : null;
+        const hairEyesText = [castingProfile.hair_color, castingProfile.eye_color].filter(Boolean).join(' · ') || null;
+        const specCards = [
+          heightText && { label: 'Height', value: heightText },
+          ageText && { label: 'Playing Age', value: ageText },
+          castingProfile.body_type && { label: 'Body Type', value: castingProfile.body_type },
+          castingProfile.skin_tone && { label: 'Skin Tone', value: castingProfile.skin_tone },
+          hairEyesText && { label: 'Hair & Eyes', value: hairEyesText, truncate: true },
+          castingProfile.location && { label: 'Location', value: castingProfile.location, truncate: true },
+        ].filter(Boolean);
+        const hasLanguages = Array.isArray(castingProfile.languages) && castingProfile.languages.length > 0;
+        const hasSkills = Array.isArray(castingProfile.skills) && castingProfile.skills.length > 0;
+        if (specCards.length === 0 && !hasLanguages && !hasSkills && !castingProfile.distinguishing_features && !castingProfile.availability_status) {
+          return null;
+        }
+        return (
         <section className="border-b border-border py-10 bg-surface/10">
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -1854,7 +1874,7 @@ export default function PersonDetailV2() {
                   </span>
                 </h2>
               </div>
-              {castingProfile?.availability_status && (
+              {castingProfile.availability_status && (
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 self-start sm:self-auto">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span>{castingProfile.availability_status}</span>
@@ -1862,73 +1882,51 @@ export default function PersonDetailV2() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Height</span>
-                <p className="text-sm font-bold text-text-primary mt-1">
-                  {castingProfile?.height_feet_inches || (castingProfile?.height_cm ? `${castingProfile.height_cm} cm` : '5\'10" (178 cm)')}
-                </p>
+            {specCards.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                {specCards.map((spec) => (
+                  <div key={spec.label} className="rounded-2xl border border-border bg-surface p-3.5">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">{spec.label}</span>
+                    <p className={`text-sm font-bold text-text-primary mt-1 ${spec.truncate ? 'truncate' : ''}`}>
+                      {spec.value}
+                    </p>
+                  </div>
+                ))}
               </div>
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Playing Age</span>
-                <p className="text-sm font-bold text-text-primary mt-1">
-                  {castingProfile?.playing_age_min && castingProfile?.playing_age_max 
-                    ? `${castingProfile.playing_age_min} – ${castingProfile.playing_age_max} yrs` 
-                    : '24 – 35 yrs'}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Body Type</span>
-                <p className="text-sm font-bold text-text-primary mt-1">
-                  {castingProfile?.body_type || 'Athletic'}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Skin Tone</span>
-                <p className="text-sm font-bold text-text-primary mt-1">
-                  {castingProfile?.skin_tone || 'Caramel / Olive'}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Hair & Eyes</span>
-                <p className="text-sm font-bold text-text-primary mt-1 truncate">
-                  {castingProfile?.hair_color || 'Black'} · {castingProfile?.eye_color || 'Dark Brown'}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-surface p-3.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Location</span>
-                <p className="text-sm font-bold text-text-primary mt-1 truncate">
-                  {castingProfile?.location || 'Lagos, Nigeria'}
-                </p>
-              </div>
-            </div>
+            )}
 
             {/* Badges for Languages, Skills & Distinguishing Features */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-              <div className="rounded-2xl border border-border bg-surface p-4 space-y-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Languages & Accents</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(castingProfile?.languages?.length ? castingProfile.languages : ['English', 'Yoruba', 'Nigerian Pidgin']).map((lang, i) => (
-                    <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-2 text-text-secondary border border-border">
-                      {lang}
-                    </span>
-                  ))}
-                </div>
-              </div>
+            {(hasLanguages || hasSkills) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                {hasLanguages && (
+                  <div className="rounded-2xl border border-border bg-surface p-4 space-y-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Languages & Accents</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {castingProfile.languages.map((lang, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-2 text-text-secondary border border-border">
+                          {lang}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-              <div className="rounded-2xl border border-border bg-surface p-4 space-y-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Skills & Performance Disciplines</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(castingProfile?.skills?.length ? castingProfile.skills : ['Stage Combat', 'Voiceover', 'Accents (British / West African)', 'Improv', 'Driving']).map((skill, i) => (
-                    <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand/10 text-brand border border-brand/20">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                {hasSkills && (
+                  <div className="rounded-2xl border border-border bg-surface p-4 space-y-2">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block">Skills & Performance Disciplines</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {castingProfile.skills.map((skill, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand/10 text-brand border border-brand/20">
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
-            {castingProfile?.distinguishing_features && (
+            {castingProfile.distinguishing_features && (
               <div className="mt-3 rounded-2xl border border-border bg-surface p-3.5">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block mb-0.5">Distinguishing Features</span>
                 <p className="text-xs text-text-secondary">{castingProfile.distinguishing_features}</p>
@@ -1936,7 +1934,8 @@ export default function PersonDetailV2() {
             )}
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {/* ── 4. COMPREHENSIVE FILMOGRAPHY & THEATRE HUB ── */}
       <section className="py-12 bg-bg border-b border-border">

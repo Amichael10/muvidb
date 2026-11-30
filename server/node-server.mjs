@@ -78,6 +78,7 @@ const API_ROUTE_HANDLERS = {
   '/api/person-media': ['../api/_lib/person_media_handler.ts', 'handlePersonMedia'],
   '/api/external': ['../api/_lib/external_provider_handler.ts', 'handleExternalProvider'],
   '/api/social': ['../api/social.ts', 'default'],
+  '/api/whatsapp': ['../api/_lib/whatsapp_handler.ts', 'handleWhatsApp'],
 };
 
 app.all('/api/:route', async (req, res, next) => {

@@ -11,7 +11,7 @@ curl "https://muvidb.com/api/marketplace?resource=opportunities&discipline=actin
 
 The response is an object with an `opportunities` array. Only published, approved opportunities are returned, newest first.
 
-Each opportunity includes `title`, `slug`, `discipline` (`acting`, `crew`, `mixed`, `training`, `grant`, `festival`), `category` (for example `casting_call`, `crew_job`, `voice_over`), `country`, `city`, `compensation_type` (`paid`, `unpaid`, `stipend`, `undisclosed`), `compensation_min`, `compensation_max`, `currency`, `application_deadline`, `company`, and its open `roles`.
+Each opportunity includes `title`, `slug`, `discipline` (`acting`, `crew`, `mixed`, `training`, `grant`, `festival`), `category` (for example `casting_call`, `crew_job`, `voice_over`), `country`, `city`, `compensation_type` (`paid`, `unpaid`, `stipend`, `undisclosed`), `compensation_min`, `compensation_max`, `currency`, `application_deadline`, `company`, `poster_url` (casting poster or flyer image URL, or `null`), and its open `roles`.
 
 ## Filters
 

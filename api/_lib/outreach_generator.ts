@@ -89,20 +89,21 @@ export async function generatePersonalizedPitch(params: {
     ? highlightFilms.map(f => f.trim()).join(' and ')
     : 'Nollywood projects';
 
-  const prompt = `You are writing a warm, authentic, personal Instagram Direct Message (DM) to an African cinema creator on behalf of MuviDB (the African cinema database).
+  const prompt = `You are writing a warm, authentic Instagram Direct Message (DM) to an African cinema creator on behalf of the MuviDB team (always speak as "we", never "I").
 
 Recipient Name: ${name} (Call them ${firstName})
 Films they worked on: ${filmMention}
 Profile Link: ${profileUrl}
 Claim Link: ${claimUrl}
 
-Write a natural DM following this exact structure and tone:
+Write a natural DM following this exact structure and tone (using "we", never "I"):
 "Hi ${firstName} 👋
-I came across your work while we were documenting the cast and credits for ${filmMention}, and I realised you already have quite a body of work behind you.
-We’re building MuviDB to properly document African films and the people who make them, especially work that often gets missed because it lives on YouTube and other platforms.
+We came across your work while documenting the cast and credits for ${filmMention}, and we love the body of work you’ve built so far.
+We’re building MuviDB to properly archive African films and the talent behind them — including YouTube, streaming, cinema, and stage credits that often go undocumented.
 We’ve started putting your filmography together here: ${profileUrl}
-If you notice anything missing or incorrect, I’d genuinely love for you to tell us. You can also claim the page whenever you want, which lets you update your photo and profile directly: ${claimUrl}
-Keep going. We’re looking forward to documenting more of your work 🎬"
+You can claim your verified profile anytime here: ${claimUrl}
+Once verified, you get your own Creator Link-in-Bio, downloadable PDF CV / EPK, casting specs & Talent Directory listing, and direct media/credit management — plus fans can follow you for instant WhatsApp premiere alerts.
+If anything is missing or needs updating, we’d love to hear from you. Looking forward to documenting more of your work 🎬"
 
 Output ONLY the final DM text. Do not wrap in extra quotes.`;
 
@@ -115,7 +116,7 @@ Output ONLY the final DM text. Do not wrap in extra quotes.`;
     }
     return message;
   } catch (err) {
-    return `Hi ${firstName} 👋\nI came across your work while we were documenting the cast and credits for ${filmMention}, and I realised you already have quite a body of work behind you.\nWe’re building MuviDB to properly document African films and the people who make them, especially work that often gets missed because it lives on YouTube and other platforms.\nWe’ve started putting your filmography together here: ${profileUrl}\nIf you notice anything missing or incorrect, I’d genuinely love for you to tell us. You can also claim the page whenever you want, which lets you update your photo and profile directly: ${claimUrl}\nKeep going. We’re looking forward to documenting more of your work 🎬`;
+    return `Hi ${firstName} 👋\nWe came across your work while documenting the cast and credits for ${filmMention}, and we love the body of work you’ve built so far.\nWe’re building MuviDB to properly archive African films and the talent behind them — including YouTube, streaming, cinema, and stage credits that often go undocumented.\nWe’ve started putting your filmography together here: ${profileUrl}\nYou can claim your verified profile anytime here: ${claimUrl}\nOnce verified, you get your own Creator Link-in-Bio, downloadable PDF CV / EPK, casting specs & Talent Directory listing, and direct media/credit management — plus fans can follow you for instant WhatsApp premiere alerts.\nIf anything is missing or needs updating, we’d love to hear from you. Looking forward to documenting more of your work 🎬`;
   }
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import PageHeader from '../../components/ui/PageHeader';
+import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 export default function MarketplaceHome() {
   const [opportunities, setOpportunities] = useState([]);
@@ -143,37 +144,52 @@ export default function MarketplaceHome() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {opportunities.map((opp) => (
+            {opportunities.map((opp) => {
+              const poster = getOpportunityPoster(opp);
+              return (
               <Link
                 key={opp.id}
                 to={`/marketplace/opportunities/${opp.slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 hover:border-brand/50 transition-all"
+                className="group flex flex-col justify-between rounded-2xl border border-border bg-surface overflow-hidden hover:border-brand/50 transition-all"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
-                    <span className="text-brand">{opp.category.replace(/_/g, ' ')}</span>
-                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-text-muted">
-                      {opp.application_method === 'walk_in'
-                        ? 'Walk-in Audition'
-                        : opp.source_type === 'external'
-                        ? 'External'
-                        : 'Apply on MuviDB'}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 font-heading text-base font-bold text-text-primary line-clamp-2 group-hover:text-brand transition-colors">
-                    {opp.title}
-                  </h3>
-                  {opp.company_name && (
-                    <p className="mt-0.5 text-xs font-semibold text-text-secondary">{opp.company_name}</p>
+                  {poster.src && (
+                    <div className={`relative h-44 w-full overflow-hidden border-b border-border/60 ${poster.isLogo ? 'bg-surface-2 flex items-center justify-center p-6' : 'bg-surface-2'}`}>
+                      <img
+                        src={poster.src}
+                        alt={opp.title}
+                        loading="lazy"
+                        className={poster.isLogo ? 'max-h-full max-w-[70%] object-contain' : 'h-full w-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300'}
+                      />
+                    </div>
                   )}
-                  <p className="mt-1.5 text-xs text-text-muted line-clamp-2">{opp.description}</p>
+                  <div className="p-5 pb-0">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider">
+                      <span className="text-brand">{opp.category.replace(/_/g, ' ')}</span>
+                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-text-muted">
+                        {opp.application_method === 'walk_in'
+                          ? 'Walk-in Audition'
+                          : opp.source_type === 'external'
+                          ? 'External'
+                          : 'Apply on MuviDB'}
+                      </span>
+                    </div>
+                    <h3 className="mt-2 font-heading text-base font-bold text-text-primary line-clamp-2 group-hover:text-brand transition-colors">
+                      {opp.title}
+                    </h3>
+                    {opp.company_name && (
+                      <p className="mt-0.5 text-xs font-semibold text-text-secondary">{opp.company_name}</p>
+                    )}
+                    <p className="mt-1.5 text-xs text-text-muted line-clamp-2">{opp.description}</p>
+                  </div>
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[11px] text-text-muted">
+                <div className="mx-5 mb-5 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[11px] text-text-muted">
                   <span>{[opp.city, opp.country].filter(Boolean).join(', ')}</span>
                   <span className="font-semibold text-brand">{opp.roles?.length ? `${opp.roles.length} role(s)` : opp.discipline}</span>
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

@@ -1,7 +1,6 @@
 import { useState, useEffect, lazy, Suspense, Component } from 'react';
 import type { ReactNode, ComponentType } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { QuickViewProvider } from './context/QuickViewContext';
@@ -84,6 +83,7 @@ const TitleChecker = lazyWithRetry(() => import('./pages/TitleChecker'));
 const Support = lazyWithRetry(() => import('./pages/Support'));
 const Brand = lazyWithRetry(() => import('./pages/Brand'));
 const OAuthAuthorize = lazyWithRetry(() => import('./pages/OAuthAuthorize'));
+const McpPage = lazyWithRetry(() => import('./pages/McpPage'));
 
 // Lazy admin pages — kept entirely out of the public bundle
 const AdminLayout = lazyWithRetry(() => import('./pages/admin/AdminLayout'));
@@ -125,6 +125,8 @@ import MobileNav from './components/layout/MobileNav';
 import SmoothScroll from './components/layout/SmoothScroll';
 import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
+import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
+import AppToaster from './components/ui/AppToaster';
 
 // Protected Route Wrapper
 function ProtectedRoute({ children, allowedRoles = [] }) {
@@ -327,19 +329,10 @@ export default function App() {
           <Router>
             <PageTitleHandler />
             <SmoothScroll>
-              <Toaster 
-              position="top-center" 
-              toastOptions={{
-                style: {
-                  background: '#1A1A1A',
-                  color: '#F2F2F2',
-                  border: '1px solid #333333',
-                },
-              }} 
-              
-            />
+            <AppToaster />
             <CookieConsent />
             <QuickViewModal />
+            <PostSignupWhatsAppModal />
             {/* Signature: subtle film grain over the whole app */}
             <div className="film-grain" aria-hidden="true" />
             <Layout>
@@ -395,6 +388,7 @@ export default function App() {
                 <Route path="/brand" element={<Brand />} />
                 <Route path="/brand-kit" element={<Brand />} />
                 <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
+                <Route path="/mcp" element={<McpPage />} />
 
                 {/* Onboarding */}
                 <Route path="/waitlist" element={<Waitlist />} />

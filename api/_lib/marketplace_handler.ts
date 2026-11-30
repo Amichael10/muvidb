@@ -93,8 +93,7 @@ async function listOpportunities(req: VercelRequest, auth: AuthContext | null) {
     .select(
       `
       id, slug, title, discipline, category, source_type, source_url, source_platform,
-      description, production_title, production_type, company_id, company_name,
-      poster_url,
+      description, production_title, production_type, company_id, company_name, poster_url,
       created_by, recruiter_name, country, city, work_arrangement,
       compensation_type, compensation_min, compensation_max, currency, compensation_unit,
       application_deadline, audition_dates, production_dates, application_method,
@@ -285,6 +284,7 @@ async function createOpportunity(body: Record<string, any>, auth: AuthContext) {
     company_id: body.company_id || null,
     company_name: body.company_name || null,
     film_id: body.film_id || null,
+    poster_url: body.poster_url ? String(body.poster_url).trim().slice(0, 1000) : null,
     created_by: auth.userId,
     recruiter_name: body.recruiter_name || null,
     country: body.country || 'Nigeria',
@@ -368,7 +368,7 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
   }
 
   const patch: Record<string, any> = { updated_at: new Date().toISOString() };
-  for (const key of ['status', 'title', 'description', 'city', 'country', 'application_deadline']) {
+  for (const key of ['status', 'title', 'description', 'city', 'country', 'application_deadline', 'poster_url']) {
     if (body[key] !== undefined) patch[key] = body[key];
   }
   if (auth.isAdmin) {

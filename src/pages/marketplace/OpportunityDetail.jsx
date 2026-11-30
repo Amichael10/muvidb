@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
+import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 export default function OpportunityDetail() {
   const { slug } = useParams();
@@ -145,10 +146,8 @@ export default function OpportunityDetail() {
     Boolean(opportunity.audition_dates) &&
     !isExternalMethod &&
     !isEmailMethod;
-  const posterImageUrl =
-    opportunity.source_url && /\.(webp|png|jpe?g|gif)(\?|$)/i.test(opportunity.source_url)
-      ? opportunity.source_url
-      : null;
+  const resolvedPoster = getOpportunityPoster(opportunity);
+  const posterImageUrl = resolvedPoster.isLogo ? null : resolvedPoster.src;
 
   return (
     <div className="min-h-screen bg-bg text-text-primary px-4 py-10 sm:px-6 lg:px-8">
