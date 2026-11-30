@@ -18,7 +18,17 @@ export default function AdminLayout() {
   useBodyScrollLock(mobileMenuOpen);
 
   const isSuperAdmin = user?.role === 'admin';
-  const { totalCount, cinemaCount, claimCount, notifications, loading: notificationsLoading } = useAdminNotifications(isSuperAdmin);
+  const {
+    totalCount,
+    cinemaCount,
+    claimCount,
+    actorCreditCount,
+    contributionCount,
+    pendingMediaCount,
+    marketplaceCount,
+    notifications,
+    loading: notificationsLoading,
+  } = useAdminNotifications(isSuperAdmin);
   const [isCollapsed, setIsCollapsed] = useState(() => {
     return localStorage.getItem('MuviDB_admin_collapsed') === 'true';
   });
@@ -61,7 +71,7 @@ export default function AdminLayout() {
     // 1. Daily Core & Catalog (Most frequently used)
     { path: '/admin', label: 'Overview', icon: 'solar:graph-up-linear', exact: true, category: 'Daily Core & Catalog' },
     { path: '/admin/films', label: 'Films', icon: 'solar:clapperboard-play-linear', category: 'Daily Core & Catalog' },
-    { path: '/admin/people', label: 'People', icon: 'solar:user-linear', category: 'Daily Core & Catalog' },
+    { path: '/admin/people', label: 'People', icon: 'solar:user-linear', badge: isSuperAdmin ? pendingMediaCount : 0, category: 'Daily Core & Catalog' },
     { path: '/admin/intake', label: 'Social Intake', icon: 'solar:import-linear', category: 'Daily Core & Catalog' },
     { path: '/admin/title-checker', label: 'Title Search', icon: 'solar:magnifer-zoom-in-bold', category: 'Daily Core & Catalog' },
     { path: '/admin/credits', label: 'Credits', icon: 'solar:case-linear', category: 'Daily Core & Catalog' },
@@ -89,11 +99,11 @@ export default function AdminLayout() {
 
     // 4. Community & Moderation
     { path: '/admin/claims', label: 'Pending Claims', icon: 'solar:clipboard-list-linear', badge: isSuperAdmin ? claimCount : 0, category: 'Community & Moderation' },
-    { path: '/admin/marketplace', label: 'Marketplace', icon: 'solar:case-minimalistic-linear', category: 'Community & Moderation' },
+    { path: '/admin/marketplace', label: 'Marketplace', icon: 'solar:case-minimalistic-linear', badge: isSuperAdmin ? marketplaceCount : 0, category: 'Community & Moderation' },
     { path: '/admin/portfolios', label: 'Creator Links & Talents', icon: 'solar:link-circle-linear', category: 'Community & Moderation' },
     { path: '/admin/waitlist', label: 'Waitlist', icon: 'solar:letter-opened-linear', category: 'Community & Moderation' },
-    { path: '/admin/actor-credits', label: 'Actor Credit Requests', icon: 'solar:clapperboard-edit-linear', category: 'Community & Moderation' },
-    { path: '/admin/contributions', label: 'Contributions', icon: 'solar:users-group-rounded-linear', category: 'Community & Moderation' },
+    { path: '/admin/actor-credits', label: 'Actor Credit Requests', icon: 'solar:clapperboard-edit-linear', badge: isSuperAdmin ? actorCreditCount : 0, category: 'Community & Moderation' },
+    { path: '/admin/contributions', label: 'Contributions', icon: 'solar:users-group-rounded-linear', badge: isSuperAdmin ? contributionCount : 0, category: 'Community & Moderation' },
     { path: '/admin/outreach', label: 'Artist Outreach', icon: 'solar:chat-round-line-linear', category: 'Community & Moderation' },
     { path: '/admin/users', label: 'Users', icon: 'solar:users-group-two-rounded-linear', category: 'Community & Moderation' },
 
@@ -110,7 +120,7 @@ export default function AdminLayout() {
     { path: '/admin/jobs', label: 'Careers', icon: 'solar:case-round-linear', category: 'System & Developer' },
     { path: '/admin/endpoints', label: 'API & Endpoints', icon: 'solar:server-minimalistic-linear', category: 'System & Developer' },
     { path: '/admin/api-keys', label: 'Developer API', icon: 'solar:key-minimalistic-square-linear', category: 'System & Developer' },
-  ], [isSuperAdmin, claimCount, cinemaCount]);
+  ], [isSuperAdmin, claimCount, cinemaCount, actorCreditCount, contributionCount, pendingMediaCount, marketplaceCount]);
 
   const [openGroups, setOpenGroups] = useState(() => {
     try {
