@@ -85,7 +85,7 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
         updateType: 'credits',
         summary: `Credit addition: "${proposedFilm?.title || film?.title || 'Film'}" as ${kind === 'cast' ? `Actor (${characterName || 'cast'})` : crewRole}`,
         details: note ? `Note: ${note}` : undefined,
-        link: '/admin/actor-claims'
+        link: '/admin/actor-credits'
       }).catch((err) => console.warn('Credit request telegram notify error:', err));
       onSaved();
       onClose();
