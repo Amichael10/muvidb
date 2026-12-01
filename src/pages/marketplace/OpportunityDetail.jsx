@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import { getOpportunityPoster } from '../../lib/opportunityImage';
+import ConfirmModal from '../../components/admin/ConfirmModal';
 
 export default function OpportunityDetail() {
   const { slug } = useParams();
@@ -13,6 +14,7 @@ export default function OpportunityDetail() {
   const [opportunity, setOpportunity] = useState(null);
   const [loading, setLoading] = useState(true);
   const [ownerBusy, setOwnerBusy] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const [applyRole, setApplyRole] = useState(null);
   const [coverNote, setCoverNote] = useState('');
@@ -178,9 +180,6 @@ export default function OpportunityDetail() {
   }
 
   async function handleOwnerDelete() {
-    if (!window.confirm(`Delete "${opportunity.title}"? This will permanently remove the call and all applications.`)) {
-      return;
-    }
     setOwnerBusy(true);
     try {
       const headers = await authHeaders();
@@ -190,6 +189,7 @@ export default function OpportunityDetail() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not delete casting call');
+      setDeleteModalOpen(false);
       toast.success('Casting call deleted.');
       navigate('/pro-dashboard?tab=casting');
     } catch (err) {
@@ -234,7 +234,7 @@ export default function OpportunityDetail() {
               <button
                 type="button"
                 disabled={ownerBusy}
-                onClick={handleOwnerDelete}
+                onClick={() => setDeleteModalOpen(true)}
                 className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50"
               >
                 <Icon icon="solar:trash-bin-trash-linear" width="13" />
@@ -586,6 +586,17 @@ export default function OpportunityDetail() {
             </div>
           </div>
         </div>
+      )}
+
+      {deleteModalOpen && (
+        <ConfirmModal
+          title="Delete casting call?"
+          message={`Delete "${opportunity.title}"? This will permanently remove the call and all applications.`}
+          confirmLabel="Delete Call"
+          isProcessing={ownerBusy}
+          onConfirm={handleOwnerDelete}
+          onCancel={() => setDeleteModalOpen(false)}
+        />
       )}
     </div>
   );

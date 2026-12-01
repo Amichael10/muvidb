@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
+import ConfirmModal from '../admin/ConfirmModal';
 
 const STATE_BADGE = {
   published: 'bg-emerald-500/15 text-emerald-500',
@@ -38,6 +39,7 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
   const [myGear, setMyGear] = useState([]);
   const [vendorEnquiries, setVendorEnquiries] = useState([]);
   const [busyOppId, setBusyOppId] = useState(null);
+  const [pendingDeleteOpp, setPendingDeleteOpp] = useState(null);
 
   useEffect(() => {
     setSubTab(isCasting ? 'postings' : 'gear');
@@ -129,10 +131,9 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
     }
   }
 
-  async function deleteOpportunity(item) {
-    if (!window.confirm(`Delete "${item.title}"? This will remove all roles and applications for this call permanently.`)) {
-      return;
-    }
+  async function confirmDeleteOpportunity() {
+    const item = pendingDeleteOpp;
+    if (!item) return;
     setBusyOppId(item.id);
     try {
       const headers = await authHeaders();
@@ -143,6 +144,7 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not delete casting call');
       setMyOpps((prev) => prev.filter((o) => o.id !== item.id));
+      setPendingDeleteOpp(null);
       toast.success('Casting call deleted.');
     } catch (err) {
       toast.error(err.message || 'Delete failed');
@@ -393,7 +395,7 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => deleteOpportunity(item)}
+                      onClick={() => setPendingDeleteOpp(item)}
                       className="inline-flex items-center gap-1 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 transition"
                     >
                       <Icon icon="solar:trash-bin-trash-linear" width="13" />
@@ -520,6 +522,17 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
             );
           })}
         </div>
+      )}
+
+      {pendingDeleteOpp && (
+        <ConfirmModal
+          title="Delete casting call?"
+          message={`Delete "${pendingDeleteOpp.title}"? This will permanently remove the call, its roles, and all submitted applications.`}
+          confirmLabel="Delete Call"
+          isProcessing={busyOppId === pendingDeleteOpp.id}
+          onConfirm={confirmDeleteOpportunity}
+          onCancel={() => setPendingDeleteOpp(null)}
+        />
       )}
     </div>
   );

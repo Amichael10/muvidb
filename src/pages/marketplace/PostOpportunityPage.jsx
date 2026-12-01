@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import EntitySearchSelect from '../../components/marketplace/EntitySearchSelect';
+import ConfirmModal from '../../components/admin/ConfirmModal';
 
 const CATEGORIES = [
   { value: 'casting_call', label: 'Casting Call (Actors / Talent)', mode: 'casting', discipline: 'acting' },
@@ -48,6 +49,7 @@ export default function PostOpportunityPage() {
   const [editingOpp, setEditingOpp] = useState(null);
   const [loadingEdit, setLoadingEdit] = useState(Boolean(editSlug));
   const [deleting, setDeleting] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -270,7 +272,6 @@ export default function PostOpportunityPage() {
 
   async function handleDelete() {
     if (!editingOpp) return;
-    if (!window.confirm(`Delete "${editingOpp.title}" permanently? This cannot be undone.`)) return;
     setDeleting(true);
     try {
       const headers = await authHeaders();
@@ -280,6 +281,7 @@ export default function PostOpportunityPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not delete opportunity');
+      setDeleteModalOpen(false);
       toast.success('Casting call deleted.');
       navigate('/pro-dashboard?tab=casting');
     } catch (err) {
@@ -311,7 +313,7 @@ export default function PostOpportunityPage() {
               <button
                 type="button"
                 disabled={deleting}
-                onClick={handleDelete}
+                onClick={() => setDeleteModalOpen(true)}
                 className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50"
               >
                 {deleting ? 'Deleting...' : 'Delete Call'}
@@ -759,6 +761,17 @@ export default function PostOpportunityPage() {
         </div>
         )}
       </div>
+
+      {deleteModalOpen && editingOpp && (
+        <ConfirmModal
+          title="Delete casting call?"
+          message={`Delete "${editingOpp.title}" permanently? All roles and applications will be removed.`}
+          confirmLabel="Delete Call"
+          isProcessing={deleting}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
