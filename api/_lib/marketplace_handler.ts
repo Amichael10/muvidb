@@ -196,15 +196,57 @@ async function getMyEmbedProfile(auth: AuthContext) {
     .select('id, name, slug, profession, bio, profile_image_url')
     .eq('claimed_by', auth.userId)
     .maybeSingle();
-  if (!person) return { person: null, credits: [] };
 
-  const { data: credits } = await supabase
-    .from('credits')
-    .select('role, character_name, films(id, title, year, slug)')
-    .eq('person_id', person.id)
-    .limit(6);
+  if (person) {
+    const [{ data: credits }, { data: showreels }] = await Promise.all([
+      supabase
+        .from('credits')
+        .select('role, character_name, films(id, title, year, slug)')
+        .eq('person_id', person.id)
+        .limit(6),
+      supabase
+        .from('person_media')
+        .select('media_url')
+        .eq('person_id', person.id)
+        .eq('category', 'showreel')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(1),
+    ]);
 
-  return { person, credits: credits || [] };
+    return {
+      person,
+      credits: credits || [],
+      critic: null,
+      criticReviews: [],
+      showreel_url: showreels?.[0]?.media_url || null,
+    };
+  }
+
+  const { data: critic } = await supabase
+    .from('critics')
+    .select('id, name, slug, publication, title, bio, avatar_url, profile_url')
+    .eq('claimed_by', auth.userId)
+    .maybeSingle();
+
+  if (critic) {
+    const { data: criticReviews } = await supabase
+      .from('critic_reviews')
+      .select('rating, films(title, year)')
+      .eq('critic_id', critic.id)
+      .order('created_at', { ascending: false })
+      .limit(4);
+
+    return {
+      person: null,
+      credits: [],
+      critic,
+      criticReviews: criticReviews || [],
+      showreel_url: critic.profile_url || null,
+    };
+  }
+
+  return { person: null, credits: [], critic: null, criticReviews: [], showreel_url: null };
 }
 
 async function getOpportunityBySlug(slug: string, auth: AuthContext | null) {

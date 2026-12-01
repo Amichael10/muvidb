@@ -174,14 +174,14 @@ export default function PostSignupWhatsAppModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[200] flex items-start sm:items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="post-signup-wa-title"
     >
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+      <div className="my-auto bg-surface border border-border rounded-3xl w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto shadow-2xl">
         {/* Header */}
-        <div className="p-5 border-b border-border/60 flex items-start justify-between gap-4 bg-gradient-to-br from-emerald-500/10 via-surface to-surface">
+        <div className="p-5 sm:p-6 border-b border-border/60 flex items-start justify-between gap-4 bg-gradient-to-br from-emerald-500/10 via-surface to-surface">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
               <Icon icon="logos:whatsapp-icon" width="20" />

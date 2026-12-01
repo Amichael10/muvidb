@@ -59,7 +59,13 @@ export default function OpportunityDetail() {
       try {
         const headers = await authHeaders();
         const res = await fetch('/api/marketplace?resource=my_profile', { headers });
-        if (res.ok) setMyProfile(await res.json());
+        if (res.ok) {
+          const data = await res.json();
+          setMyProfile(data);
+          if (!portfolioUrl && data?.showreel_url) {
+            setPortfolioUrl(data.showreel_url);
+          }
+        }
       } catch {
         // optional
       }
@@ -85,6 +91,19 @@ export default function OpportunityDetail() {
           .filter((c) => c.films?.title)
           .map((c) => `- ${c.films.title} (${c.films.year || 'N/A'}) — ${c.character_name || c.role || 'Credit'}`);
         if (creditLines.length > 0) parts.push(`\nSelected MuviDB Credits:\n${creditLines.join('\n')}`);
+      }
+    } else if (myProfile?.critic) {
+      if (embedChecks.profileLink) {
+        parts.push(`\nMuviDB Critic Desk: https://muvidb.com/critic/@${myProfile.critic.slug}`);
+      }
+      if (embedChecks.bio && myProfile.critic.bio) {
+        parts.push(`\nBio: ${myProfile.critic.bio.slice(0, 260)}`);
+      }
+      if (embedChecks.credits && myProfile.criticReviews?.length > 0) {
+        const revLines = myProfile.criticReviews
+          .filter((r) => r.films?.title)
+          .map((r) => `- ${r.films.title} (${r.films.year || 'N/A'})${r.rating != null ? ` — ${r.rating}/10` : ''}`);
+        if (revLines.length > 0) parts.push(`\nSelected Reviews:\n${revLines.join('\n')}`);
       }
     }
     if (embedChecks.reel && portfolioUrl.trim()) {
@@ -517,27 +536,41 @@ export default function OpportunityDetail() {
 
       {/* Email + MuviDB Profile Embed Modal */}
       {emailModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-          <div className="w-full max-w-xl rounded-2xl border border-border bg-surface p-6 space-y-4">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4 overflow-y-auto">
+          <div className="my-auto w-full max-w-xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-heading text-lg font-black text-text-primary">Apply via Email — Embed MuviDB Profile</h3>
+              <div>
+                <h3 className="font-heading text-lg font-black text-text-primary">Apply via Email — Embed MuviDB Profile</h3>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  Checked details are formatted directly into the email body when your mail app opens.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setEmailModalOpen(false);
                   setApplyRole(null);
                 }}
-                className="text-text-muted hover:text-text-primary"
+                className="text-text-muted hover:text-text-primary shrink-0"
               >
                 <Icon icon="solar:close-circle-bold" width="22" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-surface-2 p-3 text-xs">
+            {myProfile && !myProfile.person && !myProfile.critic && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-200">
+                No claimed MuviDB Talent or Critic profile is linked to your account yet, so only your intro and showreel URL will appear below.{' '}
+                <Link to="/claim" className="font-bold underline text-amber-300">
+                  Link or create a profile
+                </Link>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-border bg-surface-2 p-3 text-xs">
               {[
                 ['profileLink', 'Include MuviDB Public Profile Link'],
                 ['bio', 'Include MuviDB Bio'],
-                ['credits', 'Include Verified Film Credits'],
+                ['credits', myProfile?.critic ? 'Include Published Reviews' : 'Include Verified Film Credits'],
                 ['reel', 'Include Showreel / Portfolio URL'],
               ].map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2 text-text-secondary cursor-pointer">
@@ -552,6 +585,21 @@ export default function OpportunityDetail() {
               ))}
             </div>
 
+            {embedChecks.reel && (
+              <div>
+                <label className="block text-[11px] font-bold text-text-secondary mb-1">
+                  Showreel / Portfolio URL
+                </label>
+                <input
+                  type="url"
+                  value={portfolioUrl}
+                  onChange={(e) => setPortfolioUrl(e.target.value)}
+                  placeholder="https://muvidb.com/@yourhandle or YouTube/Vimeo reel URL"
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text-primary"
+                />
+              </div>
+            )}
+
             <textarea
               rows={3}
               value={coverNote}
@@ -560,9 +608,14 @@ export default function OpportunityDetail() {
               className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs text-text-primary"
             />
 
-            <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-black/50 p-3 text-[11px] text-text-secondary">
-              {buildEmailPitch()}
-            </pre>
+            <div>
+              <div className="flex items-center justify-between text-[11px] text-text-muted mb-1">
+                <span className="font-semibold">Email Body Preview (included automatically)</span>
+              </div>
+              <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-black/50 p-3 text-[11px] text-text-secondary">
+                {buildEmailPitch()}
+              </pre>
+            </div>
 
             <div className="flex justify-end gap-2">
               <button
