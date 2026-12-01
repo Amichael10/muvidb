@@ -43,6 +43,17 @@ const REVIEW_TYPES = [
   { value: 'social', label: 'Social Thread / Reel', icon: 'solar:chat-round-line-bold' },
 ];
 
+const DESK_THEMES = [
+  { id: 'heritage', name: 'Nollywood Heritage', tag: 'Amber & Geometric Art', preview: '/skins/heritage-hero.png', accent: '#FF5A1F' },
+  { id: 'noir', name: 'Muvi Noir', tag: 'Celluloid Dark Press', preview: '/skins/noir-hero.png', accent: '#FF5A1F' },
+  { id: 'cyan', name: 'Cyber Neon', tag: 'Electric Cyan', preview: '/skins/cyan-hero.png', accent: '#00E5FF' },
+  { id: 'velvet', name: 'Red Carpet Velvet', tag: 'Premiere Crimson', preview: '/skins/velvet-hero.png', accent: '#E11D48' },
+  { id: 'amethyst', name: 'Imperial Amethyst', tag: 'Royal Editorial', preview: '/skins/amethyst-hero.png', accent: '#A855F7' },
+  { id: 'emerald', name: 'Nollywood Emerald', tag: 'Festival Gold & Green', preview: '/skins/emerald-hero.png', accent: '#10B981' },
+  { id: 'sapphire', name: 'Ocean Sapphire', tag: 'Late-Night Cinema', preview: '/skins/sapphire-hero.png', accent: '#3B82F6' },
+  { id: 'obsidian', name: 'Pure Obsidian', tag: 'Clean Monochrome', preview: '/skins/obsidian-hero.png', accent: '#94A3B8' },
+];
+
 export default function CriticDashboard() {
   const { user, profile } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -73,7 +84,10 @@ export default function CriticDashboard() {
     tagline: '',
     bio: '',
     avatar_url: '',
+    slug: '',
     handle: '',
+    desk_theme: 'heritage',
+    creator_link_published: false,
     booking_email: '',
     booking_whatsapp: '',
     instagram_url: '',
@@ -95,7 +109,10 @@ export default function CriticDashboard() {
       tagline: c.tagline || '',
       bio: c.bio || '',
       avatar_url: c.avatar_url || '',
+      slug: c.slug || '',
       handle: c.handle || '',
+      desk_theme: c.desk_theme || 'heritage',
+      creator_link_published: Boolean(c.creator_link_published || c.tier === 'flagship'),
       booking_email: c.booking_email || '',
       booking_whatsapp: c.booking_whatsapp || '',
       instagram_url: c.instagram_url || '',
@@ -287,7 +304,7 @@ export default function CriticDashboard() {
     }
   };
 
-  const handleSaveProfile = async (e) => {
+  const handleSaveProfile = async (e, overrides = {}) => {
     e?.preventDefault();
     if (!critic) return;
     setSavingProfile(true);
@@ -300,13 +317,18 @@ export default function CriticDashboard() {
           action: 'update-critic-profile',
           criticId: critic.id,
           ...form,
+          ...overrides,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save changes.');
       setCritic(data.critic);
       hydrateForm(data.critic);
-      toast.success('Critic Desk updated.');
+      toast.success(
+        overrides.creator_link_published
+          ? 'Your Critic Creator Link is live!'
+          : 'Critic Studio updated.'
+      );
     } catch (err) {
       toast.error(err.message || 'Failed to save profile.');
     } finally {
@@ -523,24 +545,35 @@ export default function CriticDashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {creatorPath && (
-                <>
-                  <button
-                    type="button"
-                    onClick={copyCreatorLink}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-bold transition"
-                  >
-                    <Icon icon="solar:copy-linear" width="15" />
-                    <span>Copy Desk Link</span>
-                  </button>
-                  <Link
-                    to={creatorPath}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black px-4 py-2 text-xs font-black transition"
-                  >
-                    <Icon icon="solar:eye-bold" width="15" />
-                    <span>View Critic Desk</span>
-                  </Link>
-                </>
+              {critic.creator_link_published || critic.tier === 'flagship' ? (
+                creatorPath && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={copyCreatorLink}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-bold transition"
+                    >
+                      <Icon icon="solar:copy-linear" width="15" />
+                      <span>Copy Creator Link</span>
+                    </button>
+                    <Link
+                      to={creatorPath}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black px-4 py-2 text-xs font-black transition"
+                    >
+                      <Icon icon="solar:eye-bold" width="15" />
+                      <span>View Creator Link</span>
+                    </Link>
+                  </>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('creator_link')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black px-4 py-2 text-xs font-black transition shadow-lg shadow-amber-400/20"
+                >
+                  <Icon icon="solar:link-circle-bold" width="16" />
+                  <span>Create Your Creator Link</span>
+                </button>
               )}
               {critic.slug && (
                 <Link
@@ -591,8 +624,9 @@ export default function CriticDashboard() {
         <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
           {[
             ['reviews', 'Publish & Manage Reviews', 'solar:pen-new-square-bold'],
+            ['creator_link', critic.creator_link_published || critic.tier === 'flagship' ? 'Creator Link' : 'Create Creator Link', 'solar:link-circle-bold'],
             ['shop', 'Press & Services Shop', 'solar:shop-bold'],
-            ['profile', 'Bio, Beats & Desk Links', 'solar:user-id-bold'],
+            ['profile', 'Bio, Beats & Socials', 'solar:user-id-bold'],
           ].map(([key, label, icon]) => (
             <button
               key={key}
@@ -909,7 +943,159 @@ export default function CriticDashboard() {
           </div>
         )}
 
-        {/* TAB 2: Press & Services Shop */}
+        {/* TAB 2: Creator Link Builder (Explicit Handle + Theme Skin + Publish) */}
+        {activeTab === 'creator_link' && (
+          <form
+            onSubmit={(e) => handleSaveProfile(e, { creator_link_published: true })}
+            className="rounded-3xl border border-white/10 bg-[#141418] p-6 space-y-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black">
+                  {critic.creator_link_published || critic.tier === 'flagship'
+                    ? 'Customize Your Critic Creator Link'
+                    : 'Create Your Critic Creator Link'}
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Pick your custom handle and editorial skin — your link opens as a standalone mobile press page with zero navbar distractions.
+                </p>
+              </div>
+              {(critic.creator_link_published || critic.tier === 'flagship') && creatorPath && (
+                <Link
+                  to={creatorPath}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
+                >
+                  <span>Open Live Link</span>
+                  <Icon icon="solar:arrow-right-up-linear" width="14" />
+                </Link>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-zinc-300 mb-1">Custom Handle *</label>
+                <div className="flex items-center rounded-xl border border-white/15 bg-black/40 overflow-hidden">
+                  <span className="px-3 text-xs font-mono text-zinc-400 border-r border-white/10">muvidb.com/critic/@</span>
+                  <input
+                    type="text"
+                    required
+                    value={(form.slug || '').replace(/^@+/, '')}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-'),
+                      }))
+                    }
+                    placeholder="yourname"
+                    className="w-full bg-transparent px-3 py-2.5 text-sm text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-300 mb-1">Masthead Headline / Tagline</label>
+                <input
+                  type="text"
+                  value={form.tagline}
+                  onChange={(e) => setForm((p) => ({ ...p, tagline: e.target.value }))}
+                  placeholder="Sharp Nollywood cinema reviews & festival dispatches"
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="block text-xs font-bold text-zinc-300">Select Theme Skin</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {DESK_THEMES.map((theme) => {
+                  const selected = (form.desk_theme || 'heritage') === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, desk_theme: theme.id }))}
+                      className={`rounded-2xl border overflow-hidden text-left transition cursor-pointer ${
+                        selected ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/10 hover:border-white/30'
+                      }`}
+                    >
+                      <div className="h-14 w-full bg-zinc-900 relative overflow-hidden">
+                        <img src={theme.preview} alt={theme.name} className="w-full h-full object-cover opacity-80" />
+                        <span
+                          className="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full border border-white/50"
+                          style={{ backgroundColor: theme.accent }}
+                        />
+                      </div>
+                      <div className="p-2.5 bg-black/50">
+                        <p className="text-[11px] font-black text-white truncate">{theme.name}</p>
+                        <p className="text-[10px] text-zinc-400 truncate">{theme.tag}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-zinc-300">Featured Links (Substack, Podcast, Press Kit)</label>
+                <button
+                  type="button"
+                  onClick={addCustomLink}
+                  className="text-xs font-bold text-amber-300 hover:underline"
+                >
+                  + Add Link
+                </button>
+              </div>
+              {form.custom_links.length === 0 ? (
+                <p className="text-[11px] text-zinc-500">Optional: add external review newsletters, podcasts, or media kits.</p>
+              ) : (
+                form.custom_links.map((lnk, idx) => (
+                  <div key={lnk.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      value={lnk.title}
+                      onChange={(e) => updateCustomLink(idx, 'title', e.target.value)}
+                      placeholder="Link title"
+                      className="sm:col-span-5 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="url"
+                      value={lnk.url}
+                      onChange={(e) => updateCustomLink(idx, 'url', e.target.value)}
+                      placeholder="https://..."
+                      className="sm:col-span-6 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCustomLink(idx)}
+                      className="sm:col-span-1 text-xs text-red-300 hover:text-red-200 font-bold"
+                    >
+                      Del
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-black font-black text-xs px-6 py-3 transition"
+              >
+                <Icon icon="solar:rocket-2-bold" width="16" />
+                <span>
+                  {savingProfile
+                    ? 'Publishing...'
+                    : critic.creator_link_published || critic.tier === 'flagship'
+                    ? 'Save & Update Creator Link'
+                    : 'Create & Publish Creator Link'}
+                </span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* TAB 3: Press & Services Shop */}
         {activeTab === 'shop' && (
           <form onSubmit={handleSaveProfile} className="space-y-6">
             <div className="rounded-3xl border border-white/10 bg-[#141418] p-6 space-y-5">

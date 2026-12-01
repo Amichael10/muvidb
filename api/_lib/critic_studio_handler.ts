@@ -260,12 +260,31 @@ export async function handleCriticStudio(req: VercelRequest, res: VercelResponse
       const allowedStrings = [
         'name', 'title', 'publication', 'tagline', 'bio', 'avatar_url',
         'handle', 'profile_url', 'booking_email', 'booking_whatsapp',
-        'instagram_url', 'twitter_url', 'youtube_url', 'tiktok_url',
+        'instagram_url', 'twitter_url', 'youtube_url', 'tiktok_url', 'desk_theme',
       ];
       const patch: Record<string, any> = { updated_at: new Date().toISOString() };
       for (const k of allowedStrings) {
         if (req.body?.[k] !== undefined) {
           patch[k] = req.body[k] === null ? null : String(req.body[k]).trim().slice(0, 2000) || null;
+        }
+      }
+      if (typeof req.body?.creator_link_published === 'boolean') {
+        patch.creator_link_published = req.body.creator_link_published;
+      }
+      if (typeof req.body?.slug === 'string' && req.body.slug.trim()) {
+        const requestedSlug = slugify(req.body.slug.replace(/^@+/, ''));
+        if (requestedSlug.length >= 2 && requestedSlug !== critic.slug) {
+          const { data: clash } = await supabase
+            .from('critics')
+            .select('id')
+            .eq('slug', requestedSlug)
+            .neq('id', critic.id)
+            .maybeSingle();
+          if (clash) {
+            return res.status(409).json({ error: `Handle @${requestedSlug} is already taken. Try another one.` });
+          }
+          patch.slug = requestedSlug;
+          if (!patch.handle) patch.handle = `@${requestedSlug}`;
         }
       }
       if (Array.isArray(req.body?.beats)) {

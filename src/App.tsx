@@ -194,7 +194,10 @@ function Layout({ children }) {
   const isAdminPath = location.pathname.startsWith('/admin');
   const isOnboardingPath = location.pathname === '/onboarding';
   const isWaitlistPath = location.pathname === '/waitlist';
-  const isPortfolioPath = location.pathname.startsWith('/@') || location.pathname.startsWith('/portfolio/');
+  const isPortfolioPath =
+    location.pathname.startsWith('/@') ||
+    location.pathname.startsWith('/portfolio/') ||
+    location.pathname.startsWith('/critic/');
   const isOAuthPath = location.pathname.startsWith('/oauth');
   
   const hideLayout = isAdminPath || isOnboardingPath || isWaitlistPath || isPortfolioPath || isOAuthPath;
