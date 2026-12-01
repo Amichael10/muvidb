@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { useAuth } from '../../context/AuthContext';
+import { getProDashboardPath } from '../../lib/professionalRoles';
 
 const MobileNav = () => {
   const location = useLocation();
@@ -19,9 +20,7 @@ const MobileNav = () => {
 
   const getProfilePath = () => {
     if (!user) return '/login';
-    if (user.role === 'admin' || user.role === 'admin_limited') return '/admin';
-    if (user.role === 'professional') return '/pro-dashboard';
-    return '/dashboard';
+    return getProDashboardPath(user);
   };
 
   const navItems = [

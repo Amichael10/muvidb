@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { getProDashboardPath } from '../../lib/professionalRoles';
 
 /**
  * Client-side route guard, extracted from App.tsx so the SSR route config can
@@ -40,7 +41,7 @@ export default function ProtectedRoute({
 
   // Prevent accessing onboarding if already complete
   if ((user.onboarded || effectiveRole === 'fan') && location.pathname === '/onboarding') {
-    return <Navigate to={effectiveRole === 'professional' ? '/pro-dashboard' : '/dashboard'} replace />;
+    return <Navigate to={getProDashboardPath(user, effectiveRole)} replace />;
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(effectiveRole)) {

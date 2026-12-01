@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import AuthLayout from '../components/layout/AuthLayout';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { getFriendlyErrorMessage } from '../utils/errors';
+import { getProDashboardPath } from '../lib/professionalRoles';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -31,23 +32,15 @@ export default function Login() {
     document.title = "MuviDB | Sign In";
   }, []);
 
-  // Redirect if already logged in
+  // Redirect once logged in
   useEffect(() => {
-    if (!user || isLoading) return;
+    if (!user) return;
     if (nextPath) {
       navigate(nextPath, { replace: true });
-    } else if (user.user_metadata?.default_dashboard) {
-      navigate(user.user_metadata.default_dashboard, { replace: true });
-    } else if (user.role === 'professional') {
-      navigate('/pro-dashboard', { replace: true });
-    } else if (user.role === 'admin' || user.role === 'admin_limited') {
-      navigate('/admin', { replace: true });
-    } else if (user.hasCompany) {
-      navigate('/company/dashboard', { replace: true });
     } else {
-      navigate('/dashboard', { replace: true });
+      navigate(getProDashboardPath(user), { replace: true });
     }
-  }, [user, isLoading, navigate, nextPath]);
+  }, [user, navigate, nextPath]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,27 +56,65 @@ export default function Login() {
       const data = await login(email, password, { remember: rememberMe });
       const authUser = data?.user;
       const role = authUser?.user_metadata?.role;
-      
+
       let target = '/dashboard';
       if (nextPath) {
         target = nextPath;
       } else if (authUser?.user_metadata?.default_dashboard) {
         target = authUser.user_metadata.default_dashboard;
-      } else if (role === 'professional') {
-        target = '/pro-dashboard';
       } else if (role === 'admin' || role === 'admin_limited') {
         target = '/admin';
       } else if (authUser?.id) {
-        const { data: companyMember } = await supabase
-          .from('company_members')
-          .select('id')
-          .eq('user_id', authUser.id)
-          .eq('status', 'active')
-          .limit(1)
-          .maybeSingle();
-        if (companyMember?.id) target = '/company/dashboard';
+        // Resolve DB role/professional_roles/company membership with a short timeout so login never hangs
+        const metaRoles = Array.isArray(authUser?.user_metadata?.professional_roles)
+          ? authUser.user_metadata.professional_roles
+          : [];
+        const fallbackRoleTarget =
+          role === 'professional'
+            ? (metaRoles.includes('critic') && metaRoles.length === 1 ? '/critic-dashboard' : '/pro-dashboard')
+            : null;
+
+        try {
+          const resolved = await Promise.race([
+            Promise.all([
+              supabase
+                .from('users')
+                .select('role,professional_roles')
+                .eq('id', authUser.id)
+                .maybeSingle(),
+              supabase
+                .from('company_members')
+                .select('id')
+                .eq('user_id', authUser.id)
+                .eq('status', 'active')
+                .limit(1)
+                .maybeSingle(),
+            ]),
+            new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
+          ]);
+
+          if (resolved) {
+            const [{ data: dbUser }, { data: companyMember }] = resolved;
+            const effectiveRole = dbUser?.role || role;
+            const roles = Array.isArray(dbUser?.professional_roles) && dbUser.professional_roles.length > 0
+              ? dbUser.professional_roles
+              : metaRoles;
+
+            if (effectiveRole === 'admin' || effectiveRole === 'admin_limited') {
+              target = '/admin';
+            } else if (effectiveRole === 'professional') {
+              target = roles.includes('critic') && roles.length === 1 ? '/critic-dashboard' : '/pro-dashboard';
+            } else if (companyMember?.id) {
+              target = '/company/dashboard';
+            }
+          } else if (fallbackRoleTarget) {
+            target = fallbackRoleTarget;
+          }
+        } catch {
+          if (fallbackRoleTarget) target = fallbackRoleTarget;
+        }
       }
-      
+
       navigate(target, { replace: true });
     } catch (err) {
       setError(getFriendlyErrorMessage(err));

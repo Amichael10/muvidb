@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import AuthLayout from '../components/layout/AuthLayout';
 import { Icon } from '@iconify/react';
 import { supabase } from '../lib/supabase';
-import { PROFESSIONAL_ROLES } from '../lib/professionalRoles';
+import { PROFESSIONAL_ROLES, getProDashboardPath } from '../lib/professionalRoles';
 import { toast } from 'react-hot-toast';
 
 export default function Onboarding() {
@@ -19,7 +19,7 @@ export default function Onboarding() {
   useEffect(() => {
     document.title = "MuviDB | Complete Your Profile";
     if (user?.role === 'fan' || user?.onboarded) {
-      navigate(user.role === 'professional' ? '/pro-dashboard' : '/dashboard');
+      navigate(getProDashboardPath(user), { replace: true });
     }
     if (user?.name) setName(user.name);
     if (user?.professional_roles?.length) setProfessionalRoles(user.professional_roles);

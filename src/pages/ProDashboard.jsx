@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { formatRole } from '../lib/creditRoles';
 import { authHeaders } from '../lib/apiAuth';
-import { professionalRoleLabel } from '../lib/professionalRoles';
+import { professionalRoleLabel, isCriticOnlyUser } from '../lib/professionalRoles';
 import { getProfileProgress } from '../lib/professionalProfile';
 import { formatViewCount } from '../utils/youtube';
 import { fetchPersonStageCredits } from '../lib/plays';
@@ -245,15 +245,27 @@ export default function ProDashboard() {
       setAccess(accessRow || null);
 
       if (!accessRow) {
-        const { data: claimRow, error: claimError } = await supabase
-          .from('profile_claims')
-          .select('*,people(*)')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        const [{ data: claimRow, error: claimError }, { data: criticRow }] = await Promise.all([
+          supabase
+            .from('profile_claims')
+            .select('*,people(*)')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from('critics')
+            .select('id')
+            .eq('claimed_by', user.id)
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
         if (claimError) throw claimError;
+        if (!claimRow && (criticRow?.id || isCriticOnlyUser(user))) {
+          navigate('/critic-dashboard', { replace: true });
+          return;
+        }
         setClaim(claimRow || null);
         setCredits([]);
         setStageCredits([]);

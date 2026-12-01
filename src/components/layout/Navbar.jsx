@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Icon } from '@iconify/react';
+import { getProDashboardPath, isCriticOnlyUser } from '../../lib/professionalRoles';
 
 const MOTION_STORAGE_KEY = 'MuviDB_motion_enabled';
 
@@ -138,25 +139,21 @@ export default function Navbar() {
     (link) => location.pathname === link.path || location.pathname.startsWith(`${link.path}/`)
   );
 
-  const isDashboardRoute = ['/dashboard', '/pro-dashboard', '/company/dashboard', '/company-dashboard', '/workspace/marketplace'].some(
+  const isDashboardRoute = ['/dashboard', '/pro-dashboard', '/critic-dashboard', '/company/dashboard', '/company-dashboard', '/workspace/marketplace'].some(
     (p) => location.pathname === p || location.pathname.startsWith(`${p}/`)
   );
 
+  const isCritic = Array.isArray(user?.professional_roles) && user.professional_roles.includes('critic');
+  const isPureCritic = isCriticOnlyUser(user);
+
   const dashboardLinks = [
-    ...(user?.role === 'professional' ? [{ name: 'Pro Studio', path: '/pro-dashboard', icon: 'solar:star-circle-bold' }] : []),
+    ...(isCritic ? [{ name: 'Critic Studio', path: '/critic-dashboard', icon: 'solar:pen-new-square-bold' }] : []),
+    ...(user?.role === 'professional' && !isPureCritic ? [{ name: 'Pro Studio', path: '/pro-dashboard', icon: 'solar:star-circle-bold' }] : []),
     ...(user?.hasCompany ? [{ name: 'Company Studio', path: '/company/dashboard', icon: 'solar:buildings-2-bold' }] : []),
     ...(user?.role !== 'professional' && !user?.hasCompany ? [{ name: 'Member Watchlist', path: '/dashboard', icon: 'solar:bookmark-bold' }] : []),
   ];
 
-  const primaryDashboardPath =
-    (user?.role === 'admin' || user?.role === 'admin_limited')
-      ? '/admin'
-      : user?.user_metadata?.default_dashboard ||
-        (user?.role === 'professional'
-          ? '/pro-dashboard'
-          : user?.hasCompany
-            ? '/company/dashboard'
-            : '/dashboard');
+  const primaryDashboardPath = getProDashboardPath(user);
 
   const avatarInitial = user?.name?.replace(/^\[[^\]]+\]\s*/, '').charAt(0)?.toUpperCase() || 'U';
 

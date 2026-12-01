@@ -16,3 +16,19 @@ export function professionalRoleLabel(value) {
   return PROFESSIONAL_ROLES.find((role) => role.value === value)?.label
     || String(value || '').replaceAll('_', ' ').replace(/\b\w/g, (character) => character.toUpperCase());
 }
+
+export function isCriticOnlyUser(user) {
+  const roles = Array.isArray(user?.professional_roles) ? user.professional_roles : [];
+  return roles.includes('critic') && roles.length === 1;
+}
+
+export function getProDashboardPath(user, effectiveRole = null) {
+  const role = effectiveRole || user?.role;
+  if (role === 'admin' || role === 'admin_limited') return '/admin';
+  if (user?.user_metadata?.default_dashboard) return user.user_metadata.default_dashboard;
+  if (role === 'professional') {
+    return isCriticOnlyUser(user) ? '/critic-dashboard' : '/pro-dashboard';
+  }
+  if (user?.hasCompany) return '/company/dashboard';
+  return '/dashboard';
+}

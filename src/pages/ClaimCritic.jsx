@@ -52,6 +52,8 @@ export default function ClaimCritic() {
   const [freshBio, setFreshBio] = useState('');
   const [freshInstagram, setFreshInstagram] = useState('');
   const [creatingFresh, setCreatingFresh] = useState(false);
+  const [existingCritic, setExistingCritic] = useState(null);
+  const [checkingExisting, setCheckingExisting] = useState(true);
 
   useEffect(() => {
     document.title = 'Critic Studio Onboarding | MuviDB';
@@ -79,18 +81,30 @@ export default function ClaimCritic() {
   }, [user?.name, freshName]);
 
   useEffect(() => {
-    if (!user?.id) return;
-    fetch('/api/critic-studio?action=get-my-critic', { headers: { Authorization: `Bearer ${(supabase.auth.getSession && '') || ''}` } }).catch(() => {});
+    if (!user?.id) {
+      setCheckingExisting(false);
+      return;
+    }
+    let active = true;
+    setCheckingExisting(true);
     (async () => {
       try {
         const headers = await authHeaders();
         const res = await fetch('/api/critic-studio?action=get-my-critic', { headers });
         const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (data?.critic) setExistingCritic(data.critic);
         if (data?.claim && data.claim.status === 'pending') {
           setSubmittedClaim(data.claim);
         }
       } catch {}
+      finally {
+        if (active) setCheckingExisting(false);
+      }
     })();
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -203,6 +217,65 @@ export default function ClaimCritic() {
       setSubmitting(false);
     }
   };
+
+  if (checkingExisting) {
+    return (
+      <main className="min-h-screen bg-bg px-4 pt-32 pb-20">
+        <div className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-10 text-center space-y-3">
+          <Icon icon="svg-spinners:ring-resize" width="28" className="mx-auto text-brand" />
+          <p className="text-xs text-text-muted">Checking your Critic Studio status...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (existingCritic && !selectedCritic && !submittedClaim) {
+    const deskPath = existingCritic.slug ? `/critic/@${existingCritic.slug}` : '/critics';
+    return (
+      <main className="min-h-screen bg-bg px-4 pt-32 pb-20">
+        <section className="mx-auto max-w-xl rounded-2xl border border-border bg-surface p-8 text-center md:p-12 space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300 border border-amber-400/30">
+            <Icon icon="solar:pen-new-square-bold" width="32" />
+          </div>
+          <div className="space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-[.25em] text-brand">Critic Studio Ready</p>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-text-primary">
+              {existingCritic.name}
+            </h1>
+            <p className="text-sm text-text-muted">
+              Your Critic Studio is already active ({existingCritic.tier === 'flagship' ? 'Flagship Critic' : 'Emerging Critic'}). Publish reviews directly or update your Press Shop anytime.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Link
+              to="/critic-dashboard"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black text-white hover:brightness-110 transition"
+            >
+              <Icon icon="solar:pen-new-square-bold" width="16" />
+              <span>Open Critic Studio</span>
+            </Link>
+            <Link
+              to={deskPath}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-6 py-3 text-xs font-bold text-text-primary hover:border-brand/50 transition"
+            >
+              <span>View Critic Desk</span>
+            </Link>
+          </div>
+          {!existingCritic.is_verified && (
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setSelectedCritic(existingCritic)}
+                className="text-xs font-bold text-brand hover:underline"
+              >
+                Verify badge with @muvidb_ →
+              </button>
+            </div>
+          )}
+        </section>
+      </main>
+    );
+  }
 
   if (submittedClaim) {
     const claimRef = String(submittedClaim.id).slice(0, 8).toUpperCase();

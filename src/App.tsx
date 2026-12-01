@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { QuickViewProvider } from './context/QuickViewContext';
 import ErrorPage from './components/ErrorPage';
+import { getProDashboardPath } from './lib/professionalRoles';
 
 // Eager: landing page only (keeps first paint / LCP fast)
 import Home from './pages/Home';
@@ -151,7 +152,7 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
 
   // Prevent accessing onboarding if already complete
   if ((user.onboarded || effectiveRole === 'fan') && location.pathname === '/onboarding') {
-    return <Navigate to={effectiveRole === 'professional' ? '/pro-dashboard' : '/dashboard'} replace />;
+    return <Navigate to={getProDashboardPath(user, effectiveRole)} replace />;
   }
   
   if (allowedRoles.length > 0 && !allowedRoles.includes(effectiveRole)) {
