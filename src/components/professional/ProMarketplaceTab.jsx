@@ -37,6 +37,7 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
   const [recruiterApps, setRecruiterApps] = useState([]);
   const [myGear, setMyGear] = useState([]);
   const [vendorEnquiries, setVendorEnquiries] = useState([]);
+  const [busyOppId, setBusyOppId] = useState(null);
 
   useEffect(() => {
     setSubTab(isCasting ? 'postings' : 'gear');
@@ -105,6 +106,48 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
       loadData();
     } catch (err) {
       toast.error(err.message);
+    }
+  }
+
+  async function toggleOpportunityStatus(item, nextStatus) {
+    setBusyOppId(item.id);
+    try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch('/api/marketplace?resource=opportunities', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ id: item.id, status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not update casting call status');
+      setMyOpps((prev) => prev.map((o) => (o.id === item.id ? { ...o, status: nextStatus } : o)));
+      toast.success(nextStatus === 'closed' ? 'Casting call closed.' : 'Casting call published live.');
+    } catch (err) {
+      toast.error(err.message || 'Update failed');
+    } finally {
+      setBusyOppId(null);
+    }
+  }
+
+  async function deleteOpportunity(item) {
+    if (!window.confirm(`Delete "${item.title}"? This will remove all roles and applications for this call permanently.`)) {
+      return;
+    }
+    setBusyOppId(item.id);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`/api/marketplace?resource=opportunities&id=${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not delete casting call');
+      setMyOpps((prev) => prev.filter((o) => o.id !== item.id));
+      toast.success('Casting call deleted.');
+    } catch (err) {
+      toast.error(err.message || 'Delete failed');
+    } finally {
+      setBusyOppId(null);
     }
   }
 
@@ -307,27 +350,62 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
             const statusLabel = String(item.status || 'pending').replace(/_/g, ' ');
 
             if (isCasting && subTab === 'postings') {
+              const isBusy = busyOppId === item.id;
+              const isClosed = item.status === 'closed' || item.status === 'draft';
+              const thumb = item.poster_url || item.film?.poster_url || item.company?.logo_url;
               return (
                 <div key={item.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 hover:bg-surface-2/50 transition">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Link to={`/marketplace/opportunities/${item.slug}`} className="truncate text-sm font-bold text-text-primary hover:text-brand">
-                        {item.title}
-                      </Link>
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${badgeTone}`}>
-                        {statusLabel}
-                      </span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {thumb && (
+                      <img src={thumb} alt="" className="h-12 w-10 rounded-lg object-cover border border-border shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Link to={`/marketplace/opportunities/${item.slug}`} className="truncate text-sm font-bold text-text-primary hover:text-brand">
+                          {item.title}
+                        </Link>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize ${badgeTone}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-text-muted">
+                        {(item.category || item.opportunity_type || 'casting call').replace(/_/g, ' ')} · {item.city || 'Remote'} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-text-muted">
-                      {item.opportunity_type?.replace(/_/g, ' ')} · {item.city || 'Remote'} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}
-                    </p>
                   </div>
-                  <Link
-                    to={`/marketplace/opportunities/${item.slug}`}
-                    className="shrink-0 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand/40"
-                  >
-                    View Call
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Link
+                      to={`/marketplace/opportunities/new?edit=${encodeURIComponent(item.slug)}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand/50 transition"
+                    >
+                      <Icon icon="solar:pen-linear" width="13" />
+                      <span>Edit</span>
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => toggleOpportunityStatus(item, isClosed ? 'published' : 'closed')}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary disabled:opacity-50 transition"
+                    >
+                      <Icon icon={isClosed ? 'solar:play-circle-linear' : 'solar:pause-circle-linear'} width="13" />
+                      <span>{isClosed ? 'Publish' : 'Close'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => deleteOpportunity(item)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 disabled:opacity-50 transition"
+                    >
+                      <Icon icon="solar:trash-bin-trash-linear" width="13" />
+                      <span>{isBusy ? '...' : 'Delete'}</span>
+                    </button>
+                    <Link
+                      to={`/marketplace/opportunities/${item.slug}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-text-primary hover:border-brand/40"
+                    >
+                      <span>View</span>
+                    </Link>
+                  </div>
                 </div>
               );
             }

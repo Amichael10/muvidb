@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
@@ -42,11 +42,18 @@ function getCategoryMeta(cat) {
 export default function PostOpportunityPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { slug: routeSlug } = useParams();
+  const editSlug = (searchParams.get('edit') || routeSlug || '').trim();
+  const [editingOpp, setEditingOpp] = useState(null);
+  const [loadingEdit, setLoadingEdit] = useState(Boolean(editSlug));
+  const [deleting, setDeleting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
     category: 'casting_call',
     discipline: 'acting',
+    status: 'published',
     title: '',
     company_id: null,
     company_name: '',
@@ -83,6 +90,77 @@ export default function PostOpportunityPage() {
   });
 
   const catMeta = getCategoryMeta(form.category);
+
+  useEffect(() => {
+    if (!editSlug) {
+      setEditingOpp(null);
+      setLoadingEdit(false);
+      return;
+    }
+    let active = true;
+    setLoadingEdit(true);
+    (async () => {
+      try {
+        const headers = user ? await authHeaders() : {};
+        const res = await fetch(`/api/marketplace?resource=opportunity&slug=${encodeURIComponent(editSlug)}`, { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.opportunity) {
+          throw new Error(data.error || 'Could not load opportunity for editing');
+        }
+        const opp = data.opportunity;
+        if (active) {
+          setEditingOpp(opp);
+          setForm({
+            category: opp.category || 'casting_call',
+            discipline: opp.discipline || 'acting',
+            status: opp.status || 'published',
+            title: opp.title || '',
+            company_id: opp.company_id || null,
+            company_name: opp.company?.name || opp.company_name || '',
+            film_id: opp.film_id || null,
+            production_title: opp.film?.title || opp.production_title || '',
+            poster_url: opp.poster_url || '',
+            country: opp.country || 'Nigeria',
+            city: opp.city || '',
+            work_arrangement: opp.work_arrangement || 'on_location',
+            compensation_type: opp.compensation_type || 'paid',
+            compensation_min: opp.compensation_min ?? '',
+            compensation_max: opp.compensation_max ?? '',
+            currency: opp.currency || 'NGN',
+            application_deadline: opp.application_deadline ? String(opp.application_deadline).slice(0, 10) : '',
+            audition_dates: opp.audition_dates || '',
+            production_dates: opp.production_dates || '',
+            application_method: opp.application_method || 'muvidb',
+            external_apply_url: opp.external_apply_url || '',
+            apply_email: opp.apply_email || '',
+            involves_minors: Boolean(opp.involves_minors),
+            description: opp.description || '',
+            roles:
+              Array.isArray(opp.roles) && opp.roles.length > 0
+                ? opp.roles.map((r) => ({
+                    id: r.id,
+                    title: r.title || '',
+                    department: r.department || 'cast',
+                    playing_age_min: r.playing_age_min ?? '',
+                    playing_age_max: r.playing_age_max ?? '',
+                    languagesText: Array.isArray(r.languages) ? r.languages.join(', ') : '',
+                    skillsText: Array.isArray(r.skills) ? r.skills.join(', ') : '',
+                    description: r.description || '',
+                    openings_count: r.openings_count || 1,
+                  }))
+                : [],
+          });
+        }
+      } catch (err) {
+        if (active) toast.error(err.message || 'Failed to load opportunity');
+      } finally {
+        if (active) setLoadingEdit(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [editSlug, user]);
 
   function handleCategoryChange(nextCat) {
     const meta = getCategoryMeta(nextCat);
@@ -157,10 +235,12 @@ export default function PostOpportunityPage() {
     setSubmitting(true);
     try {
       const payload = {
+        ...(editingOpp ? { id: editingOpp.id } : {}),
         ...form,
         roles: (form.roles || [])
           .filter((r) => r.title?.trim())
           .map((r) => ({
+            ...(r.id ? { id: r.id } : {}),
             title: r.title.trim(),
             department: r.department,
             description: r.description || null,
@@ -173,18 +253,39 @@ export default function PostOpportunityPage() {
       };
       const headers = await authHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/marketplace?resource=opportunities', {
-        method: 'POST',
+        method: editingOpp ? 'PATCH' : 'POST',
         headers,
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not publish opportunity');
-      toast.success('Opportunity published!');
+      if (!res.ok) throw new Error(data.error || (editingOpp ? 'Could not update opportunity' : 'Could not publish opportunity'));
+      toast.success(editingOpp ? 'Casting call updated!' : 'Opportunity published!');
       navigate(`/marketplace/opportunities/${data.opportunity.slug}`);
     } catch (err) {
       toast.error(err.message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!editingOpp) return;
+    if (!window.confirm(`Delete "${editingOpp.title}" permanently? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`/api/marketplace?resource=opportunities&id=${encodeURIComponent(editingOpp.id)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not delete opportunity');
+      toast.success('Casting call deleted.');
+      navigate('/pro-dashboard?tab=casting');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -197,20 +298,37 @@ export default function PostOpportunityPage() {
               ← Back to Dashboard
             </Link>
             <h1 className="mt-1 font-heading text-2xl sm:text-3xl font-black text-text-primary">
-              Post a Casting or Crew Opportunity
+              {editingOpp ? 'Edit Casting or Crew Opportunity' : 'Post a Casting or Crew Opportunity'}
             </h1>
             <p className="text-xs text-text-muted">
-              Link your Production Company to showcase past Box Office &amp; film credits alongside your brief.
+              {editingOpp
+                ? 'Update roles, status, deadlines, poster image, or remove this call.'
+                : 'Link your Production Company to showcase past Box Office & film credits alongside your brief.'}
             </p>
           </div>
-          <Link
-            to="/workspace/marketplace"
-            className="rounded-xl border border-border bg-[#12161D] px-4 py-2 text-xs font-bold text-text-primary hover:bg-surface-2"
-          >
-            Recruiter Workspace
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {editingOpp && (
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDelete}
+                className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting...' : 'Delete Call'}
+              </button>
+            )}
+            <Link
+              to="/workspace/marketplace"
+              className="rounded-xl border border-border bg-[#12161D] px-4 py-2 text-xs font-bold text-text-primary hover:bg-surface-2"
+            >
+              Recruiter Workspace
+            </Link>
+          </div>
         </div>
 
+        {loadingEdit ? (
+          <div className="h-72 rounded-2xl border border-border bg-surface animate-pulse" />
+        ) : (
         <div className="grid gap-8 lg:grid-cols-12 items-start">
           {/* LEFT: Full-Page Dynamic Form */}
           <form onSubmit={handleSubmit} className="lg:col-span-7 space-y-6 rounded-2xl border border-border bg-surface p-6 sm:p-8">
@@ -543,20 +661,44 @@ export default function PostOpportunityPage() {
               </div>
             )}
 
-            <div className="flex justify-end gap-3 border-t border-border pt-5">
-              <Link
-                to="/marketplace/opportunities"
-                className="rounded-xl border border-border px-5 py-2.5 text-xs font-bold text-text-muted"
-              >
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-xl bg-brand px-6 py-2.5 text-xs font-black text-black disabled:opacity-50"
-              >
-                {submitting ? 'Publishing...' : 'Publish Opportunity'}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+              {editingOpp ? (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-bold text-text-secondary">Status:</label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold text-text-primary"
+                  >
+                    <option value="published">Published (Live)</option>
+                    <option value="closed">Closed (No longer accepting)</option>
+                    <option value="draft">Draft (Hidden)</option>
+                  </select>
+                </div>
+              ) : (
+                <div />
+              )}
+              <div className="flex items-center gap-3">
+                <Link
+                  to={editingOpp ? `/marketplace/opportunities/${editingOpp.slug}` : '/marketplace/opportunities'}
+                  className="rounded-xl border border-border px-5 py-2.5 text-xs font-bold text-text-muted"
+                >
+                  Cancel
+                </Link>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-xl bg-brand px-6 py-2.5 text-xs font-black text-black disabled:opacity-50"
+                >
+                  {submitting
+                    ? editingOpp
+                      ? 'Saving...'
+                      : 'Publishing...'
+                    : editingOpp
+                    ? 'Save Changes'
+                    : 'Publish Opportunity'}
+                </button>
+              </div>
             </div>
           </form>
 
@@ -615,6 +757,7 @@ export default function PostOpportunityPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

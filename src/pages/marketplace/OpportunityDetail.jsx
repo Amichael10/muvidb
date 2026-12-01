@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
@@ -8,9 +8,11 @@ import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 export default function OpportunityDetail() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [opportunity, setOpportunity] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [ownerBusy, setOwnerBusy] = useState(false);
 
   const [applyRole, setApplyRole] = useState(null);
   const [coverNote, setCoverNote] = useState('');
@@ -32,7 +34,8 @@ export default function OpportunityDetail() {
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/marketplace?resource=opportunity&slug=${encodeURIComponent(slug || '')}`);
+        const headers = user ? await authHeaders() : {};
+        const res = await fetch(`/api/marketplace?resource=opportunity&slug=${encodeURIComponent(slug || '')}`, { headers });
         const data = await res.json();
         if (!cancelled) setOpportunity(data.opportunity || null);
       } catch {
@@ -45,7 +48,7 @@ export default function OpportunityDetail() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, user]);
 
   async function openEmailEmbedModal(role = null) {
     setApplyRole(role);
@@ -148,13 +151,98 @@ export default function OpportunityDetail() {
     !isEmailMethod;
   const resolvedPoster = getOpportunityPoster(opportunity);
   const posterImageUrl = resolvedPoster.isLogo ? null : resolvedPoster.src;
+  const isOwner = Boolean(
+    user &&
+      (opportunity.created_by === user.id || user.role === 'admin' || user.role === 'admin_limited')
+  );
+
+  async function handleOwnerStatusToggle() {
+    const nextStatus = opportunity.status === 'published' ? 'closed' : 'published';
+    setOwnerBusy(true);
+    try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch('/api/marketplace?resource=opportunities', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ id: opportunity.id, status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not update status');
+      setOpportunity((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      toast.success(nextStatus === 'closed' ? 'Casting call closed.' : 'Casting call published live.');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setOwnerBusy(false);
+    }
+  }
+
+  async function handleOwnerDelete() {
+    if (!window.confirm(`Delete "${opportunity.title}"? This will permanently remove the call and all applications.`)) {
+      return;
+    }
+    setOwnerBusy(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`/api/marketplace?resource=opportunities&id=${encodeURIComponent(opportunity.id)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not delete casting call');
+      toast.success('Casting call deleted.');
+      navigate('/pro-dashboard?tab=casting');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setOwnerBusy(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-bg text-text-primary px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-6">
-        <Link to="/marketplace/opportunities" className="text-xs font-bold text-brand hover:underline">
-          ← All Casting &amp; Crew Opportunities
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link to="/marketplace/opportunities" className="text-xs font-bold text-brand hover:underline">
+            ← All Casting &amp; Crew Opportunities
+          </Link>
+
+          {isOwner && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted mr-1">
+                Manage Call ({opportunity.status})
+              </span>
+              <Link
+                to={`/marketplace/opportunities/new?edit=${encodeURIComponent(opportunity.slug)}`}
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-text-primary hover:border-brand/50"
+              >
+                <Icon icon="solar:pen-linear" width="13" />
+                <span>Edit</span>
+              </Link>
+              <button
+                type="button"
+                disabled={ownerBusy}
+                onClick={handleOwnerStatusToggle}
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-bold text-text-secondary hover:text-text-primary disabled:opacity-50"
+              >
+                <Icon
+                  icon={opportunity.status === 'published' ? 'solar:pause-circle-linear' : 'solar:play-circle-linear'}
+                  width="13"
+                />
+                <span>{opportunity.status === 'published' ? 'Close Call' : 'Reopen Call'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={ownerBusy}
+                onClick={handleOwnerDelete}
+                className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-500/20 disabled:opacity-50"
+              >
+                <Icon icon="solar:trash-bin-trash-linear" width="13" />
+                <span>Delete</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         <div className="rounded-2xl border border-border bg-surface p-6 sm:p-8">
           <div className={posterImageUrl ? 'grid gap-6 md:grid-cols-12 items-start' : ''}>

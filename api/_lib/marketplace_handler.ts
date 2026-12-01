@@ -358,7 +358,7 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
 
   const { data: existing, error: fetchErr } = await supabase
     .from('marketplace_opportunities')
-    .select('id, created_by')
+    .select('id, created_by, status, published_at, currency, application_deadline')
     .eq('id', id)
     .maybeSingle();
   if (fetchErr) throw fetchErr;
@@ -368,8 +368,66 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
   }
 
   const patch: Record<string, any> = { updated_at: new Date().toISOString() };
-  for (const key of ['status', 'title', 'description', 'city', 'country', 'application_deadline', 'poster_url']) {
-    if (body[key] !== undefined) patch[key] = body[key];
+  const editableStrings = [
+    'title',
+    'category',
+    'description',
+    'production_title',
+    'production_type',
+    'company_name',
+    'recruiter_name',
+    'country',
+    'city',
+    'currency',
+    'compensation_unit',
+    'audition_dates',
+    'production_dates',
+    'external_apply_url',
+    'apply_email',
+    'apply_whatsapp',
+    'poster_url',
+  ];
+  for (const key of editableStrings) {
+    if (body[key] !== undefined) {
+      patch[key] = body[key] === null ? null : String(body[key]).trim() || null;
+    }
+  }
+  if (patch.title !== undefined && !patch.title) {
+    throw new Error('Opportunity title is required');
+  }
+  if (patch.title) patch.title = patch.title.slice(0, 200);
+  if (patch.poster_url) patch.poster_url = patch.poster_url.slice(0, 1000);
+
+  if (body.company_id !== undefined) patch.company_id = body.company_id || null;
+  if (body.film_id !== undefined) patch.film_id = body.film_id || null;
+  if (body.application_deadline !== undefined) {
+    patch.application_deadline = body.application_deadline || null;
+    patch.expires_at = body.application_deadline || null;
+  }
+  if (body.involves_minors !== undefined) patch.involves_minors = Boolean(body.involves_minors);
+  if (body.compensation_min !== undefined) {
+    patch.compensation_min = body.compensation_min ? Number(body.compensation_min) : null;
+  }
+  if (body.compensation_max !== undefined) {
+    patch.compensation_max = body.compensation_max ? Number(body.compensation_max) : null;
+  }
+  if (body.discipline !== undefined && ['acting', 'crew', 'mixed', 'training', 'grant', 'festival'].includes(body.discipline)) {
+    patch.discipline = body.discipline;
+  }
+  if (body.work_arrangement !== undefined && ['on_location', 'remote', 'hybrid'].includes(body.work_arrangement)) {
+    patch.work_arrangement = body.work_arrangement;
+  }
+  if (body.compensation_type !== undefined && ['paid', 'unpaid', 'stipend', 'undisclosed'].includes(body.compensation_type)) {
+    patch.compensation_type = body.compensation_type;
+  }
+  if (body.application_method !== undefined && ['muvidb', 'external_url', 'email', 'whatsapp'].includes(body.application_method)) {
+    patch.application_method = body.application_method;
+  }
+  if (body.status !== undefined && ['published', 'draft', 'closed'].includes(body.status)) {
+    patch.status = body.status;
+    if (body.status === 'published' && !existing.published_at) {
+      patch.published_at = new Date().toISOString();
+    }
   }
   if (auth.isAdmin) {
     for (const key of ['moderation_status', 'is_verified']) {
@@ -377,14 +435,94 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
     }
   }
 
-  const { data, error } = await supabase
+  const { data: updated, error } = await supabase
     .from('marketplace_opportunities')
     .update(patch)
     .eq('id', id)
     .select('*')
     .single();
   if (error) throw error;
-  return data;
+
+  // Sync roles if passed on edit
+  if (Array.isArray(body.roles)) {
+    const { data: currentRoles } = await supabase
+      .from('marketplace_opportunity_roles')
+      .select('id')
+      .eq('opportunity_id', id);
+    const existingIds = new Set((currentRoles || []).map((r: any) => r.id));
+
+    const cleanRoles = body.roles.filter((r: any) => r && String(r.title || '').trim());
+    const keptIds = new Set<string>();
+
+    for (const r of cleanRoles) {
+      const rolePayload = {
+        title: String(r.title).trim().slice(0, 160),
+        department: r.department || 'cast',
+        profession: r.profession || null,
+        description: r.description || null,
+        playing_age_min: r.playing_age_min ? Number(r.playing_age_min) : null,
+        playing_age_max: r.playing_age_max ? Number(r.playing_age_max) : null,
+        languages: Array.isArray(r.languages) ? r.languages : [],
+        skills: Array.isArray(r.skills) ? r.skills : [],
+        experience_level: r.experience_level || 'Any',
+        openings_count: Math.max(1, Number(r.openings_count) || 1),
+        compensation_amount: r.compensation_amount ? Number(r.compensation_amount) : null,
+        currency: r.currency || updated.currency || 'NGN',
+        deadline: r.deadline || updated.application_deadline || null,
+      };
+      if (r.id && existingIds.has(r.id)) {
+        keptIds.add(r.id);
+        await supabase
+          .from('marketplace_opportunity_roles')
+          .update(rolePayload)
+          .eq('id', r.id)
+          .eq('opportunity_id', id);
+      } else {
+        await supabase
+          .from('marketplace_opportunity_roles')
+          .insert({ ...rolePayload, opportunity_id: id, status: 'open' });
+      }
+    }
+
+    const toDelete = Array.from(existingIds).filter((rid) => !keptIds.has(rid));
+    if (toDelete.length > 0) {
+      await supabase
+        .from('marketplace_opportunity_roles')
+        .delete()
+        .eq('opportunity_id', id)
+        .in('id', toDelete);
+    }
+  }
+
+  const { data: full } = await supabase
+    .from('marketplace_opportunities')
+    .select(
+      `
+      *,
+      company:companies(id, name, slug, logo_url),
+      film:films(id, title, slug, year, poster_url),
+      roles:marketplace_opportunity_roles(*)
+      `
+    )
+    .eq('id', id)
+    .single();
+
+  return full || updated;
+}
+
+async function deleteOpportunity(id: string, auth: AuthContext) {
+  const { data: existing, error: fetchErr } = await supabase
+    .from('marketplace_opportunities')
+    .select('id, created_by')
+    .eq('id', id)
+    .maybeSingle();
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new Error('Opportunity not found');
+  if (!auth.isAdmin && existing.created_by !== auth.userId) {
+    throw new Error('Forbidden');
+  }
+  const { error } = await supabase.from('marketplace_opportunities').delete().eq('id', id);
+  if (error) throw error;
 }
 
 async function submitApplication(body: Record<string, any>, auth: AuthContext) {
@@ -1115,14 +1253,14 @@ export async function handleMarketplace(req: VercelRequest, res: VercelResponse)
     }
 
     if (req.method === 'DELETE') {
-      if (!auth?.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      if (!auth) return res.status(401).json({ error: 'Authentication required' });
       const id = String(req.query.id || body.id || '').trim();
       if (!id) return res.status(400).json({ error: 'id is required' });
       if (resource === 'opportunities') {
-        const { error } = await supabase.from('marketplace_opportunities').delete().eq('id', id);
-        if (error) throw error;
+        await deleteOpportunity(id, auth);
         return res.status(200).json({ ok: true });
       }
+      if (!auth.isAdmin) return res.status(403).json({ error: 'Forbidden' });
       if (resource === 'equipment') {
         const { error } = await supabase.from('marketplace_equipment').delete().eq('id', id);
         if (error) throw error;
