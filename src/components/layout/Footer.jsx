@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { SOCIAL_LINKS } from '../../config/socialLinks';
+import BrandWordmark from '../ui/BrandWordmark';
 
 const footerGroups = [
   {
@@ -233,17 +234,8 @@ export default function Footer() {
           
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div className="space-y-3 max-w-md">
-              <Link to="/" className="inline-flex items-center">
-                <img
-                  src="/images/MuviDB Brand/Wordmark.svg"
-                  alt="MuviDB"
-                  className="hidden [.light_&]:block h-7 w-auto object-contain"
-                />
-                <img
-                  src="/images/MuviDB Brand/White Wordmark.svg"
-                  alt="MuviDB"
-                  className="block [.light_&]:hidden h-7 w-auto object-contain"
-                />
+              <Link to="/" className="inline-flex items-center group">
+                <BrandWordmark className="h-7" />
               </Link>
               <p className="text-xs leading-relaxed text-text-muted">
                 The authoritative film and stage theatre database for Nollywood &amp; African cinema. Cataloging every release, verified credit, stage run, and box office milestone.

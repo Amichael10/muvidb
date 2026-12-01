@@ -131,6 +131,7 @@ import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
 import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
 import AppToaster from './components/ui/AppToaster';
+import SnowfallOverlay from './components/ui/SnowfallOverlay';
 
 // Protected Route Wrapper
 function ProtectedRoute({ children, allowedRoles = [] }) {
@@ -342,6 +343,7 @@ export default function App() {
             <PostSignupWhatsAppModal />
             {/* Signature: subtle film grain over the whole app */}
             <div className="film-grain" aria-hidden="true" />
+            <SnowfallOverlay />
             <Layout>
               <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>

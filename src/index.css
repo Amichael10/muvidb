@@ -40,7 +40,7 @@
 }
 
 /* Dark Theme (African Cinematic - Bluish Black) */
-.dark, :root:not(.light) {
+.dark, :root:not(.light):not(.christmas) {
   color-scheme: dark;
   --color-bg: #080A0D; /* Footer cinematic bluish black */
   --color-surface: #0E1217; /* Deep bluish dark surface */
@@ -100,6 +100,36 @@
   --color-sidebar-hover: #F3F4F6;
   --color-sidebar-active: rgba(255, 90, 31, 0.1);
   --color-sidebar-border: rgba(0, 0, 0, 0.05);
+  --color-on-brand: #FFFFFF;
+}
+
+/* Christmas Theme (Midnight Winter Sky + Festive Crimson) */
+.christmas {
+  color-scheme: dark;
+  --color-bg: #071626;
+  --color-surface: #0C2238;
+  --color-surface-2: #122E4B;
+  --color-surface-3: #1A3E63;
+  --color-border: rgba(186, 230, 253, 0.22);
+  --color-hairline: rgba(186, 230, 253, 0.08);
+  --color-grid: rgba(147, 213, 255, 0.085);
+  --color-text-primary: #F8FBFF;
+  --color-text-secondary: #C2D8EC;
+  --color-text-muted: #82A4C4;
+  --color-brand: #EF5241;
+  --color-brand-hover: #DC3B2A;
+  --color-gold: #FBBF24;
+  --color-brand-muted: rgba(239, 82, 65, 0.18);
+  --color-overlay: rgba(7, 22, 38, 0.90);
+
+  --shadow-sm: 0 1px 3px rgba(3, 12, 24, 0.75);
+  --shadow-md: 0 6px 18px rgba(3, 12, 24, 0.85);
+
+  --color-sidebar: #0A1C30;
+  --color-sidebar-text: #C2D8EC;
+  --color-sidebar-hover: rgba(186, 230, 253, 0.08);
+  --color-sidebar-active: rgba(239, 82, 65, 0.16);
+  --color-sidebar-border: rgba(186, 230, 253, 0.18);
   --color-on-brand: #FFFFFF;
 }
 
@@ -354,6 +384,31 @@
       #f7f8f5;
   }
 
+  .christmas .muvi-landing {
+    --muvi-celluloid: #091B2E;
+    --muvi-popcorn-cream: #F0F9FF;
+    --muvi-popcorn-gold: #FBBF24;
+    --muvi-popcorn-shadow: rgba(239, 82, 65, 0.25);
+    --landing-grid: rgba(147, 213, 255, 0.08);
+    --landing-panel: rgba(12, 34, 56, 0.82);
+    --landing-band: rgba(186, 230, 253, 0.03);
+    --landing-band-alt: rgba(239, 82, 65, 0.06);
+    --landing-shadow: 0 22px 75px rgba(2, 10, 20, 0.48);
+    background:
+      linear-gradient(180deg, rgba(14, 81, 133, 0.55) 0%, rgba(26, 139, 178, 0.16) 24rem, transparent 48rem),
+      radial-gradient(circle at 18% 4%, rgba(239, 82, 65, 0.18), transparent 28rem),
+      radial-gradient(circle at 84% 8%, rgba(56, 189, 248, 0.18), transparent 30rem),
+      var(--color-bg);
+  }
+
+  /* Subtle winter sky horizon glow on main pages when Christmas theme is active */
+  html.christmas body {
+    background-image:
+      radial-gradient(ellipse 85% 32% at 50% 0%, rgba(26, 139, 178, 0.22), transparent 70%),
+      radial-gradient(circle at 85% 15%, rgba(239, 82, 65, 0.08), transparent 36rem);
+    background-attachment: fixed;
+  }
+
   @keyframes muvi-film-rail-roll {
     from { background-position-y: 0; }
     to { background-position-y: 22px; }
@@ -496,7 +551,8 @@
     transform: translateX(-50%) rotate(45deg);
   }
 
-  .muvi-motion-paused .muvi-popcorn-field {
+  .muvi-motion-paused .muvi-popcorn-field,
+  .christmas .muvi-popcorn-field {
     display: none;
   }
 

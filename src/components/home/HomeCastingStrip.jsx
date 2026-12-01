@@ -68,7 +68,7 @@ export default function HomeCastingStrip() {
           return (
             <Link
               key={item.id}
-              to={`/casting-calls/${item.slug || item.id}`}
+              to={`/marketplace/opportunities/${item.slug || item.id}`}
               className="w-[260px] shrink-0 snap-start sm:w-auto group flex flex-col justify-between rounded-2xl border border-border bg-surface overflow-hidden hover:border-brand/50 transition-all"
             >
               <div>

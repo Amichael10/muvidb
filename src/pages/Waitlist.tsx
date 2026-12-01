@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../context/ThemeContext';
+import BrandWordmark from '../components/ui/BrandWordmark';
 import { getFriendlyErrorMessage } from '../utils/errors';
 
 export default function Waitlist() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, isChristmas, toggleTheme } = useTheme();
+  const isDark = theme === 'dark' || isChristmas;
 
   useEffect(() => {
     document.title = "MuviDB | The Home of African Cinema";
@@ -52,8 +54,6 @@ export default function Waitlist() {
     }
   };
 
-  const isDark = theme === 'dark';
-
   return (
     <div className="relative min-h-screen flex flex-col items-center justify-center bg-bg font-['Outfit'] transition-colors duration-500 selection:bg-brand selection:text-white">
       {/* Theme Styles */}
@@ -85,10 +85,9 @@ export default function Waitlist() {
 
       <header className="absolute top-0 left-0 w-full p-8 md:p-12 z-20 flex justify-between items-center">
         <Link to="/" className="flex items-center group shrink-0">
-          <img 
-            src={!isDark ? "/images/MuviDB Brand/Wordmark.svg" : "/images/MuviDB Brand/White Wordmark.svg"} 
-            alt="MuviDB" 
-            className="h-7 object-contain group-hover:scale-105 transition-all duration-500" 
+          <BrandWordmark
+            forceLightOnDark={isDark}
+            className="h-7 group-hover:scale-105 transition-all duration-500"
           />
         </Link>
         

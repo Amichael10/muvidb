@@ -1,3 +1,5 @@
+import { useTheme } from '../../context/ThemeContext';
+
 const POPCORN_KERNELS = [
   { src: '/assets/popcorn/popcorn-01.svg', x: '6%', size: '24px', drift: '42px', duration: '24s', delay: '-2s', tilt: '-12deg' },
   { src: '/assets/popcorn/popcorn-07.svg', x: '18%', size: '19px', drift: '-30px', duration: '30s', delay: '-18s', tilt: '18deg' },
@@ -12,6 +14,9 @@ const POPCORN_KERNELS = [
 ];
 
 export default function PopcornField() {
+  const { isChristmas } = useTheme();
+  if (isChristmas) return null;
+
   return (
     <div className="muvi-popcorn-field" aria-hidden="true">
       {POPCORN_KERNELS.map((kernel, index) => (

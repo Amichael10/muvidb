@@ -39,6 +39,7 @@ export default [
   route('people/:slug', 'routes/person-detail.tsx'),
   route('talents', 'pages/marketplace/TalentsDirectory.jsx'),
   route('casting-calls', 'pages/marketplace/OpportunitiesDirectory.jsx', { id: 'casting-calls-alias' }),
+  route('casting-calls/:slug', 'pages/marketplace/OpportunityDetail.jsx', { id: 'casting-call-detail-alias' }),
   route('portfolio/:handle', 'pages/FilmmakerPortfolio.jsx'),
   route('critic/:handle', 'pages/CriticPortfolio.jsx'),
   route('critics', 'pages/CriticsList.jsx'),
