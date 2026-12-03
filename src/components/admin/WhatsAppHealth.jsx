@@ -60,6 +60,55 @@ export default function WhatsAppHealth() {
           {!rows.length && <p className="py-4 text-sm text-text-muted">No WhatsApp alerts yet.</p>}
         </div>
         {health.queueErrors.map(row => <p key={row.film_id} className="text-sm text-amber-400">{row.films?.title || 'Queued film'}: {row.last_error}</p>)}
+        {health.casting && (
+          <div className="pt-4 mt-4 border-t border-border space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold">Casting call WhatsApp alerts</h3>
+                <p className="text-xs text-text-muted">Category-filtered casting &amp; crew alerts sent via Utility template.</p>
+              </div>
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                {health.casting.activeSubscribers} active subscriber{health.casting.activeSubscribers === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                [health.casting.failedCount, 'Casting failed'],
+                [health.casting.unconfirmedCount, 'Casting unconfirmed > 30m'],
+                [health.casting.queueErrorCount, 'Casting queue errors'],
+              ].map(([count, label]) => (
+                <div key={label} className="rounded-xl border border-border p-3">
+                  <p className={`text-xl font-bold ${count ? 'text-amber-400' : ''}`}>{count}</p>
+                  <p className="text-xs text-text-muted">{label}</p>
+                </div>
+              ))}
+            </div>
+            {(health.casting.recent || []).length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead>
+                    <tr className="text-text-muted border-b border-border">
+                      {['Opportunity', 'Category', 'Delivery', 'Attempts', 'Last attempt'].map((label) => (
+                        <th scope="col" key={label} className="p-2 font-medium">{label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {health.casting.recent.map((row) => (
+                      <tr key={row.id} className="border-b border-border">
+                        <td className="p-2">{row.marketplace_opportunities?.title || 'Casting opportunity'}</td>
+                        <td className="p-2 text-xs text-text-muted">{row.matched_category?.replace(/_/g, ' ') || '—'}</td>
+                        <td className="p-2 whitespace-nowrap">{row.status === 'sent' ? 'Accepted' : row.status}</td>
+                        <td className="p-2">{row.attempts} / 3</td>
+                        <td className="p-2 whitespace-nowrap">{date(row.last_attempt_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
         <p className="text-xs text-text-muted">Checked {date(health.checkedAt)} · Refreshes every minute · Issues are checked by the five-minute worker.</p>
       </>}
     </section>

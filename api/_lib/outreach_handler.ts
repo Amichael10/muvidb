@@ -7,6 +7,10 @@ import fs from 'fs';
 import path from 'path';
 
 const SESSION_PATH = path.resolve(process.cwd(), 'scratch/ig_session.json');
+const DEFAULT_OUTREACH_HANDLE = (process.env.OUTREACH_IG_HANDLE || 'muvidb_').replace(/^@/, '');
+const DEFAULT_BATCH_LIMIT = 25;
+const MAX_SAFE_BATCH_LIMIT = 50;
+const RECOMMENDED_DAILY_MAX = 40;
 
 export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
   if (handleCors(req, res)) return;
@@ -21,7 +25,7 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
 
   const action = (req.query.action as string) || (req.body?.action as string) || 'list_candidates';
 
-  // 1. Session Status
+  // 1. Session & Connected Outreach Account Status
   if (action === 'session_status') {
     const hasSession = fs.existsSync(SESSION_PATH);
     let sessionAgeDays = null;
@@ -29,11 +33,37 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
       const stats = fs.statSync(SESSION_PATH);
       sessionAgeDays = Math.round((Date.now() - stats.mtimeMs) / (1000 * 60 * 60 * 24));
     }
+
+    const { data: igConn } = await serviceSupabase
+      .from('social_connections')
+      .select('id, username, display_name, status, external_account_id, last_verified_at')
+      .eq('platform', 'instagram')
+      .eq('username', DEFAULT_OUTREACH_HANDLE)
+      .eq('status', 'connected')
+      .maybeSingle();
+
     return res.status(200).json({
       ok: true,
+      outreachHandle: `@${DEFAULT_OUTREACH_HANDLE}`,
+      oauthConnected: Boolean(igConn),
+      oauthAccount: igConn
+        ? {
+            id: igConn.id,
+            username: igConn.username,
+            displayName: igConn.display_name,
+            externalAccountId: igConn.external_account_id,
+            lastVerifiedAt: igConn.last_verified_at,
+          }
+        : null,
       connected: hasSession,
       sessionAgeDays,
       sessionPath: hasSession ? 'scratch/ig_session.json' : null,
+      limits: {
+        defaultPerBatch: DEFAULT_BATCH_LIMIT,
+        maxPerRunCap: MAX_SAFE_BATCH_LIMIT,
+        recommendedDailyMax: RECOMMENDED_DAILY_MAX,
+        delayRangeSec: [45, 105],
+      },
     });
   }
 

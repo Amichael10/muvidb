@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { supabase } from './lib/db.js';
-import { derivePlayStatus } from '../api/_lib/theatre_service.js';
+import { derivePlayStatus, syncEkoHotelsTicketingBoxOffice } from '../api/_lib/theatre_service.js';
 import { harvestTerraKulturePlay } from './sync_terrakulture_box_office.js';
 import { syncImmersiaBoxOffice } from './sync_immersia_box_office.js';
 
@@ -500,6 +500,18 @@ async function runTheatreScrapeAndSync() {
     await syncImmersiaBoxOffice();
   } catch (err: any) {
     console.error('Error syncing Immersia box office:', err.message);
+  }
+
+  // 7. Sync Eko Hotels Stage Plays Box Office (active until 1 day after final show)
+  console.log('\n--- Syncing Eko Hotels Ticketing Box Office & Admissions ---');
+  try {
+    const ekoRes = await syncEkoHotelsTicketingBoxOffice({ client: supabase as any });
+    console.log(`Eko Hotels sync: ${ekoRes.synced} synced, ${ekoRes.skipped} skipped.`);
+    for (const r of ekoRes.results) {
+      console.log(`  - ${r.slug}: ${r.action} | ${r.tickets_sold} tickets | ₦${r.gross.toLocaleString()} (until ${r.monitor_until || 'TBA'})`);
+    }
+  } catch (err: any) {
+    console.error('Error syncing Eko Hotels box office:', err.message);
   }
 
   // 3. Status sweep based on current date

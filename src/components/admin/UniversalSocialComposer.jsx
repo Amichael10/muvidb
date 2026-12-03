@@ -6,6 +6,68 @@ import { uploadAdminSocialMedia } from '../../lib/imageUpload';
 import { supabase } from '../../lib/supabase';
 import FilmSearchCombobox from './FilmSearchCombobox';
 
+function cleanInstagramHandle(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let h = raw.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '');
+  h = h.split('/')[0].split('?')[0].replace(/[@#]/g, '').trim();
+  if (!h || ['p', 'reel', 'tv', 'stories', 'explore'].includes(h.toLowerCase())) return '';
+  return /^[a-zA-Z0-9._]+$/.test(h) ? `@${h}` : '';
+}
+
+function formatCreditWithIgHandle(name, instagramUrl) {
+  const cleanName = String(name || '').trim();
+  const handle = cleanInstagramHandle(instagramUrl);
+  if (!cleanName) return handle;
+  return handle ? `${cleanName} ${handle}` : cleanName;
+}
+
+function buildEnsembleSnapshotCredits(credits = []) {
+  const safeCredits = Array.isArray(credits) ? credits : [];
+  const cast = safeCredits
+    .filter(c => {
+      const r = (c.role || '').toLowerCase();
+      return !r || r === 'actor' || r === 'lead' || r === 'supporting' || r.includes('cast');
+    })
+    .map(c => {
+      const handle = cleanInstagramHandle(c.people?.instagram_url);
+      return {
+        personId: c.people?.id || null,
+        name: c.people?.name || 'Cast Member',
+        character: c.character_name || '',
+        handle: handle || null,
+        instagramHandle: handle || null,
+      };
+    });
+
+  const directors = safeCredits
+    .filter(c => (c.role || '').toLowerCase() === 'director')
+    .map(c => {
+      const handle = cleanInstagramHandle(c.people?.instagram_url);
+      return {
+        personId: c.people?.id || null,
+        name: c.people?.name || 'Director',
+        handle: handle || null,
+        instagramHandle: handle || null,
+      };
+    });
+
+  const creditedPeople = safeCredits
+    .filter(c => c.people?.name)
+    .map(c => {
+      const handle = cleanInstagramHandle(c.people?.instagram_url);
+      return {
+        personId: c.people?.id || null,
+        name: c.people?.name,
+        role: c.role || 'actor',
+        character: c.character_name || '',
+        handle: handle || null,
+        instagramHandle: handle || null,
+      };
+    });
+
+  return { topCast: cast, directors, creditedPeople };
+}
+
 const PLATFORM_CONFIGS = [
   {
     id: 'instagram',
@@ -504,11 +566,27 @@ export default function UniversalSocialComposer({
 
     setGeneratingAI(true);
     try {
+      const ensemble = selectedMovieForCaption
+        ? buildEnsembleSnapshotCredits(ensembleInfo?.credits || selectedMovieForCaption.credits || [])
+        : null;
       const res = await fetch('/api/social?task=ai_generate_copy', {
         method: 'POST',
         headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          candidate: { name: title || 'African Cinema & Nollywood', subtext: universalCaption },
+          candidate: {
+            id: selectedMovieForCaption?.id || 'universal_post',
+            type: selectedMovieForCaption ? 'movie' : undefined,
+            name: title || selectedMovieForCaption?.title || 'African Cinema & Nollywood',
+            subtext: universalCaption,
+            ...(ensemble ? {
+              data: {
+                title: selectedMovieForCaption.title,
+                year: selectedMovieForCaption.year,
+                synopsis: universalCaption,
+                ...ensemble,
+              },
+            } : {}),
+          },
           series: 'universal_post',
           angle: 'streaming_alert',
         }),
@@ -589,7 +667,7 @@ export default function UniversalSocialComposer({
         const r = (c.role || '').toLowerCase();
         return r.includes('actor') || r.includes('cast') || r.includes('lead') || r.includes('supporting');
       });
-      const withInstagram = credits.filter(c => c.people?.instagram_url);
+      const withInstagram = credits.filter(c => Boolean(cleanInstagramHandle(c.people?.instagram_url)));
 
       setEnsembleInfo({
         totalCredits: credits.length,
@@ -607,6 +685,45 @@ export default function UniversalSocialComposer({
     }
   };
 
+  // Insert "Starring:" cast list quoting "Name @handle" when IG handle is available, or name only when not
+  const handleInsertCastMentions = () => {
+    if (!selectedMovieForCaption) {
+      toast.error('Select a movie first');
+      return;
+    }
+    const credits = ensembleInfo?.credits || selectedMovieForCaption.credits || [];
+    const castLines = [];
+    const seen = new Set();
+    for (const c of credits) {
+      const r = (c.role || '').toLowerCase();
+      if (r && r !== 'actor' && r !== 'lead' && r !== 'supporting' && !r.includes('cast')) continue;
+      const personName = c.people?.name;
+      if (!personName) continue;
+      const key = personName.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      castLines.push(formatCreditWithIgHandle(personName, c.people?.instagram_url));
+      if (castLines.length >= 8) break;
+    }
+
+    if (!castLines.length) {
+      toast.error('No cast credits found for this film');
+      return;
+    }
+
+    const block = `Starring:\n${castLines.join('\n')}`;
+    setUniversalCaption(prev => {
+      const trimmed = (prev || '').trim();
+      if (!trimmed) return block;
+      if (/^starring:/im.test(trimmed)) {
+        return trimmed.replace(/^starring:[\s\S]*?(?=\n\n|$)/im, block);
+      }
+      return `${trimmed}\n\n${block}`;
+    });
+    const taggedCount = castLines.filter(line => line.includes('@')).length;
+    toast.success(`Inserted ${castLines.length} cast member(s) (${taggedCount} with @handles)`);
+  };
+
   // Generate AI caption tagging the ensemble cast and crew with @Instagram usernames
   const handleGenerateEnsembleCaption = async () => {
     if (!selectedMovieForCaption) {
@@ -617,43 +734,7 @@ export default function UniversalSocialComposer({
     try {
       const film = selectedMovieForCaption;
       const credits = ensembleInfo?.credits || film.credits || [];
-
-      const cleanHandle = (raw) => {
-        if (!raw || typeof raw !== 'string') return '';
-        let h = raw.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '');
-        h = h.split('/')[0].split('?')[0].replace(/[@#]/g, '').trim();
-        return h && /^[a-zA-Z0-9._]+$/.test(h) ? `@${h}` : '';
-      };
-
-      const topCast = credits
-        .filter(c => {
-          const r = (c.role || '').toLowerCase();
-          return r === 'actor' || r === 'lead' || r === 'supporting' || r.includes('cast');
-        })
-        .map(c => ({
-          name: c.people?.name || 'Cast Member',
-          character: c.character_name || '',
-          handle: cleanHandle(c.people?.instagram_url),
-          instagramHandle: cleanHandle(c.people?.instagram_url),
-        }));
-
-      const directors = credits
-        .filter(c => (c.role || '').toLowerCase() === 'director')
-        .map(c => ({
-          name: c.people?.name || 'Director',
-          handle: cleanHandle(c.people?.instagram_url),
-          instagramHandle: cleanHandle(c.people?.instagram_url),
-        }));
-
-      const creditedPeople = credits
-        .filter(c => c.people?.name)
-        .map(c => ({
-          name: c.people?.name,
-          role: c.role,
-          character: c.character_name,
-          handle: cleanHandle(c.people?.instagram_url),
-          instagramHandle: cleanHandle(c.people?.instagram_url),
-        }));
+      const { topCast, directors, creditedPeople } = buildEnsembleSnapshotCredits(credits);
 
       const res = await fetch('/api/social?task=ai_generate_copy', {
         method: 'POST',
@@ -792,6 +873,7 @@ export default function UniversalSocialComposer({
           filmId: selectedMovieForCaption.id,
           title: selectedMovieForCaption.title,
           year: selectedMovieForCaption.year,
+          ...buildEnsembleSnapshotCredits(ensembleInfo?.credits || selectedMovieForCaption.credits || []),
         } : undefined,
       };
 
@@ -1263,24 +1345,36 @@ export default function UniversalSocialComposer({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleGenerateEnsembleCaption}
-                    disabled={isGeneratingEnsembleCaption}
-                    className="px-3.5 py-1.5 text-xs font-black rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
-                  >
-                    {isGeneratingEnsembleCaption ? (
-                      <>
-                        <Icon icon="solar:spinner-line-duotone" className="animate-spin" width="14" />
-                        <span>Generating Caption with Cast @Tags…</span>
-                      </>
-                    ) : (
-                      <>
-                        <Icon icon="solar:magic-stick-3-bold" width="14" />
-                        <span>✨ Generate Caption with Ensemble @Handles</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleInsertCastMentions}
+                      className="px-3 py-1.5 text-xs font-bold rounded-lg bg-surface-3 hover:bg-surface-4 text-white border border-white/15 flex items-center gap-1.5 transition-all"
+                      title="Quote cast as Name @handle when available, or Name only"
+                    >
+                      <Icon icon="solar:at-bold" width="14" className="text-primary" />
+                      <span>Quote Cast @Handles</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleGenerateEnsembleCaption}
+                      disabled={isGeneratingEnsembleCaption}
+                      className="px-3.5 py-1.5 text-xs font-black rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      {isGeneratingEnsembleCaption ? (
+                        <>
+                          <Icon icon="solar:spinner-line-duotone" className="animate-spin" width="14" />
+                          <span>Generating Caption with Cast @Tags…</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon icon="solar:magic-stick-3-bold" width="14" />
+                          <span>✨ Generate Caption with Ensemble @Handles</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

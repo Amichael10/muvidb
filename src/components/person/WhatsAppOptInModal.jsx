@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'react-hot-toast';
 import { friendlyError } from '../../lib/friendlyError';
+import { validateWhatsAppPhone } from '../../lib/formValidation';
 
 export default function WhatsAppOptInModal({
   isOpen,
@@ -13,17 +14,21 @@ export default function WhatsAppOptInModal({
   onOptInSuccess,
 }) {
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanPhone = phone.trim();
-    if (!cleanPhone || cleanPhone.length < 8) {
-      toast.error('Please enter a valid WhatsApp number');
+    const phoneCheck = validateWhatsAppPhone(phone, { required: true });
+    if (!phoneCheck.valid) {
+      setPhoneError(phoneCheck.error);
+      toast.error(phoneCheck.error);
       return;
     }
+    setPhoneError(null);
+    const cleanPhone = phoneCheck.formatted;
 
     setSubmitting(true);
     try {
@@ -106,7 +111,7 @@ export default function WhatsAppOptInModal({
         </div>
 
         {/* Input Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-text-secondary mb-1.5">
               WhatsApp Phone Number
@@ -114,13 +119,23 @@ export default function WhatsAppOptInModal({
             <div className="relative">
               <input
                 type="tel"
-                placeholder="+234 801 234 5678"
+                placeholder="+234 801 234 5678 or 08012345678"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (phoneError) setPhoneError(null);
+                }}
                 autoFocus
-                className="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-[#25D366] focus:ring-1 focus:ring-[#25D366] transition-all"
+                className={`w-full bg-background border rounded-xl px-4 py-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 transition-all ${
+                  phoneError
+                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                    : 'border-border focus:border-[#25D366] focus:ring-[#25D366]'
+                }`}
               />
             </div>
+            {phoneError && (
+              <p className="text-[11px] font-medium text-red-400 mt-1.5">{phoneError}</p>
+            )}
             <p className="text-[11px] text-text-muted mt-1.5">
               Include country code (e.g. +234 for Nigeria, +1 for US/Canada)
             </p>

@@ -10,12 +10,16 @@ import refreshVideosHandler from '../_lib/refresh_videos_handler.js';
 import mirrorImagesHandler from '../_lib/mirror_images_handler.js';
 import { classifyFilmKinds } from '../_lib/film_kind_classifier.js';
 import { runPeopleCutoutJob } from '../_lib/people_cutouts.js';
-import { sweepAndUpdatePlayStatuses, syncUtopiaTheatreProductions, syncPartyVerseTicketingBoxOffice } from '../_lib/theatre_service.js';
+import { sweepAndUpdatePlayStatuses, syncUtopiaTheatreProductions, syncPartyVerseTicketingBoxOffice, syncEkoHotelsTicketingBoxOffice } from '../_lib/theatre_service.js';
 import { syncAllTheatricalHubs } from '../_lib/theatre_hubs_scraper.js';
 import { runYouTubeUploadWatch } from '../_lib/youtube_upload_notify.js';
 import { runCriticsSync } from '../_lib/critics_sync.js';
 import { runWhatsAppAlertQueue, backfillMovieWhatsAppAlertQueue } from '../_lib/whatsapp_alert_queue.js';
-import { monitorWhatsAppAlerts } from '../_lib/whatsapp_monitor.js';
+import {
+  backfillCastingWhatsAppAlertQueue,
+  runCastingWhatsAppAlertQueue,
+} from '../_lib/whatsapp_casting_alerts.js';
+import { monitorWhatsAppAlerts, monitorCastingWhatsAppAlerts } from '../_lib/whatsapp_monitor.js';
 import { planRollingSocialCalendar } from '../_lib/editorial/monthly_planner.js';
 import { runSocialPreflight } from '../_lib/editorial/social_preflight.js';
 import { pruneSocialAssets, runSocialPublisher } from '../_lib/social_studio.js';
@@ -145,7 +149,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           backfill = { error: error.message };
           console.error('[WhatsApp backfill]', error.message);
         }
-        result = { ...(await runWhatsAppAlertQueue()), backfill, monitoring };
+        const movieQueue = await runWhatsAppAlertQueue();
+
+        let casting: any = null;
+        try {
+          const castingMonitor = await monitorCastingWhatsAppAlerts().catch((e: any) => ({ error: e.message }));
+          const castingBackfill = await backfillCastingWhatsAppAlertQueue().catch((e: any) => ({ error: e.message }));
+          const castingQueue = await runCastingWhatsAppAlertQueue();
+          casting = { ...castingQueue, backfill: castingBackfill, monitoring: castingMonitor };
+        } catch (error: any) {
+          casting = { error: error.message };
+          console.error('[WhatsApp casting alerts]', error.message);
+        }
+
+        result = { ...movieQueue, backfill, monitoring, casting };
+        break;
+      }
+      case 'whatsapp_casting_alerts': {
+        const monitoring = await monitorCastingWhatsAppAlerts().catch((e: any) => ({ error: e.message }));
+        const backfill = await backfillCastingWhatsAppAlertQueue().catch((e: any) => ({ error: e.message }));
+        const queue = await runCastingWhatsAppAlertQueue();
+        result = { ...queue, backfill, monitoring };
         break;
       }
       case 'showtimes': {
@@ -203,6 +227,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'theatre_box_office': {
         const sweepRes = await sweepAndUpdatePlayStatuses();
         const pvRes = await syncPartyVerseTicketingBoxOffice();
+        const ekoRes = await syncEkoHotelsTicketingBoxOffice();
         result = {
           task: 'theatre_box_office',
           status: 'success',
@@ -212,8 +237,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           active_runs: sweepRes.running,
           upcoming_runs: sweepRes.upcoming,
           archived_runs: sweepRes.archived,
-          ticketing_synced: pvRes.synced,
+          ticketing_synced: pvRes.synced + ekoRes.synced,
           ticketing_results: pvRes.results,
+          eko_hotels: ekoRes,
         };
         break;
       }

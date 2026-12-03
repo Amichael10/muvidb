@@ -83,7 +83,9 @@ export async function planRollingSocialCalendar(options: {
   days?: number;
   dryRun?: boolean;
   clearExistingPlanned?: boolean;
+  client?: typeof supabase;
 } = {}) {
+  const db = options.client || supabase;
   const start = options.start || new Date();
   const startDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
   const days = Math.max(1, options.days || DEFAULT_DAYS);
@@ -95,7 +97,7 @@ export async function planRollingSocialCalendar(options: {
   if (!options.dryRun) {
     // 1. Automatically prune stale unapproved base slots from past dates so the schedule stays fresh.
     // Preserves release slots so auto_scheduler or rolling planner can roll them forward.
-    await supabase
+    await db
       .from('social_calendar')
       .update({
         status: 'skipped',
@@ -107,7 +109,7 @@ export async function planRollingSocialCalendar(options: {
 
     // 2. Clear unlocked planned slots in this weekly window if requested
     if (options.clearExistingPlanned) {
-      await supabase
+      await db
         .from('social_calendar')
         .delete()
         .gte('scheduled_date', startDate)
@@ -124,18 +126,18 @@ export async function planRollingSocialCalendar(options: {
     { data: existingBaseRows, error: existingBaseError },
     { data: publishedContentRows, error: publishedContentError },
   ] = await Promise.all([
-    supabase.from('social_content_series').select('id,slug').eq('active', true),
-    supabase.from('films')
+    db.from('social_content_series').select('id,slug').eq('active', true),
+    db.from('films')
       .select('id,title,release_date,poster_url,backdrop_url,synopsis,youtube_watch_url,streaming_links,created_at,updated_at,is_published')
       .eq('is_published', true)
       .gte('release_date', releaseCatchupDate)
       .lte('release_date', endDate)
       .order('release_date', { ascending: true }),
-    supabase.from('social_calendar').select('planner_key,status,draft_id,scheduled_date').like('planner_key', 'release:%'),
-    supabase.from('social_calendar').select('planner_key,status,selection_locked,scheduled_date,series_id,social_content_series(slug)')
+    db.from('social_calendar').select('planner_key,status,draft_id,scheduled_date').like('planner_key', 'release:%'),
+    db.from('social_calendar').select('planner_key,status,selection_locked,scheduled_date,series_id,social_content_series(slug)')
       .like('planner_key', 'base:%')
-      .in('status', ['published', 'approved', 'draft_ready', 'subject_selected']),
-    supabase.from('social_content_items')
+      .in('status', ['published', 'approved', 'draft_ready', 'subject_selected', 'skipped']),
+    db.from('social_content_items')
       .select('source_entity_id')
       .eq('status', 'published')
       .not('source_entity_id', 'is', null),
@@ -212,7 +214,7 @@ export async function planRollingSocialCalendar(options: {
   // or if its scheduled_date is today or in the future. Un-drafted past release slots must be re-planned for today.
   const existingReleaseKeys = new Set(
     (existingReleaseRows || [])
-      .filter((row: any) => row.draft_id || ['approved', 'published'].includes(row.status) || row.scheduled_date >= startDate)
+      .filter((row: any) => row.draft_id || ['approved', 'published', 'skipped'].includes(row.status) || row.scheduled_date >= startDate)
       .map((row: any) => row.planner_key)
   );
   const releasesByDay = new Map<string, any[]>();
@@ -254,7 +256,7 @@ export async function planRollingSocialCalendar(options: {
   };
   if (options.dryRun) return { ...summary, dryRun: true, rows };
 
-  const { data: upserted, error: upsertError } = await supabase
+  const { data: upserted, error: upsertError } = await db
     .from('social_calendar')
     .upsert(rows, { onConflict: 'planner_key', ignoreDuplicates: false })
     .select('id,planner_key,scheduled_date,scheduled_time,series_id,subject_entity_id,status,priority');

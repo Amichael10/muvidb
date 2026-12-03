@@ -81,16 +81,21 @@ export function nameLooksUsable(name?: string | null): boolean {
   return letters / raw.length >= 0.6;
 }
 
-/** The IG business account we query *through*, plus its decrypted token. */
+/** The IG business account we query *through*, prioritizing @muvidb_, plus its decrypted token. */
 async function getInstagramCaller(): Promise<{ igId: string; token: string } | null> {
-  const { data, error } = await supabase
+  const { data: rows, error } = await supabase
     .from('social_connections')
     .select('*')
     .eq('platform', 'instagram')
     .eq('status', 'connected')
-    .limit(1)
-    .maybeSingle();
-  if (error || !data?.external_account_id) return null;
+    .limit(10);
+  if (error || !rows?.length) return null;
+
+  const preferredHandle = (process.env.OUTREACH_IG_HANDLE || 'muvidb_').replace(/^@/, '').toLowerCase();
+  const data =
+    rows.find((r: any) => String(r.username || '').replace(/^@/, '').toLowerCase() === preferredHandle) ||
+    rows[0];
+  if (!data?.external_account_id) return null;
 
   try {
     const { accessToken } = decryptThreadsToken(data);

@@ -11,24 +11,26 @@ import { SOCIAL_PLATFORMS } from '../domain/platform-types';
 
 const CAPTURED_AT = '2026-07-30T21:00:00.000Z';
 
-it('uses names on every platform even when social handles exist', () => {
+it('quotes Instagram @handles as "Name @handle" on Instagram and uses names only when missing or on other platforms', () => {
   const snapshot = buildUpcomingMovieSnapshot({ capturedAt: CAPTURED_AT,
     film: { id: 'film', title: 'Example', synopsis: 'Two sisters return home to settle an inheritance.', youtube_watch_url: 'https://youtube.com/watch?v=abc' },
     credits: [
-      { role: 'actor', people: { id: 'one', name: 'Actor One', instagram_url: '@actor.ig', tiktok_url: 'https://www.tiktok.com/@actor.tt' } },
+      { role: 'actor', people: { id: 'one', name: 'Godspower Nwogwugwu', instagram_url: 'https://instagram.com/geepay', tiktok_url: 'https://www.tiktok.com/@actor.tt' } },
+      { role: 'actor', people: { id: 'no-ig', name: 'Adaeze Okonkwo' } },
       { role: 'director', people: { id: 'two', name: 'Director Two' } },
     ],
   });
   const instagram = buildVariantContent({ snapshot, platform: 'instagram' }).caption;
   const tiktok = buildVariantContent({ snapshot, platform: 'tiktok' }).caption;
   const facebook = buildVariantContent({ snapshot, platform: 'facebook' }).caption;
-  expect(instagram).toContain('Actor One');
-  expect(instagram).not.toContain('@');
-  expect(tiktok).toContain('Actor One');
-  expect(tiktok).not.toContain('@');
+  expect(instagram).toContain('Godspower Nwogwugwu @geepay');
+  expect(instagram).toContain('Adaeze Okonkwo');
+  expect(instagram).not.toContain('Adaeze Okonkwo @');
+  expect(tiktok).toContain('Godspower Nwogwugwu');
+  expect(tiktok).not.toContain('@geepay');
   expect(tiktok).not.toContain('@actor.ig');
-  expect(facebook).toContain('Actor One');
-  expect(facebook).not.toContain('@actor.ig');
+  expect(facebook).toContain('Godspower Nwogwugwu');
+  expect(facebook).not.toContain('@geepay');
   expect(instagram).toContain('Director Two');
   expect(instagram).toContain('inheritance');
 });
@@ -119,7 +121,7 @@ describe('buildVariantContent', () => {
     expect(content.hashtags).toContain('ComingSoon');
   });
 
-  it('names the YouTube channel and includes cast and crew names', () => {
+  it('names the YouTube channel and includes cast and crew with Instagram @handles when available', () => {
     const snapshot = buildUpcomingMovieSnapshot({
       capturedAt: CAPTURED_AT,
       film: {
@@ -136,9 +138,8 @@ describe('buildVariantContent', () => {
     const content = buildVariantContent({ snapshot, platform: 'instagram' });
 
     expect(content.caption).toContain('Watch on YouTube via Example Pictures');
-    expect(content.caption).toContain('Starring:\nActor One');
-    expect(content.caption).toContain('Crew:\ndirector — Director One');
-    expect(content.caption).not.toContain('@');
+    expect(content.caption).toContain('Starring:\nActor One @actor.one');
+    expect(content.caption).toContain('Crew:\ndirector — Director One @director.one');
   });
 
   it('uses the verified streaming destination before a stale YouTube URL', () => {

@@ -41,15 +41,24 @@ export async function resolveEligibleCandidate(options: {
   const initialId = slot.subject_entity_id;
   const initialType = (slot.subject_entity_type as 'movie' | 'person' | 'play') || 'movie';
 
-  // 0. If the slot is locked by an admin or user, respect the choice unconditionally.
+  // 0. If the slot is locked by an admin or user, respect the choice — except movies
+  // still must have a verified portrait poster (never auto-create a reel from landscape artwork).
   if (slot.selection_locked && initialId) {
     if (initialType === 'movie') {
       const preflight = await preflightFilm(initialId).catch(() => null);
+      const hasPosterIssue =
+        !preflight ||
+        preflight.artwork?.orientation !== 'portrait' ||
+        preflight.reasons?.some((r: string) => /poster/i.test(r));
+      if (hasPosterIssue) {
+        console.warn(`[auto_scheduler] Locked movie ${initialId} for slot ${slot.id} lacks a portrait poster (${preflight?.artwork?.orientation || 'unknown'}). Skipping until portrait poster is added.`);
+        return null;
+      }
       return {
         candidateId: initialId,
         candidateType: 'movie',
-        candidateName: preflight?.title || initialId,
-        preflight: preflight || undefined,
+        candidateName: preflight.title || initialId,
+        preflight,
         wasReplaced: false,
       };
     }
@@ -65,7 +74,7 @@ export async function resolveEligibleCandidate(options: {
   if (initialId && !claimedCandidateIds.has(initialId)) {
     if (initialType === 'movie') {
       const preflight = await preflightFilm(initialId).catch(() => null);
-      if (preflight && preflight.ready && preflight.artwork?.orientation !== 'landscape') {
+      if (preflight && preflight.ready && preflight.artwork?.orientation === 'portrait') {
         return {
           candidateId: initialId,
           candidateType: 'movie',
@@ -76,8 +85,8 @@ export async function resolveEligibleCandidate(options: {
       }
       const reason = !preflight
         ? 'preflight_error'
-        : preflight.artwork?.orientation === 'landscape'
-          ? 'landscape_poster'
+        : preflight.artwork?.orientation !== 'portrait'
+          ? `non_portrait_poster_${preflight.artwork?.orientation || 'unknown'}`
           : preflight.reasons.join(', ');
       console.warn(`[auto_scheduler] Pre-assigned movie ${initialId} for slot ${slot.id} failed preflight (${reason}). Finding next latest replacement movie...`);
       claimedCandidateIds.add(initialId);
@@ -138,8 +147,8 @@ export async function resolveEligibleCandidate(options: {
         console.warn(`[auto_scheduler] Candidate movie "${c.name}" (${c.id}) failed preflight:`, preflight?.reasons);
         continue;
       }
-      if (preflight.artwork?.orientation === 'landscape') {
-        console.warn(`[auto_scheduler] Candidate movie "${c.name}" (${c.id}) rejected: landscape poster`);
+      if (preflight.artwork?.orientation !== 'portrait') {
+        console.warn(`[auto_scheduler] Candidate movie "${c.name}" (${c.id}) rejected: ${preflight.artwork?.orientation || 'unknown'} poster`);
         continue;
       }
       return {
@@ -204,7 +213,7 @@ export async function resolveEligibleCandidate(options: {
     if (!f.poster_url || claimedCandidateIds.has(f.id)) continue;
     const preflight = await preflightFilm(f.id).catch(() => null);
     if (!preflight || !preflight.ready) continue;
-    if (preflight.artwork?.orientation === 'landscape') continue;
+    if (preflight.artwork?.orientation !== 'portrait') continue;
 
     console.log(`[auto_scheduler] Selected upcoming film "${f.title}" (${f.id}) as replacement for slot ${slot.id}`);
     return {
@@ -231,7 +240,7 @@ export async function resolveEligibleCandidate(options: {
     if (!f.poster_url || claimedCandidateIds.has(f.id)) continue;
     const preflight = await preflightFilm(f.id).catch(() => null);
     if (!preflight || !preflight.ready) continue;
-    if (preflight.artwork?.orientation === 'landscape') continue;
+    if (preflight.artwork?.orientation !== 'portrait') continue;
 
     console.log(`[auto_scheduler] Selected recent film "${f.title}" (${f.id}) as replacement for slot ${slot.id}`);
     return {

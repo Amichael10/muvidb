@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
-import { sendMetaWhatsAppTemplate } from './meta_whatsapp';
+import { isValidWhatsAppNumber, normalizeWhatsAppNumber, sendMetaWhatsAppTemplate } from './meta_whatsapp';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -33,4 +33,17 @@ it('does not send a message when Meta rejects the media upload', async () => {
   expect(await sendMetaWhatsAppTemplate({ to: '2348000000000', templateName: 'movie_release_alert', headerImageUrl: 'https://example.com/poster.png' }))
     .toEqual({ ok: false, error: 'WhatsApp poster preparation failed: Unsupported media' });
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('normalizes and validates Nigerian numbers with or without +234 and international E.164 numbers', () => {
+  expect(normalizeWhatsAppNumber('+234 813 764 0768')).toBe('2348137640768');
+  expect(normalizeWhatsAppNumber('08137640768')).toBe('2348137640768');
+  expect(normalizeWhatsAppNumber('8137640768')).toBe('2348137640768');
+  expect(normalizeWhatsAppNumber('+234 08137640768')).toBe('2348137640768');
+  expect(normalizeWhatsAppNumber('+1 (415) 555-2671')).toBe('14155552671');
+
+  expect(isValidWhatsAppNumber('2348137640768')).toBe(true);
+  expect(isValidWhatsAppNumber('14155552671')).toBe(true);
+  expect(isValidWhatsAppNumber('234813764')).toBe(false);
+  expect(isValidWhatsAppNumber('12345')).toBe(false);
 });

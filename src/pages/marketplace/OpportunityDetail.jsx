@@ -6,6 +6,11 @@ import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import { getOpportunityPoster } from '../../lib/opportunityImage';
 import ConfirmModal from '../../components/admin/ConfirmModal';
+import {
+  estimateMonologueStats,
+  formatClosingDateMeta,
+  parseRoleMeta,
+} from '../../utils/castingRoleMeta';
 
 export default function OpportunityDetail() {
   const { slug } = useParams();
@@ -15,6 +20,7 @@ export default function OpportunityDetail() {
   const [loading, setLoading] = useState(true);
   const [ownerBusy, setOwnerBusy] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [expandedMonologues, setExpandedMonologues] = useState({});
 
   const [applyRole, setApplyRole] = useState(null);
   const [coverNote, setCoverNote] = useState('');
@@ -172,6 +178,47 @@ export default function OpportunityDetail() {
     !isEmailMethod;
   const resolvedPoster = getOpportunityPoster(opportunity);
   const posterImageUrl = resolvedPoster.isLogo ? null : resolvedPoster.src;
+  const closingMeta = formatClosingDateMeta(opportunity.application_deadline);
+  const parsedRoles = (opportunity.roles || []).map((role) => ({
+    role,
+    meta: parseRoleMeta(role.description),
+  }));
+  const rolesWithMonologues = parsedRoles.filter((item) => Boolean(item.meta.monologue));
+  const hasAnyMonologues = rolesWithMonologues.length > 0;
+  const areAllMonologuesExpanded =
+    parsedRoles.length > 0 &&
+    parsedRoles.every((item, idx) =>
+      expandedMonologues[item.role.id] !== undefined
+        ? expandedMonologues[item.role.id]
+        : parsedRoles.length <= 2 || idx === 0
+    );
+
+  function isCardOpen(roleId, idx) {
+    if (expandedMonologues[roleId] !== undefined) return expandedMonologues[roleId];
+    return parsedRoles.length <= 2 || idx === 0;
+  }
+
+  function toggleCard(roleId, currentOpen) {
+    setExpandedMonologues((prev) => ({ ...prev, [roleId]: !currentOpen }));
+  }
+
+  function toggleAllCards() {
+    const nextOpen = !areAllMonologuesExpanded;
+    const next = {};
+    for (const item of parsedRoles) {
+      next[item.role.id] = nextOpen;
+    }
+    setExpandedMonologues(next);
+  }
+
+  async function copyMonologueText(characterTitle, text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`Copied ${characterTitle} monologue`);
+    } catch {
+      toast.error('Could not copy monologue');
+    }
+  }
   const isOwner = Boolean(
     user &&
       (opportunity.created_by === user.id || user.role === 'admin' || user.role === 'admin_limited')
@@ -308,10 +355,54 @@ export default function OpportunityDetail() {
                 ) : null}
                 <span>📍 {[opportunity.city, opportunity.country].filter(Boolean).join(', ')}</span>
                 <span className="capitalize">💼 {opportunity.compensation_type}</span>
-                {opportunity.application_deadline && (
-                  <span>⏰ Deadline: {new Date(opportunity.application_deadline).toLocaleDateString()}</span>
+                {closingMeta && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold ${
+                      closingMeta.urgencyTone === 'closed'
+                        ? 'border-red-500/30 bg-red-500/10 text-red-400'
+                        : closingMeta.urgencyTone === 'urgent'
+                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
+                          : 'border-brand/35 bg-brand/10 text-brand'
+                    }`}
+                  >
+                    <span>⏰ Closes {closingMeta.formattedDate}</span>
+                    <span className="opacity-75">· {closingMeta.statusLabel}</span>
+                  </span>
                 )}
               </div>
+
+              {closingMeta && (
+                <div
+                  className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                    closingMeta.urgencyTone === 'closed'
+                      ? 'border-red-500/25 bg-red-500/5'
+                      : 'border-border bg-surface-2/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <Icon
+                      icon="solar:calendar-date-bold"
+                      width="16"
+                      className={closingMeta.urgencyTone === 'closed' ? 'text-red-400' : 'text-brand'}
+                    />
+                    <span className="text-text-secondary">
+                      Submission Closing Date:{' '}
+                      <strong className="text-text-primary">{closingMeta.formattedDate}</strong>
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider ${
+                      closingMeta.urgencyTone === 'closed'
+                        ? 'bg-red-500/15 text-red-400'
+                        : closingMeta.urgencyTone === 'urgent'
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-emerald-500/15 text-emerald-400'
+                    }`}
+                  >
+                    {closingMeta.statusLabel}
+                  </span>
+                </div>
+              )}
 
               {opportunity.audition_dates && (
                 <div className="mt-5 rounded-xl border border-brand/30 bg-brand/10 p-4">
@@ -425,54 +516,254 @@ export default function OpportunityDetail() {
           </div>
         )}
 
-        {/* Open Roles / Crew Positions */}
-        {opportunity.roles?.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="font-heading text-xl font-black text-text-primary">
-              Open Roles &amp; Crew Positions ({opportunity.roles.length})
-            </h2>
-            {opportunity.roles.map((role) => (
-              <div
-                key={role.id}
-                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-border bg-surface p-5"
-              >
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-brand">
-                    {role.department.replace('_', ' ')}
-                  </span>
-                  <h3 className="mt-1 font-heading text-lg font-bold text-text-primary">{role.title}</h3>
-                  {role.description && <p className="mt-1 text-xs text-text-muted">{role.description}</p>}
-                  {(role.playing_age_min || role.playing_age_max || role.languages?.length > 0 || role.skills?.length > 0) && (
-                    <div className="mt-2 flex flex-wrap gap-2 text-[10px] text-text-secondary">
-                      {(role.playing_age_min || role.playing_age_max) && (
-                        <span className="rounded bg-surface-2 px-2 py-0.5">
-                          Ages {role.playing_age_min || '?'}–{role.playing_age_max || '?'}
-                        </span>
-                      )}
-                      {role.languages?.map((l) => (
-                        <span key={l} className="rounded bg-surface-2 px-2 py-0.5">{l}</span>
-                      ))}
-                      {role.skills?.map((s) => (
-                        <span key={s} className="rounded bg-surface-2 px-2 py-0.5">{s}</span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {!isExternalMethod && !isWalkInAudition ? (
-                  <button
-                    type="button"
-                    onClick={() => (isEmailMethod ? openEmailEmbedModal(role) : setApplyRole(role))}
-                    className="shrink-0 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-black hover:opacity-90"
-                  >
-                    {isEmailMethod ? 'Email with MuviDB' : 'Apply for this role'}
-                  </button>
-                ) : isWalkInAudition ? (
-                  <span className="shrink-0 rounded-xl border border-border bg-surface-2 px-3 py-1.5 text-[11px] font-bold text-text-secondary">
-                    Walk-In Audition (In-Person)
-                  </span>
-                ) : null}
+        {/* Open Roles / Characters & Monologues Stacked Deck */}
+        {parsedRoles.length > 0 && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-xl font-black text-text-primary">
+                  {hasAnyMonologues
+                    ? `Characters & Monologues (${parsedRoles.length})`
+                    : `Open Roles & Crew Positions (${parsedRoles.length})`}
+                </h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {hasAnyMonologues
+                    ? 'Tap any stacked character card to pull it open, read their breakdown, and practice the monologue.'
+                    : 'Tap any role card in the stack to view requirements and apply.'}
+                </p>
               </div>
-            ))}
+              {parsedRoles.length > 2 && (
+                <button
+                  type="button"
+                  onClick={toggleAllCards}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition-colors"
+                >
+                  <Icon
+                    icon={areAllMonologuesExpanded ? 'solar:layers-minimalistic-bold' : 'solar:maximize-square-linear'}
+                    width="14"
+                  />
+                  <span>
+                    {areAllMonologuesExpanded
+                      ? 'Stack Cards'
+                      : hasAnyMonologues
+                        ? 'Expand All Monologues'
+                        : 'Expand All Roles'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="relative pt-2">
+              {parsedRoles.map(({ role, meta }, idx) => {
+                const cardOpen = isCardOpen(role.id, idx);
+                const prevOpen = idx > 0 ? isCardOpen(parsedRoles[idx - 1].role.id, idx - 1) : true;
+                const monoStats = meta.monologue ? estimateMonologueStats(meta.monologue) : null;
+                const isLast = idx === parsedRoles.length - 1;
+
+                // Stagger protruding folder tabs horizontally across a 4-stop filing cabinet cascade
+                const tabSlot = idx % 4;
+                const mobileIndent = ['ml-0', 'ml-4', 'ml-8', 'ml-12'][tabSlot];
+                const desktopIndent = ['sm:ml-0', 'sm:ml-24', 'sm:ml-48', 'sm:ml-72'][tabSlot];
+
+                // Overlapping file stack geometry: collapsed folders tuck behind the next folder sheet
+                // while leaving their protruding file tab + top shoulder edge clearly revealed.
+                const overlapClass =
+                  idx === 0
+                    ? ''
+                    : !prevOpen && !cardOpen
+                      ? '-mt-4'
+                      : 'mt-4';
+
+                const folderSurface = cardOpen ? 'bg-surface' : 'bg-surface-2';
+                const folderBorder = cardOpen
+                  ? 'border-brand/55'
+                  : 'border-border border-t-white/15 group-hover:border-brand/45';
+
+                return (
+                  <div
+                    key={role.id}
+                    style={{ zIndex: cardOpen ? 40 + idx : 10 + idx }}
+                    className={`group relative transition-transform duration-200 ${overlapClass} ${
+                      !cardOpen ? 'hover:-translate-y-1.5' : ''
+                    }`}
+                  >
+                    {/* Protruding Top File Folder Tab (Die-cut filing edge) */}
+                    <div className={`relative z-20 flex items-end ${mobileIndent} ${desktopIndent}`}>
+                      <button
+                        type="button"
+                        onClick={() => toggleCard(role.id, cardOpen)}
+                        className={`relative -mb-[1px] inline-flex items-center gap-2 rounded-t-xl border border-b-0 px-3.5 py-1.5 text-left transition-colors ${folderSurface} ${folderBorder}`}
+                      >
+                        <span
+                          className={`inline-flex h-5 min-w-[22px] items-center justify-center rounded-md px-1 text-[10px] font-black transition-colors ${
+                            cardOpen ? 'bg-brand text-black' : 'bg-brand/15 text-brand'
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="font-heading text-xs sm:text-sm font-black tracking-wide text-text-primary">
+                          {role.title}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                          {meta.roleType || role.department.replace('_', ' ')}
+                        </span>
+                        {/* Seam cover along bottom edge of tab so tab + folder body become one piece */}
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-x-0 -bottom-[2px] h-[3px] ${folderSurface}`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* Main File Folder Sheet Body */}
+                    <div
+                      className={`relative z-10 rounded-2xl border transition-colors ${
+                        tabSlot === 0 ? 'rounded-tl-none' : ''
+                      } ${folderSurface} ${folderBorder} ${
+                        cardOpen
+                          ? 'shadow-[0_16px_40px_-14px_rgba(0,0,0,0.85)] ring-1 ring-brand/15'
+                          : `shadow-[0_-12px_26px_-10px_rgba(0,0,0,0.85)] ${!isLast ? 'pb-4' : ''}`
+                      }`}
+                    >
+                      {/* Revealed Folder Top Shoulder Strip (Always visible in stack) */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => toggleCard(role.id, cardOpen)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            toggleCard(role.id, cardOpen);
+                          }
+                        }}
+                        className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 cursor-pointer select-none ${
+                          cardOpen ? 'border-b border-border/60' : ''
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                          {meta.gender && (
+                            <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[10px] font-bold text-text-secondary">
+                              {meta.gender}
+                            </span>
+                          )}
+                          {(role.playing_age_min || role.playing_age_max) && (
+                            <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[10px] font-bold text-text-secondary">
+                              Ages {role.playing_age_min || '?'}–{role.playing_age_max || '?'}
+                            </span>
+                          )}
+                          {meta.monologue && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 border border-brand/25 px-2.5 py-0.5 text-[10px] font-bold text-brand">
+                              <Icon icon="solar:document-text-bold" width="11" />
+                              <span>{meta.monologueNote || 'Monologue'}</span>
+                            </span>
+                          )}
+                          {!cardOpen && meta.breakdown && (
+                            <span className="hidden md:inline text-[11px] text-text-muted truncate max-w-md">
+                              · {meta.breakdown}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!isExternalMethod && !isWalkInAudition ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                isEmailMethod ? openEmailEmbedModal(role) : setApplyRole(role);
+                              }}
+                              className="rounded-xl bg-brand px-3.5 py-1.5 text-[11px] font-bold text-black hover:opacity-90"
+                            >
+                              {isEmailMethod ? 'Email with MuviDB' : 'Apply'}
+                            </button>
+                          ) : isWalkInAudition && cardOpen ? (
+                            <span className="rounded-xl border border-border bg-surface-2 px-3 py-1 text-[10px] font-bold text-text-secondary">
+                              Walk-In Audition
+                            </span>
+                          ) : null}
+
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold transition-colors ${
+                              cardOpen
+                                ? 'border-border bg-surface-2 text-text-secondary'
+                                : 'border-brand/30 bg-brand/10 text-brand'
+                            }`}
+                          >
+                            <span>{cardOpen ? 'Close File' : meta.monologue ? 'Open File & Script' : 'Open File'}</span>
+                            <Icon
+                              icon={cardOpen ? 'solar:alt-arrow-up-linear' : 'solar:alt-arrow-down-linear'}
+                              width="12"
+                            />
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Expanded File Dossier Contents */}
+                      {cardOpen && (
+                        <div className="p-5 space-y-4">
+                          {meta.breakdown && (
+                            <p className="text-xs sm:text-[13px] leading-relaxed text-text-secondary max-w-3xl whitespace-pre-wrap">
+                              {meta.breakdown}
+                            </p>
+                          )}
+
+                          {(role.languages?.length > 0 || role.skills?.length > 0) && (
+                            <div className="flex flex-wrap gap-1.5 text-[10px] text-text-secondary">
+                              {role.languages?.map((l) => (
+                                <span key={l} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
+                                  {l}
+                                </span>
+                              ))}
+                              {role.skills?.map((s) => (
+                                <span key={s} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
+                                  {s}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {meta.monologue && (
+                            <div className="rounded-xl border border-brand/25 bg-surface-2/80 overflow-hidden">
+                              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70 bg-surface-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Icon icon="solar:document-text-bold" width="15" className="text-brand" />
+                                  <span className="text-[11px] font-black uppercase tracking-wider text-brand">
+                                    {meta.monologueNote || 'Audition Monologue'}
+                                  </span>
+                                  {monoStats && (
+                                    <span className="text-[10px] font-semibold text-text-muted">
+                                      · {monoStats.words} words ({monoStats.readLabel})
+                                    </span>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => copyMonologueText(role.title, meta.monologue)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-[10px] font-bold text-text-secondary hover:text-text-primary transition-colors"
+                                >
+                                  <Icon icon="solar:copy-linear" width="12" />
+                                  <span>Copy Sides</span>
+                                </button>
+                              </div>
+
+                              <div className="p-4 sm:p-5 bg-surface-2/40">
+                                <div className="text-[10px] font-bold uppercase tracking-widest text-text-muted text-center mb-3">
+                                  {role.title} — AUDITION MONOLOGUE
+                                </div>
+                                <blockquote className="mx-auto max-w-2xl whitespace-pre-wrap font-mono text-xs sm:text-[13px] leading-relaxed text-text-primary border-l-2 border-brand/50 pl-4 py-1">
+                                  {meta.monologue}
+                                </blockquote>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
         <div className="rounded-xl border border-border bg-surface p-4 text-[11px] text-text-muted leading-relaxed">

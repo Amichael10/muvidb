@@ -72,7 +72,7 @@ describe('generated social copy grounding', () => {
     expect(response.instagram).not.toContain('full review on MuviDB');
   });
 
-  it('enforces a linked YouTube channel and names-only crew attribution', () => {
+  it('enforces a linked YouTube channel and quotes Instagram @handles when available', () => {
     const req: AICopyRequest = {
       candidate: {
         id: 'youtube-film',
@@ -83,8 +83,9 @@ describe('generated social copy grounding', () => {
           platformDisplayName: 'YouTube',
           youtubeChannelName: 'Example Pictures',
           creditedPeople: [
-            { name: 'Actor One', role: 'actor', handle: '@actor.one' },
-            { name: 'Director One', role: 'director', handle: '@director.one' },
+            { name: 'Godspower Nwogwugwu', role: 'actor', handle: '@geepay', instagramHandle: '@geepay' },
+            { name: 'No Handle Actor', role: 'actor' },
+            { name: 'Director One', role: 'director' },
           ],
         },
       },
@@ -93,7 +94,9 @@ describe('generated social copy grounding', () => {
 
     const fallback = generateGroundedFallbackCaptions(req);
     expect(fallback.every(variation => Object.values(variation.captions).every(caption => caption.includes('Example Pictures')))).toBe(true);
-    expect(fallback.every(variation => variation.captions.instagram.includes('Director One') && !variation.captions.instagram.includes('@'))).toBe(true);
+    expect(fallback.every(variation => variation.captions.instagram.includes('Godspower Nwogwugwu @geepay'))).toBe(true);
+    expect(fallback.every(variation => variation.captions.instagram.includes('Director One') && !variation.captions.instagram.includes('Director One @'))).toBe(true);
+    expect(fallback.every(variation => variation.captions.facebook.includes('Godspower Nwogwugwu') && !variation.captions.facebook.includes('@geepay'))).toBe(true);
     expect(areGeneratedVariationsGrounded(req, fallback)).toBe(true);
   });
 

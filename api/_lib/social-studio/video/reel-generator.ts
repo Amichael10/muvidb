@@ -8,6 +8,7 @@ import os from 'node:os';
 import { supabase } from '../../supabase.js';
 import { uploadToR2 } from '../../r2.js';
 import type { UpcomingMovieSnapshot } from '../content/snapshots.js';
+import { validatePosterUrlIsHighResPortrait } from '../content/poster-media.js';
 import { recommendInstagramAudioForContent, type InstagramAudioTrack } from '../platforms/instagram-audio.js';
 import { CURATED_AUDIO_CATALOG } from '../platforms/audio-catalog.js';
 
@@ -467,10 +468,11 @@ export async function renderAndStoreReelAsset(options: ReelRenderOptions): Promi
     }
   }
 
-  const posterUrl = (snap.posterUrl || snap.backdropUrl || '').trim();
+  const posterUrl = (snap.posterUrl || '').trim();
   if (!posterUrl) {
-    throw new Error(`Film "${snap.title}" does not have a poster URL for Reel generation.`);
+    throw new Error(`Film "${snap.title}" does not have a portrait poster URL for Reel generation (skipping until portrait poster is added).`);
   }
+  await validatePosterUrlIsHighResPortrait(posterUrl);
 
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'muvidb-reel-'));
   const framesDir = path.join(workDir, 'frames');

@@ -8,7 +8,9 @@ import { toast } from 'react-hot-toast';
 import FilmCard from '../components/film/FilmCard';
 import SkeletonCard from '../components/ui/SkeletonCard';
 import WhatsAppOptInModal from '../components/person/WhatsAppOptInModal';
+import CastingAlertsFollowModal from '../components/marketplace/CastingAlertsFollowModal';
 import AiAssistantTab from '../components/dashboard/AiAssistantTab';
+import { validateWhatsAppPhone } from '../lib/formValidation';
 
 function canMutateReview(createdAt) {
   if (!createdAt) return false;
@@ -117,6 +119,7 @@ export default function Dashboard() {
 
   // Fan Artist Follow & Release Alerts banner state
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [showCastingAlertsModal, setShowCastingAlertsModal] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(() => {
     try {
       return localStorage.getItem('muvidb_fan_follow_banner_dismissed') === 'true';
@@ -330,13 +333,22 @@ export default function Dashboard() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    const cleanName = displayName.trim();
+    if (!cleanName) {
+      toast.error('Display name cannot be empty.');
+      return;
+    }
+    const phoneCheck = validateWhatsAppPhone(whatsappPhone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error(phoneCheck.error);
+      return;
+    }
+    const cleanPhone = phoneCheck.formatted;
+
     setSavingProfile(true);
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData?.session?.access_token;
-
-      const cleanPhone = whatsappPhone.trim();
-      const cleanName = displayName.trim();
 
       const res = await fetch('/api/whatsapp?action=update-profile', {
         method: 'POST',
@@ -1119,6 +1131,20 @@ export default function Dashboard() {
                           </span>
                         )}
                       </div>
+
+                      <div className="pt-2 border-t border-emerald-500/15 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] text-text-muted">
+                          Choose which Casting &amp; Crew call categories trigger WhatsApp alerts.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setShowCastingAlertsModal(true)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                        >
+                          <Icon icon="solar:tuning-2-bold" className="text-sm" />
+                          <span>Manage Casting Alerts</span>
+                        </button>
+                      </div>
                     </div>
 
                     <button
@@ -1183,13 +1209,21 @@ export default function Dashboard() {
               )}
             </div>
           )}
-          <WhatsAppOptInModal
+      <WhatsAppOptInModal
         isOpen={showWhatsAppModal}
         onClose={() => setShowWhatsAppModal(false)}
         personName="your favorite artists"
         user={user}
         onOptInSuccess={(phone) => {
           setWhatsappPhone(phone);
+          if (refreshUserProfile) refreshUserProfile();
+        }}
+      />
+      <CastingAlertsFollowModal
+        isOpen={showCastingAlertsModal}
+        onClose={() => setShowCastingAlertsModal(false)}
+        user={user}
+        onSubscriptionChange={() => {
           if (refreshUserProfile) refreshUserProfile();
         }}
       />

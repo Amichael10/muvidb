@@ -191,6 +191,11 @@ export default function TalentsDirectory() {
                           {lang}
                         </span>
                       ))}
+                      {Array.isArray(t.casting_profile.education_training) && t.casting_profile.education_training[0]?.institution_or_mentor && (
+                        <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[10px] font-semibold text-brand truncate max-w-[190px]">
+                          {t.casting_profile.education_training[0].institution_or_mentor}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

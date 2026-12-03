@@ -26,6 +26,7 @@ import AddPersonMediaModal from '../components/person/AddPersonMediaModal'
 import PersonPhotoLightboxModal from '../components/person/PersonPhotoLightboxModal'
 import BookingModal from '../components/person/BookingModal'
 import TalentAccessModal from '../components/person/TalentAccessModal'
+import EducationTrainingDisplay from '../components/person/EducationTrainingDisplay'
 import AwardLogo from '../components/awards/AwardLogo'
 import { normOrg, dedupeAwards } from '../lib/awards'
 import { fetchCastingProfile } from '../lib/castingProfile'
@@ -1858,7 +1859,8 @@ export default function PersonDetailV2() {
         ].filter(Boolean);
         const hasLanguages = Array.isArray(castingProfile.languages) && castingProfile.languages.length > 0;
         const hasSkills = Array.isArray(castingProfile.skills) && castingProfile.skills.length > 0;
-        if (specCards.length === 0 && !hasLanguages && !hasSkills && !castingProfile.distinguishing_features && !castingProfile.availability_status) {
+        const hasEducation = Array.isArray(castingProfile.education_training) && castingProfile.education_training.length > 0;
+        if (specCards.length === 0 && !hasLanguages && !hasSkills && !hasEducation && !castingProfile.distinguishing_features && !castingProfile.availability_status) {
           return null;
         }
         return (
@@ -1930,6 +1932,12 @@ export default function PersonDetailV2() {
               <div className="mt-3 rounded-2xl border border-border bg-surface p-3.5">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted block mb-0.5">Distinguishing Features</span>
                 <p className="text-xs text-text-secondary">{castingProfile.distinguishing_features}</p>
+              </div>
+            )}
+
+            {hasEducation && (
+              <div className="mt-4">
+                <EducationTrainingDisplay items={castingProfile.education_training} />
               </div>
             )}
           </div>

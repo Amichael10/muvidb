@@ -938,6 +938,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               durationSec: typeof body.durationSec === 'number' && body.durationSec >= 5 ? body.durationSec : 15,
             }, actor);
           } catch (reelErr: any) {
+            if (/portrait poster|landscape|square/i.test(String(reelErr?.message || ''))) {
+              throw Object.assign(new Error(reelErr.message), { status: reelErr?.status || 422 });
+            }
             console.warn('[social] Reel auto-generation fallback to standard assets:', reelErr?.message);
             reelError = reelErr;
           }

@@ -39,6 +39,54 @@ import {
   collectSnapshotWarnings,
 } from './social-studio/content/snapshots.js';
 
+const IG_OWN_HANDLES = new Set(['muvidb_', 'muvi_database']);
+
+/**
+ * Collect unique Instagram usernames (without `@`) from a snapshot's cast/crew
+ * and any `@mentions` in the Instagram caption for IG photo `user_tags`.
+ */
+export function extractInstagramTagUsernames(snapshot: any, caption?: string | null): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  const pushHandle = (raw: unknown) => {
+    if (typeof raw !== 'string') return;
+    const cleaned = raw.trim().replace(/^@/, '').replace(/\.+$/, '');
+    if (!cleaned || !/^[a-zA-Z0-9._]{1,30}$/.test(cleaned)) return;
+    const key = cleaned.toLowerCase();
+    if (IG_OWN_HANDLES.has(key) || seen.has(key)) return;
+    seen.add(key);
+    out.push(cleaned);
+  };
+
+  if (snapshot && typeof snapshot === 'object') {
+    if (snapshot.instagramHandle !== undefined) {
+      pushHandle(snapshot.instagramHandle);
+    } else if (snapshot.kind !== 'actor_spotlight' && snapshot.kind !== 'birthday_spotlight') {
+      pushHandle(snapshot.handle);
+    }
+
+    const castList = Array.isArray(snapshot.topCast) ? snapshot.topCast : (Array.isArray(snapshot.cast) ? snapshot.cast : []);
+    for (const member of castList) {
+      pushHandle(member?.instagramHandle || member?.handle);
+    }
+
+    const crewList = Array.isArray(snapshot.creditedPeople) ? snapshot.creditedPeople : [];
+    for (const credit of crewList) {
+      pushHandle(credit?.instagramHandle || credit?.handle);
+    }
+  }
+
+  if (typeof caption === 'string' && caption) {
+    const mentionRe = /(?:^|[^\w@.])@([a-zA-Z0-9._]{1,30})/g;
+    for (const match of caption.matchAll(mentionRe)) {
+      pushHandle(match[1]);
+    }
+  }
+
+  return out.slice(0, 20);
+}
+
 type SocialActor = {
   id: string;
   email?: string;
@@ -600,6 +648,9 @@ export async function createUniversalSocialPost(input: {
   }>;
   scheduledFor?: string | null;
   status?: 'draft' | 'scheduled' | 'publish_now';
+  sourceEntityId?: string | null;
+  sourceType?: string | null;
+  sourceSnapshot?: Record<string, any> | null;
 }, actor: SocialActor) {
   if (!isSocialStudioEnabled()) throw httpError(409, 'Social Studio is disabled');
 
@@ -621,7 +672,9 @@ export async function createUniversalSocialPost(input: {
   const rawCoverUrl = input.coverUrl || input.videoCoverUrl || input.mediaAssets?.find(m => m.coverUrl)?.coverUrl || '';
   const coverUrl = typeof rawCoverUrl === 'string' && rawCoverUrl.trim() ? rawCoverUrl.trim() : null;
 
+  const incomingSnap = input.sourceSnapshot && typeof input.sourceSnapshot === 'object' ? input.sourceSnapshot : {};
   const snapshot = {
+    ...incomingSnap,
     kind: 'universal_post',
     capturedAt: new Date().toISOString(),
     title,
@@ -722,6 +775,10 @@ export async function createUniversalSocialPost(input: {
       }
     }
 
+    const igTagUsernames = platform === 'instagram' && format !== 'video'
+      ? extractInstagramTagUsernames(snapshot, caption)
+      : [];
+
     return {
       content_item_id: contentItemId,
       platform,
@@ -729,13 +786,14 @@ export async function createUniversalSocialPost(input: {
       title,
       caption,
       hashtags: [],
-      mentions: [],
+      mentions: igTagUsernames.map(u => `@${u}`),
       selected_asset_id: chosenAsset?.id || null,
       platform_options: {
         media_kind: format,
         post_format: isCarousel ? 'carousel' : 'single',
         carousel_assets: isCarousel ? carouselUrls.map((url, i) => ({ id: `asset_${i}`, url })) : [],
         carousel_asset_urls: isCarousel ? carouselUrls : [],
+        ...(igTagUsernames.length ? { user_tags: igTagUsernames.map(username => ({ username })) } : {}),
         ...(coverUrl ? {
           cover_url: coverUrl,
           cover_image_url: coverUrl,
@@ -891,7 +949,7 @@ async function processJob(job: any, lockedBy: string, now: Date) {
 
   const { data: contentItem, error: contentError } = await supabase
     .from('social_content_items')
-    .select('id,status,source_snapshot,destination_id,content_type,source_entity_type,source_entity_id')
+    .select('id,status,source_snapshot,destination_id,content_type,source_entity_type,source_entity_id,generation_method')
     .eq('id', variant.content_item_id)
     .single();
   if (contentError) throw contentError;
@@ -931,7 +989,7 @@ async function processJob(job: any, lockedBy: string, now: Date) {
 
       const { data: reloadedItem } = await supabase
         .from('social_content_items')
-        .select('id,status,source_snapshot,destination_id,content_type,source_entity_type,source_entity_id')
+        .select('id,status,source_snapshot,destination_id,content_type,source_entity_type,source_entity_id,generation_method')
         .eq('id', contentItem.id)
         .single();
       if (reloadedItem) Object.assign(contentItem, reloadedItem);
@@ -1131,6 +1189,27 @@ async function processJob(job: any, lockedBy: string, now: Date) {
       }
     }
 
+    const isUniversalPost = contentItem.generation_method === 'universal_composer' || contentItem.source_entity_type === 'universal_post';
+    const finalCaption = (variant.platform === 'instagram' || isUniversalPost)
+      ? String(variant.caption || '')
+      : namesOnlyCaption(variant.caption || '', contentItem.source_snapshot);
+
+    let publishOptions = variant.platform_options && typeof variant.platform_options === 'object'
+      ? { ...variant.platform_options }
+      : {};
+    if (variant.platform === 'instagram' && !/\.(mp4|mov|webm)(?:$|\?)/i.test(assetUrl || '')) {
+      const existingTags = Array.isArray(publishOptions.user_tags) ? publishOptions.user_tags : [];
+      if (!existingTags.length) {
+        const derivedTags = extractInstagramTagUsernames(contentItem.source_snapshot, finalCaption);
+        if (derivedTags.length) {
+          publishOptions = {
+            ...publishOptions,
+            user_tags: derivedTags.map(username => ({ username })),
+          };
+        }
+      }
+    }
+
     const result = adapter instanceof TikTokPlatformAdapter && job.provider_publish_id
       ? await adapter.checkPublishStatus(
           String(job.provider_publish_id),
@@ -1140,12 +1219,12 @@ async function processJob(job: any, lockedBy: string, now: Date) {
           jobId: job.id,
           variantId: variant.id,
           platform: variant.platform,
-          caption: namesOnlyCaption(variant.caption || '', contentItem.source_snapshot),
+          caption: finalCaption,
           title: variant.title,
           assetUrl,
           assetUrls,
           scheduledFor: job.scheduled_for,
-          options: variant.platform_options,
+          options: publishOptions,
           sourceSnapshot: contentItem.source_snapshot,
         });
 
@@ -2307,6 +2386,9 @@ export async function generateSocialDraft(
     const slideAssets = format ? (assets.carouselAssets?.[format] || []) : [];
     const isSpotlight = ['actor_spotlight', 'birthday_spotlight', 'filmography', 'behind_the_camera', 'you_know_the_face'].includes(input.contentType);
     const useCarousel = (isSpotlight || input.contentType === 'critics_say' || input.contentType === 'weekend_watchlist' || slideAssets.length >= 2) && platform !== 'tiktok' && slideAssets.length >= 2;
+    const igTagUsernames = platform === 'instagram' && format !== 'video_vertical_9_16'
+      ? extractInstagramTagUsernames(snapshot, content.caption)
+      : [];
     return {
       content_item_id: contentItem.id,
       platform,
@@ -2314,11 +2396,13 @@ export async function generateSocialDraft(
       caption: content.caption,
       title: content.title,
       hashtags: content.hashtags,
+      ...(igTagUsernames.length ? { mentions: igTagUsernames.map(u => `@${u}`) } : {}),
       selected_asset_id: format ? assetIdByFormat.get(format) ?? null : null,
       platform_options: {
         ...(poster ? { poster_source_url: (snapshot as any).posterUrl, poster_only: true } : { poster_only: false }),
         caption_limit: PLATFORM_CAPTION_LIMITS[platform].captionLimit,
         asset_format: format,
+        ...(igTagUsernames.length ? { user_tags: igTagUsernames.map(username => ({ username })) } : {}),
         ...(useCarousel
           ? {
               post_format: 'carousel',
@@ -3964,6 +4048,22 @@ export async function approveEditorialSlot(
     ? input.platforms
     : defaultPlatformsFor(isReelRequiredSeries ? 'video' : 'graphic');
 
+  if (isReelRequiredSeries && input.candidateType === 'movie' && !input.customImageUrl) {
+    const { data: reelFilm } = await supabase
+      .from('films')
+      .select('title, poster_url')
+      .eq('id', input.candidateId)
+      .maybeSingle();
+    if (!reelFilm?.poster_url) {
+      throw httpError(422, `Skipping Reel for "${reelFilm?.title || input.candidateId}": missing portrait poster.`);
+    }
+    try {
+      await validatePosterUrlIsHighResPortrait(reelFilm.poster_url);
+    } catch (posterErr: any) {
+      throw httpError(422, `Skipping Reel for "${reelFilm.title || input.candidateId}": ${posterErr?.message || 'portrait poster required'}`);
+    }
+  }
+
   // Validate live theatre productions: reject archived / passed stage plays for upcoming listings
   if (isStagePlay) {
     const { data: play } = await supabase
@@ -4315,10 +4415,31 @@ export async function generateAndAttachReelForContentItem(
   }
 
   const capturedAt = new Date().toISOString();
-  const snapshot =
+  let snapshot =
     item.source_snapshot && (item.source_snapshot.kind === 'upcoming_movie' || item.source_snapshot.kind === 'streaming_alert')
-      ? item.source_snapshot
+      ? { ...item.source_snapshot }
       : await loadUpcomingMovieSource(item.source_entity_id, capturedAt);
+
+  if (item.source_entity_id) {
+    const { data: freshFilm } = await supabase
+      .from('films')
+      .select('poster_url')
+      .eq('id', item.source_entity_id)
+      .maybeSingle();
+    if (freshFilm?.poster_url) {
+      snapshot.posterUrl = freshFilm.poster_url;
+    }
+  }
+
+  const candidatePosterUrl = String(snapshot?.posterUrl || '').trim();
+  if (!candidatePosterUrl) {
+    throw httpError(422, `Reel skipped for "${snapshot?.title || item.title}": missing portrait poster.`);
+  }
+  try {
+    await validatePosterUrlIsHighResPortrait(candidatePosterUrl);
+  } catch (posterErr: any) {
+    throw httpError(422, `Reel skipped for "${snapshot?.title || item.title}": ${posterErr?.message || 'portrait poster required'}`);
+  }
 
   const seriesLabel =
     input.seriesLabel ||

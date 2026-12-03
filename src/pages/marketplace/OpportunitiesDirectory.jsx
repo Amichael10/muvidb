@@ -7,6 +7,9 @@ import { useAuth } from '../../context/AuthContext';
 import PageHeader from '../../components/ui/PageHeader';
 import EntitySearchSelect from '../../components/marketplace/EntitySearchSelect';
 import { getOpportunityPoster } from '../../lib/opportunityImage';
+import { supabase } from '../../lib/supabase';
+import CastingAlertsFollowModal from '../../components/marketplace/CastingAlertsFollowModal';
+import { validateEmail, validateNumericRange, validateUrl } from '../../lib/formValidation';
 
 const CATEGORIES = [
   { value: 'casting_call', label: 'Casting Call (Actors / Talent)', mode: 'casting', discipline: 'acting' },
@@ -54,6 +57,8 @@ export default function OpportunitiesDirectory() {
 
   const [showPostModal, setShowPostModal] = useState(searchParams.get('post') === '1');
   const [submitting, setSubmitting] = useState(false);
+  const [showCastingAlertsModal, setShowCastingAlertsModal] = useState(false);
+  const [castingSub, setCastingSub] = useState(null);
 
   const [form, setForm] = useState({
     category: 'casting_call',
@@ -119,6 +124,26 @@ export default function OpportunitiesDirectory() {
     loadOpportunities();
   }, [discipline, paidOnly]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setCastingSub(null);
+      return;
+    }
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      const token = data?.session?.access_token;
+      if (!token) return;
+      const res = await fetch('/api/whatsapp?action=casting-subscription', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await res.json().catch(() => ({}));
+      if (active && res.ok) setCastingSub(body.subscription || null);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   function handleCategoryChange(nextCat) {
     const meta = getCategoryMeta(nextCat);
     const defaultDept = meta.mode === 'crew' ? 'sound' : 'cast';
@@ -175,6 +200,48 @@ export default function OpportunitiesDirectory() {
       toast.error('Please sign in to post an opportunity.');
       return;
     }
+    if (String(form.title || '').trim().length < 3) {
+      toast.error('Opportunity title must be at least 3 characters.');
+      return;
+    }
+    if (String(form.description || '').trim().length < 10) {
+      toast.error('Please add a description (at least 10 characters).');
+      return;
+    }
+    const compErr = validateNumericRange(form.compensation_min, form.compensation_max, {
+      label: 'Compensation',
+      minAllowed: 0,
+    });
+    if (compErr) {
+      toast.error(compErr);
+      return;
+    }
+    if (form.application_method === 'external_url') {
+      const urlErr = validateUrl(form.external_apply_url, { label: 'External application URL', required: true });
+      if (urlErr) {
+        toast.error(urlErr);
+        return;
+      }
+    }
+    if (form.application_method === 'email') {
+      const emailErr = validateEmail(form.apply_email, { label: 'Application email', required: true });
+      if (emailErr) {
+        toast.error(emailErr);
+        return;
+      }
+    }
+    for (const r of (form.roles || []).filter((role) => role.title?.trim())) {
+      const roleAgeErr = validateNumericRange(r.playing_age_min, r.playing_age_max, {
+        label: `Playing age for "${r.title.trim()}"`,
+        minAllowed: 1,
+        maxAllowed: 100,
+      });
+      if (roleAgeErr) {
+        toast.error(roleAgeErr);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -224,6 +291,22 @@ export default function OpportunitiesDirectory() {
         description="Acting roles, screenwriters, sound recordists, cinematographers, editors, grants & fellowships."
         actions={
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCastingAlertsModal(true)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition ${
+                castingSub?.enabled
+                  ? 'border-[#25D366]/50 bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20'
+                  : 'border-border bg-surface text-text-primary hover:border-[#25D366]/50 hover:text-[#25D366]'
+              }`}
+            >
+              <Icon icon="logos:whatsapp-icon" width="15" />
+              <span>
+                {castingSub?.enabled
+                  ? `Following Alerts (${castingSub.categories?.length || 0})`
+                  : 'Follow Casting Alerts'}
+              </span>
+            </button>
             <Link
               to="/workspace/marketplace"
               className="rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-text-primary hover:bg-surface-2"
@@ -819,6 +902,14 @@ export default function OpportunitiesDirectory() {
           </div>
         </div>
       )}
+
+      <CastingAlertsFollowModal
+        isOpen={showCastingAlertsModal}
+        onClose={() => setShowCastingAlertsModal(false)}
+        user={user}
+        initialSubscription={castingSub}
+        onSubscriptionChange={(sub) => setCastingSub(sub)}
+      />
     </div>
   );
 }

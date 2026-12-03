@@ -23,6 +23,52 @@ type MetaApiError = {
 
 const DEFAULT_API_VERSION = 'v19.0';
 
+type InstagramUserTagInput = string | { username?: string; x?: number; y?: number };
+
+export type InstagramUserTag = {
+  username: string;
+  x: number;
+  y: number;
+};
+
+/**
+ * Normalize Instagram `user_tags` into Meta Graph API `{ username, x, y }` entries,
+ * spreading coordinates across the lower portrait band and capping at 20 tags.
+ */
+export function normalizeInstagramUserTags(
+  rawTags: unknown,
+  excludedUsernames: string[] = [],
+): InstagramUserTag[] {
+  if (!Array.isArray(rawTags) || rawTags.length === 0) return [];
+  const excluded = new Set(
+    excludedUsernames.map((u) => String(u || '').trim().replace(/^@/, '').toLowerCase()).filter(Boolean),
+  );
+  const seen = new Set<string>();
+  const out: InstagramUserTag[] = [];
+
+  for (const item of rawTags as InstagramUserTagInput[]) {
+    const rawUsername = typeof item === 'string' ? item : item?.username;
+    const username = String(rawUsername || '').trim().replace(/^@/, '');
+    if (!username || !/^[a-zA-Z0-9._]{1,30}$/.test(username)) continue;
+    const key = username.toLowerCase();
+    if (excluded.has(key) || seen.has(key)) continue;
+    seen.add(key);
+
+    const idx = out.length;
+    const defaultX = Number((0.2 + ((idx % 4) * 0.2)).toFixed(2));
+    const defaultY = Number((0.76 + (Math.floor(idx / 4) * 0.04)).toFixed(2));
+    const rawX = typeof item === 'object' && item !== null ? Number(item.x) : NaN;
+    const rawY = typeof item === 'object' && item !== null ? Number(item.y) : NaN;
+    const x = Number.isFinite(rawX) ? Math.min(0.95, Math.max(0.05, Number(rawX.toFixed(2)))) : defaultX;
+    const y = Number.isFinite(rawY) ? Math.min(0.95, Math.max(0.05, Number(rawY.toFixed(2)))) : Math.min(0.92, defaultY);
+
+    out.push({ username, x, y });
+    if (out.length >= 20) break;
+  }
+
+  return out;
+}
+
 function cleanVersion(value?: string): string {
   const version = String(value || DEFAULT_API_VERSION).trim();
   return /^v\d+\.\d+$/.test(version) ? version : DEFAULT_API_VERSION;
@@ -189,11 +235,17 @@ export class InstagramPlatformAdapter implements SocialPlatformAdapter {
       .map((u) => String(u || '').trim().replace(/^@/, ''))
       .filter((u) => Boolean(u) && u.toLowerCase() !== (this.accountUsername || '').toLowerCase());
 
+    const activeUserTags = normalizeInstagramUserTags(
+      request.options?.user_tags,
+      [this.accountUsername || '', ...activeCollaborators],
+    );
+
     if (mediaUrls.length > 1) {
       const childIds: string[] = [];
       const carouselAssets = Array.isArray(request.options?.carousel_assets)
         ? request.options.carousel_assets as Array<{ url?: string; alt_text?: string }>
         : [];
+      let carouselUserTagsAttached = false;
       for (const [index, mediaUrl] of mediaUrls.entries()) {
         const childParams = new URLSearchParams({ is_carousel_item: 'true' });
         const childIsVideo = /\.(mp4|mov|webm)(\?.*)?$/i.test(mediaUrl);
@@ -204,8 +256,24 @@ export class InstagramPlatformAdapter implements SocialPlatformAdapter {
           childParams.set('image_url', mediaUrl);
           const altText = String(carouselAssets[index]?.alt_text || '').trim();
           if (altText) childParams.set('alt_text', altText.slice(0, 1000));
+          if (!carouselUserTagsAttached && activeUserTags.length > 0) {
+            childParams.set('user_tags', JSON.stringify(activeUserTags));
+            carouselUserTagsAttached = true;
+          }
         }
-        const child = await this.post(`/${encodeURIComponent(this.instagramAccountId)}/media`, childParams);
+        let child: Record<string, any>;
+        try {
+          child = await this.post(`/${encodeURIComponent(this.instagramAccountId)}/media`, childParams);
+        } catch (childErr: any) {
+          if (childParams.has('user_tags')) {
+            console.warn(`[instagram-adapter] Carousel item user_tags rejected (${childErr?.message}). Retrying without user_tags...`);
+            const fallbackChild = new URLSearchParams(childParams);
+            fallbackChild.delete('user_tags');
+            child = await this.post(`/${encodeURIComponent(this.instagramAccountId)}/media`, fallbackChild);
+          } else {
+            throw childErr;
+          }
+        }
         if (!child.id) {
           throw new SocialPlatformError({
             platform: 'instagram',
@@ -316,15 +384,23 @@ export class InstagramPlatformAdapter implements SocialPlatformAdapter {
       }
     } else {
       containerParams.set('image_url', assetUrl);
+      if (activeUserTags.length > 0) {
+        containerParams.set('user_tags', JSON.stringify(activeUserTags));
+      }
     }
 
-    // 1. Create Media Container (with progressive fallback stripping audio_configuration, collaborators, and cover_url)
+    // 1. Create Media Container (with progressive fallback stripping user_tags, audio_configuration, collaborators, and cover_url)
     let containerRes: { id?: string } | null = null;
     const attemptParams = new URLSearchParams(containerParams);
     let lastCreateErr: any = null;
 
     const fallbackSteps = [
       () => true, // initial attempt with full params
+      (p: URLSearchParams) => {
+        if (!p.has('user_tags')) return false;
+        p.delete('user_tags');
+        return true;
+      },
       (p: URLSearchParams) => {
         if (!p.has('audio_configuration')) return false;
         p.delete('audio_configuration');
@@ -341,7 +417,8 @@ export class InstagramPlatformAdapter implements SocialPlatformAdapter {
         return true;
       },
       (p: URLSearchParams) => {
-        const hadAny = p.has('audio_configuration') || p.has('collaborators') || p.has('cover_url');
+        const hadAny = p.has('user_tags') || p.has('audio_configuration') || p.has('collaborators') || p.has('cover_url');
+        p.delete('user_tags');
         p.delete('audio_configuration');
         p.delete('collaborators');
         p.delete('cover_url');

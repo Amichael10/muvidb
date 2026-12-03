@@ -1,5 +1,55 @@
 import { supabase } from './supabase';
 
+export type EducationTrainingType = 'academy' | 'university' | 'apprenticeship' | 'workshop';
+
+export interface EducationTrainingEntry {
+  id: string;
+  type: EducationTrainingType;
+  institution_or_mentor: string;
+  company_id?: string | null;
+  company_slug?: string | null;
+  program_or_focus?: string | null;
+  year?: string | null;
+}
+
+export const EDUCATION_TRAINING_TYPES: ReadonlyArray<{
+  value: EducationTrainingType;
+  label: string;
+  badge: string;
+  icon: string;
+}> = [
+  { value: 'academy', label: 'Film Academy', badge: 'Film Academy', icon: 'solar:diploma-bold' },
+  { value: 'university', label: 'University / Polytechnic', badge: 'University / Polytechnic', icon: 'solar:square-academic-cap-bold' },
+  { value: 'apprenticeship', label: 'Apprenticeship / Mentorship', badge: 'Apprenticeship', icon: 'solar:users-group-rounded-bold' },
+  { value: 'workshop', label: 'Workshop / Masterclass', badge: 'Workshop / Masterclass', icon: 'solar:clapperboard-edit-bold' },
+];
+
+export function normalizeEducationTraining(input: unknown): EducationTrainingEntry[] {
+  if (!Array.isArray(input)) return [];
+  const allowed = new Set<string>(EDUCATION_TRAINING_TYPES.map((t) => t.value));
+  const out: EducationTrainingEntry[] = [];
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = item as Record<string, any>;
+    const institutionOrMentor = String(raw.institution_or_mentor || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!institutionOrMentor) continue;
+    const type: EducationTrainingType = allowed.has(String(raw.type || ''))
+      ? (raw.type as EducationTrainingType)
+      : 'academy';
+    out.push({
+      id: String(raw.id || `${type}-${out.length + 1}`).slice(0, 80),
+      type,
+      institution_or_mentor: institutionOrMentor,
+      company_id: raw.company_id ? String(raw.company_id).trim() : null,
+      company_slug: raw.company_slug ? String(raw.company_slug).trim() : null,
+      program_or_focus: raw.program_or_focus ? String(raw.program_or_focus).replace(/\s+/g, ' ').trim().slice(0, 140) : null,
+      year: raw.year ? String(raw.year).replace(/\s+/g, ' ').trim().slice(0, 30) : null,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 export interface CastingProfileData {
   id?: string;
   person_id: string;
@@ -36,6 +86,7 @@ export interface CastingProfileData {
   availability_status?: 'Available for Bookings' | 'Available with Notice' | 'Currently on Production' | string;
   preferences?: string | null;
   union_memberships?: string[];
+  education_training?: EducationTrainingEntry[];
   
   // Visibility Controls
   show_on_creator_link?: boolean;
@@ -178,6 +229,7 @@ export async function saveCastingProfile(
     availability_status: profile.availability_status || 'Available for Bookings',
     preferences: profile.preferences || null,
     union_memberships: Array.isArray(profile.union_memberships) ? profile.union_memberships : [],
+    education_training: normalizeEducationTraining(profile.education_training),
     show_on_creator_link: profile.show_on_creator_link !== false,
     show_on_person_page: profile.show_on_person_page !== false,
     updated_at: new Date().toISOString(),

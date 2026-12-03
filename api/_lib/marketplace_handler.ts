@@ -3,6 +3,7 @@ import { supabase } from './supabase.js';
 import { getCorsHeaders } from './cors.js';
 import { checkRateLimit } from './rateLimit.js';
 import { createR2UploadUrl } from './r2.js';
+import { enqueueCastingWhatsAppAlert } from './whatsapp_casting_alerts.js';
 
 type AuthContext = {
   userId: string;
@@ -391,6 +392,12 @@ async function createOpportunity(body: Record<string, any>, auth: AuthContext) {
     }
   }
 
+  if (opp.status === 'published' && opp.moderation_status === 'approved') {
+    enqueueCastingWhatsAppAlert(opp.id).catch((err) =>
+      console.warn('[Marketplace] Could not enqueue casting alert on create:', err?.message),
+    );
+  }
+
   return opp;
 }
 
@@ -549,7 +556,14 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
     .eq('id', id)
     .single();
 
-  return full || updated;
+  const finalOpp = full || updated;
+  if (finalOpp.status === 'published' && finalOpp.moderation_status === 'approved') {
+    enqueueCastingWhatsAppAlert(finalOpp.id).catch((err) =>
+      console.warn('[Marketplace] Could not enqueue casting alert on update:', err?.message),
+    );
+  }
+
+  return finalOpp;
 }
 
 async function deleteOpportunity(id: string, auth: AuthContext) {

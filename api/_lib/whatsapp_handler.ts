@@ -12,8 +12,15 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './supabase.js';
 import { isValidAuth } from './auth.js';
 import { handleCors } from './cors.js';
-import { normalizeWhatsAppNumber } from './meta_whatsapp.js';
+import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from './meta_whatsapp.js';
 import { enqueueMovieWhatsAppAlert } from './whatsapp_alert_queue.js';
+import {
+  CASTING_ALERT_CATEGORIES,
+  DEFAULT_CASTING_CATEGORIES,
+  enqueueCastingWhatsAppAlert,
+  normalizeCastingCategories,
+  normalizeCastingLocations,
+} from './whatsapp_casting_alerts.js';
 import { recordWhatsAppDeliveryStatuses } from './whatsapp_delivery_status.js';
 import { getWhatsAppHealth } from './whatsapp_monitor.js';
 import { verifyMetaWebhookSignature } from './webhook_signature.js';
@@ -109,10 +116,10 @@ export async function handleWhatsApp(req: VercelRequest, res: VercelResponse) {
     }
 
     const { phone, enabled = true, personId, personIds, name, markOnboardingSeen } = req.body || {};
-    const normalizedPhone = phone ? normalizeWhatsAppNumber(phone) : null;
+    const normalizedPhone = phone ? normalizeWhatsAppNumber(String(phone)) : null;
 
-    if (phone && (!normalizedPhone || normalizedPhone.length < 9)) {
-      return res.status(400).json({ error: 'Please enter a valid phone number with country code' });
+    if (phone && (!normalizedPhone || !isValidWhatsAppNumber(normalizedPhone))) {
+      return res.status(400).json({ error: 'Please enter a valid WhatsApp number with country code (e.g. +234 801 234 5678 or 08012345678)' });
     }
 
     const resolvedName = name?.trim() || user.user_metadata?.name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
@@ -181,6 +188,153 @@ export async function handleWhatsApp(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  // ── USER CASTING ALERT SUBSCRIPTION ("FOLLOW CASTING ALERTS") ────────────────
+  if (req.method === 'GET' && action === 'casting-subscription') {
+    const authHeader = req.headers['authorization'];
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Sign in required' });
+    }
+    const token = authHeader.split(' ')[1];
+    const { data: { user }, error: authErr } = await supabase.auth.getUser(token);
+    if (authErr || !user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    const [{ data: userRow }, { data: subRow, error: subErr }] = await Promise.all([
+      supabase.from('users').select('whatsapp_phone,whatsapp_enabled').eq('id', user.id).maybeSingle(),
+      supabase.from('casting_alert_subscriptions').select('*').eq('user_id', user.id).maybeSingle(),
+    ]);
+    if (subErr) {
+      console.error('[WhatsApp Casting Sub] Read error:', subErr);
+      return res.status(500).json({ error: 'Could not load casting alert preferences' });
+    }
+
+    return res.status(200).json({
+      subscription: subRow || null,
+      default_categories: DEFAULT_CASTING_CATEGORIES,
+      available_categories: CASTING_ALERT_CATEGORIES,
+      whatsapp_phone: userRow?.whatsapp_phone || user.user_metadata?.whatsapp_phone || null,
+      whatsapp_enabled: userRow?.whatsapp_enabled ?? (user.user_metadata?.whatsapp_enabled ?? true),
+    });
+  }
+
+  if (req.method === 'POST' && action === 'casting-subscribe') {
+    const authHeader = req.headers['authorization'];
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Sign in required' });
+    }
+    const token = authHeader.split(' ')[1];
+    const { data: { user }, error: authErr } = await supabase.auth.getUser(token);
+    if (authErr || !user) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
+    const {
+      phone,
+      enabled = true,
+      categories,
+      locations,
+      location_filter = null,
+      paid_only = false,
+      max_per_day = 3,
+    } = req.body || {};
+
+    const normalizedPhone = phone ? normalizeWhatsAppNumber(String(phone)) : null;
+    if (phone && (!normalizedPhone || !isValidWhatsAppNumber(normalizedPhone))) {
+      return res.status(400).json({ error: 'Please enter a valid WhatsApp number with country code (e.g. +234 801 234 5678 or 08012345678)' });
+    }
+
+    const normalizedCategories = normalizeCastingCategories(categories);
+    if (Boolean(enabled) && normalizedCategories.length === 0) {
+      return res.status(400).json({ error: 'Select at least one casting or opportunity category' });
+    }
+
+    const { data: existingUser } = await supabase
+      .from('users')
+      .select('name,whatsapp_phone,whatsapp_enabled')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    const effectivePhone = normalizedPhone || existingUser?.whatsapp_phone || user.user_metadata?.whatsapp_phone || null;
+    if (Boolean(enabled) && !effectivePhone) {
+      return res.status(400).json({ error: 'Please provide a WhatsApp number to enable casting alerts' });
+    }
+
+    const resolvedName =
+      existingUser?.name ||
+      user.user_metadata?.name ||
+      user.user_metadata?.full_name ||
+      user.email?.split('@')[0] ||
+      'User';
+
+    const userUpsert: Record<string, any> = {
+      id: user.id,
+      email: user.email,
+      name: resolvedName,
+    };
+    if (normalizedPhone) userUpsert.whatsapp_phone = normalizedPhone;
+    if (Boolean(enabled)) userUpsert.whatsapp_enabled = true;
+
+    const { error: userUpsertErr } = await supabase.from('users').upsert(userUpsert, { onConflict: 'id' });
+    if (userUpsertErr) {
+      console.error('[WhatsApp Casting Sub] User upsert error:', userUpsertErr);
+      return res.status(500).json({ error: 'Failed to save WhatsApp profile' });
+    }
+
+    if (normalizedPhone || Boolean(enabled)) {
+      try {
+        await supabase.auth.admin.updateUserById(user.id, {
+          user_metadata: {
+            ...user.user_metadata,
+            name: resolvedName,
+            ...(normalizedPhone ? { whatsapp_phone: normalizedPhone } : {}),
+            ...(Boolean(enabled) ? { whatsapp_enabled: true } : {}),
+          },
+        });
+      } catch (metaErr) {
+        console.warn('[WhatsApp Casting Sub] Auth metadata sync warning:', metaErr);
+      }
+    }
+
+    const normalizedLocations = normalizeCastingLocations(
+      Array.isArray(locations) ? locations : location_filter,
+    );
+    const cleanLocation = normalizedLocations.length
+      ? normalizedLocations.join(', ').slice(0, 120)
+      : null;
+    const boundedMaxPerDay = Math.min(10, Math.max(1, Math.round(Number(max_per_day) || 3)));
+
+    const { data: savedSub, error: saveErr } = await supabase
+      .from('casting_alert_subscriptions')
+      .upsert(
+        {
+          user_id: user.id,
+          enabled: Boolean(enabled),
+          categories: normalizedCategories,
+          locations: normalizedLocations,
+          location_filter: cleanLocation,
+          paid_only: Boolean(paid_only),
+          max_per_day: boundedMaxPerDay,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' },
+      )
+      .select('*')
+      .single();
+
+    if (saveErr) {
+      console.error('[WhatsApp Casting Sub] Save error:', saveErr);
+      return res.status(500).json({ error: 'Could not save casting alert preferences' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      subscription: savedSub,
+      whatsapp_phone: effectivePhone,
+      whatsapp_enabled: Boolean(enabled) ? true : (existingUser?.whatsapp_enabled ?? true),
+    });
+  }
+
   // ── ADMIN TEST / TRIGGER MOVIE ALERT (POST) ────────────────────────────────
   if (req.method === 'POST' && action === 'trigger-alert') {
     const auth = await isValidAuth(req);
@@ -199,6 +353,31 @@ export async function handleWhatsApp(req: VercelRequest, res: VercelResponse) {
     } catch (error) {
       console.error('[WhatsApp Alert] Queue failure:', error);
       return res.status(500).json({ error: 'Could not queue WhatsApp alert' });
+    }
+  }
+
+  // ── ADMIN TRIGGER CASTING ALERT (POST) ─────────────────────────────────────
+  if (req.method === 'POST' && action === 'trigger-casting-alert') {
+    const auth = await isValidAuth(req);
+    if (!auth.valid) {
+      return res.status(401).json({ error: 'Admin or Cron authentication required' });
+    }
+
+    const { opportunityId } = req.body || {};
+    if (!opportunityId) return res.status(400).json({ error: 'opportunityId is required' });
+    const { data: opp, error } = await supabase
+      .from('marketplace_opportunities')
+      .select('id,status,moderation_status')
+      .eq('id', opportunityId)
+      .maybeSingle();
+    if (error) return res.status(500).json({ error: 'Cannot read casting opportunity' });
+    if (!opp) return res.status(404).json({ error: 'Opportunity not found' });
+    try {
+      await enqueueCastingWhatsAppAlert(opportunityId);
+      return res.status(202).json({ success: true, queued: true });
+    } catch (error) {
+      console.error('[WhatsApp Casting Alert] Queue failure:', error);
+      return res.status(500).json({ error: 'Could not queue casting WhatsApp alert' });
     }
   }
 

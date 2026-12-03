@@ -1,23 +1,54 @@
 import { supabase } from './supabase.js';
 import { sendTelegramMessage, telegramConfigured } from './telegram.js';
 import { enqueueMovieWhatsAppAlert } from './whatsapp_alert_queue.js';
+import { enqueueCastingWhatsAppAlert } from './whatsapp_casting_alerts.js';
 import { MAX_WHATSAPP_ATTEMPTS, UNCONFIRMED_AFTER_MS } from './whatsapp_retry_policy.js';
 
 export async function getWhatsAppHealth() {
   const cutoff = new Date(Date.now() - UNCONFIRMED_AFTER_MS).toISOString();
   const fields = 'id,film_id,status,error_message,error_code,attempts,last_attempt_at,next_retry_at,films(title)';
-  const results = await Promise.all([
-    supabase.from('whatsapp_movie_alert_log').select(fields, { count: 'exact' }).eq('status', 'failed').order('last_attempt_at', { ascending: false }).limit(50),
-    supabase.from('whatsapp_movie_alert_log').select(fields, { count: 'exact' }).eq('status', 'sent').lt('last_attempt_at', cutoff).order('last_attempt_at').limit(50),
-    supabase.from('whatsapp_movie_alert_queue').select('film_id,last_error,available_at,films(title)', { count: 'exact' }).not('last_error', 'is', null).neq('last_error', 'Waiting for film publication').limit(20),
-    supabase.from('whatsapp_movie_alert_log').select(fields).order('last_attempt_at', { ascending: false }).limit(20),
+  const castingFields = 'id,opportunity_id,matched_category,status,error_message,error_code,attempts,last_attempt_at,next_retry_at,marketplace_opportunities(title)';
+  const [
+    movieResults,
+    castingFailed,
+    castingUnconfirmed,
+    castingQueueErrors,
+    castingRecent,
+    castingSubsCount,
+  ] = await Promise.all([
+    Promise.all([
+      supabase.from('whatsapp_movie_alert_log').select(fields, { count: 'exact' }).eq('status', 'failed').order('last_attempt_at', { ascending: false }).limit(50),
+      supabase.from('whatsapp_movie_alert_log').select(fields, { count: 'exact' }).eq('status', 'sent').lt('last_attempt_at', cutoff).order('last_attempt_at').limit(50),
+      supabase.from('whatsapp_movie_alert_queue').select('film_id,last_error,available_at,films(title)', { count: 'exact' }).not('last_error', 'is', null).neq('last_error', 'Waiting for film publication').limit(20),
+      supabase.from('whatsapp_movie_alert_log').select(fields).order('last_attempt_at', { ascending: false }).limit(20),
+    ]),
+    supabase.from('whatsapp_casting_alert_log').select(castingFields, { count: 'exact' }).eq('status', 'failed').order('last_attempt_at', { ascending: false }).limit(30),
+    supabase.from('whatsapp_casting_alert_log').select(castingFields, { count: 'exact' }).eq('status', 'sent').lt('last_attempt_at', cutoff).order('last_attempt_at').limit(30),
+    supabase.from('whatsapp_casting_alert_queue').select('opportunity_id,last_error,available_at,marketplace_opportunities(title)', { count: 'exact' }).not('last_error', 'is', null).limit(20),
+    supabase.from('whatsapp_casting_alert_log').select(castingFields).order('last_attempt_at', { ascending: false }).limit(20),
+    supabase.from('casting_alert_subscriptions').select('user_id', { count: 'exact', head: true }).eq('enabled', true),
   ]);
-  for (const result of results) if (result.error) throw new Error(result.error.message);
+  for (const result of movieResults) if (result.error) throw new Error(result.error.message);
+
+  // Casting tables may not exist yet before migration is applied; fail gracefully in health overview.
+  const castingAvailable = !castingFailed.error;
   return {
-    failedCount: results[0].count || 0, unconfirmedCount: results[1].count || 0,
-    queueErrorCount: results[2].count || 0,
-    failed: results[0].data || [], unconfirmed: results[1].data || [],
-    queueErrors: results[2].data || [], recent: results[3].data || [],
+    failedCount: movieResults[0].count || 0, unconfirmedCount: movieResults[1].count || 0,
+    queueErrorCount: movieResults[2].count || 0,
+    failed: movieResults[0].data || [], unconfirmed: movieResults[1].data || [],
+    queueErrors: movieResults[2].data || [], recent: movieResults[3].data || [],
+    casting: castingAvailable
+      ? {
+          activeSubscribers: castingSubsCount.count || 0,
+          failedCount: castingFailed.count || 0,
+          unconfirmedCount: castingUnconfirmed.count || 0,
+          queueErrorCount: castingQueueErrors.count || 0,
+          failed: castingFailed.data || [],
+          unconfirmed: castingUnconfirmed.data || [],
+          queueErrors: castingQueueErrors.data || [],
+          recent: castingRecent.data || [],
+        }
+      : null,
     notificationsConfigured: telegramConfigured(), checkedAt: new Date().toISOString(),
   };
 }
@@ -72,4 +103,23 @@ export async function monitorWhatsAppAlerts() {
     }
   }
   return { retryCandidates: retries?.length || 0, notified, notificationsConfigured: true };
+}
+
+/** Queues eligible failed casting alerts for retry and reports casting queue/delivery issues. */
+export async function monitorCastingWhatsAppAlerts() {
+  const now = new Date().toISOString();
+  const { data: retries, error } = await supabase
+    .from('whatsapp_casting_alert_log')
+    .select('opportunity_id')
+    .eq('status', 'failed')
+    .lt('attempts', MAX_WHATSAPP_ATTEMPTS)
+    .lte('next_retry_at', now)
+    .limit(100);
+  if (error) throw new Error(error.message);
+
+  for (const opportunityId of new Set((retries || []).map((row) => row.opportunity_id))) {
+    await enqueueCastingWhatsAppAlert(opportunityId);
+  }
+
+  return { retryCandidates: retries?.length || 0 };
 }

@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { getOpportunityPoster } from '../../lib/opportunityImage';
+import { useAuth } from '../../context/AuthContext';
+import CastingAlertsFollowModal from '../marketplace/CastingAlertsFollowModal';
 
 /**
  * Compact 1-row horizontal strip of live open Casting & Crew Calls for Home.jsx.
  * Auto-hides if there are no active open calls so the homepage never looks empty or crowded.
  */
 export default function HomeCastingStrip() {
+  const { user } = useAuth();
   const [calls, setCalls] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +47,15 @@ export default function HomeCastingStrip() {
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAlertsModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-1.5 text-xs font-bold text-[#25D366] hover:bg-[#25D366]/20 transition"
+          >
+            <Icon icon="logos:whatsapp-icon" width="14" />
+            <span>Follow Alerts</span>
+          </button>
           <Link
             to="/talents"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition"
@@ -109,6 +121,12 @@ export default function HomeCastingStrip() {
           );
         })}
       </div>
+
+      <CastingAlertsFollowModal
+        isOpen={showAlertsModal}
+        onClose={() => setShowAlertsModal(false)}
+        user={user}
+      />
     </section>
   );
 }

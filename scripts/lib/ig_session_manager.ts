@@ -24,6 +24,7 @@ chromium.use(stealthPlugin());
 
 const SESSION_DIR = path.resolve(process.cwd(), 'scratch');
 const SESSION_FILE = path.join(SESSION_DIR, 'ig_session.json');
+export const OUTREACH_IG_HANDLE = (process.env.OUTREACH_IG_HANDLE || 'muvidb_').replace(/^@/, '');
 
 export function getSessionPath(): string {
   return SESSION_FILE;
@@ -49,10 +50,10 @@ export async function loginInteractive(): Promise<boolean> {
   }
 
   console.log('========================================================');
-  console.log('📸 MUVIDB INSTAGRAM SCOUT ACCOUNT SETUP');
+  console.log(`📸 MUVIDB INSTAGRAM OUTREACH ACCOUNT SETUP (@${OUTREACH_IG_HANDLE})`);
   console.log('========================================================');
-  console.log('Opening browser for login...');
-  console.log('Tip: Use a dedicated scout / brand account for outreach.');
+  console.log(`Opening browser for @${OUTREACH_IG_HANDLE} login...`);
+  console.log(`Sign into @${OUTREACH_IG_HANDLE} to save Playwright DM cookies.`);
   console.log('--------------------------------------------------------');
 
   const hasExisting = isSessionSaved();

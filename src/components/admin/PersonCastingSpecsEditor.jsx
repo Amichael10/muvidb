@@ -11,6 +11,7 @@ import {
   EXPERIENCE_LEVEL_OPTIONS,
   AVAILABILITY_OPTIONS,
 } from '../../lib/castingProfile';
+import EducationTrainingEditor from '../professional/EducationTrainingEditor';
 
 const DEPARTMENTS = [
   { value: 'Acting', label: 'Acting / Screen Talent', icon: 'solar:clapperboard-play-bold' },
@@ -56,6 +57,7 @@ export default function PersonCastingSpecsEditor({ personId, personName, knownDe
     software_tools_text: '',
     equipment_gear_text: '',
     craft_specializations_text: '',
+    education_training: [],
   });
 
   useEffect(() => {
@@ -95,6 +97,7 @@ export default function PersonCastingSpecsEditor({ personId, personName, knownDe
           software_tools_text: Array.isArray(cp.software_tools) ? cp.software_tools.join(', ') : '',
           equipment_gear_text: Array.isArray(cp.equipment_gear) ? cp.equipment_gear.join(', ') : '',
           craft_specializations_text: Array.isArray(cp.craft_specializations) ? cp.craft_specializations.join(', ') : '',
+          education_training: Array.isArray(cp.education_training) ? cp.education_training : [],
         }));
       }
       setLoading(false);
@@ -128,6 +131,7 @@ export default function PersonCastingSpecsEditor({ personId, personName, knownDe
         software_tools: specs.software_tools_text.split(',').map((s) => s.trim()).filter(Boolean),
         equipment_gear: specs.equipment_gear_text.split(',').map((s) => s.trim()).filter(Boolean),
         craft_specializations: specs.craft_specializations_text.split(',').map((s) => s.trim()).filter(Boolean),
+        education_training: Array.isArray(specs.education_training) ? specs.education_training : [],
       };
 
       const res = await saveCastingProfile(personId, payload);
@@ -545,6 +549,11 @@ export default function PersonCastingSpecsEditor({ personId, personName, knownDe
           </div>
         </div>
       </div>
+
+      <EducationTrainingEditor
+        items={specs.education_training || []}
+        onChange={(nextItems) => setSpecs((prev) => ({ ...prev, education_training: nextItems }))}
+      />
 
       {/* Save Button */}
       <div className="pt-2">

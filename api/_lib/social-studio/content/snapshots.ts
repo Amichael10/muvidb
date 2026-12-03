@@ -41,6 +41,7 @@ export type ActorSpotlightSnapshot = {
   personId: string;
   name: string;
   handle: string | null;
+  instagramHandle?: string | null;
   slug: string | null;
   photoUrl: string | null;
   photoCutoutUrl: string | null;
@@ -233,6 +234,7 @@ export function buildActorSpotlightSnapshot(input: {
     personId: String(input.person.id),
     name: String(text(input.person.name) || 'Unknown'),
     handle: extractSocialHandle(input.person),
+    instagramHandle: extractInstagramHandle(input.person),
     slug: text(input.person.slug),
     photoUrl: text(input.person.photo_url),
     photoCutoutUrl:

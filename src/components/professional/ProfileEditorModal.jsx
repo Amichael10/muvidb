@@ -5,12 +5,20 @@ import { suggestPersonEdit } from '../../lib/contributions';
 import { uploadContributionImage } from '../../lib/imageUpload';
 import { notifyProAdminOnTelegram } from '../../lib/proModeration';
 import { getChangedProfileFields } from '../../lib/professionalProfile';
+import { friendlyError } from '../../lib/friendlyError';
+import {
+  validateNumericRange,
+  validatePastDate,
+  validateUrl,
+  validateWhatsAppPhone,
+} from '../../lib/formValidation';
 import { supabase } from '../../lib/supabase';
 import { authHeaders } from '../../lib/apiAuth';
 import { extractChannelIdentifier, fetchChannelData } from '../../lib/youtube';
 import { formatViewCount } from '../../utils/youtube';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import YouTubeChannelPicker from '../youtube/YouTubeChannelPicker';
+import EducationTrainingEditor from './EducationTrainingEditor';
 import {
   fetchCastingProfile,
   saveCastingProfile,
@@ -60,6 +68,9 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
   const [youtubeInput, setYoutubeInput] = useState(person.youtube_channel_id ? `https://youtube.com/channel/${person.youtube_channel_id}` : (person.youtube_handle || ''));
   const [youtubePreview, setYoutubePreview] = useState(person.youtube_stats || null);
   const [checkingYoutube, setCheckingYoutube] = useState(false);
+  const [whatsappPhone, setWhatsappPhone] = useState('');
+  const [initialWhatsappPhone, setInitialWhatsappPhone] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Casting & Physical Specs State
   const [casting, setCasting] = useState({
@@ -83,6 +94,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
     experience_level: 'Professional',
     availability_status: 'Available for Bookings',
     preferences: 'Feature Films, High-End TV Drama, Lead / Supporting',
+    education_training: [],
     show_on_creator_link: true,
     show_on_person_page: true,
   });
@@ -100,6 +112,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
             software_tools_text: Array.isArray(cp.software_tools) ? cp.software_tools.join(', ') : prev.software_tools_text,
             equipment_gear_text: Array.isArray(cp.equipment_gear) ? cp.equipment_gear.join(', ') : prev.equipment_gear_text,
             craft_specializations_text: Array.isArray(cp.craft_specializations) ? cp.craft_specializations.join(', ') : prev.craft_specializations_text,
+            education_training: Array.isArray(cp.education_training) ? cp.education_training : prev.education_training,
           }));
         }
       });
@@ -113,6 +126,27 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    authHeaders()
+      .then((headers) => {
+        if (!headers.Authorization) return null;
+        return fetch('/api/whatsapp?action=casting-subscription', { headers }).then((r) =>
+          r.ok ? r.json() : null,
+        );
+      })
+      .then((body) => {
+        if (!active || !body) return;
+        const phone = String(body.whatsapp_phone || '').trim();
+        setWhatsappPhone(phone);
+        setInitialWhatsappPhone(phone);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!person?.id) return;
@@ -147,6 +181,48 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    const nextErrors = {};
+
+    const phoneCheck = validateWhatsAppPhone(whatsappPhone, { required: false });
+    if (!phoneCheck.valid) {
+      nextErrors.whatsappPhone = phoneCheck.error;
+    }
+
+    for (const [urlKey, urlLabel] of [
+      ['instagram_url', 'Instagram URL'],
+      ['twitter_url', 'X / Twitter URL'],
+      ['tiktok_url', 'TikTok URL'],
+      ['facebook_url', 'Facebook URL'],
+    ]) {
+      const err = validateUrl(values[urlKey], { label: urlLabel });
+      if (err) nextErrors[urlKey] = err;
+    }
+
+    const dobErr = validatePastDate(values.date_of_birth, { label: 'Date of birth' });
+    if (dobErr) nextErrors.date_of_birth = dobErr;
+
+    if (activeTab === 'casting') {
+      const ageErr = validateNumericRange(casting.playing_age_min, casting.playing_age_max, {
+        label: 'Playing age',
+        minAllowed: 1,
+        maxAllowed: 100,
+      });
+      if (ageErr) nextErrors.playing_age = ageErr;
+
+      const heightErr = validateNumericRange(casting.height_cm, casting.height_cm, {
+        label: 'Height (cm)',
+        minAllowed: 50,
+        maxAllowed: 260,
+      });
+      if (heightErr) nextErrors.height_cm = heightErr;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
+      return;
+    }
+    setFieldErrors({});
     setSaving(true);
     try {
       let savedSomething = false;
@@ -212,6 +288,33 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         toast.success('Profile & social links updated immediately!');
       }
 
+      const whatsappChanged = whatsappPhone.trim() !== initialWhatsappPhone.trim();
+      if (whatsappChanged) {
+        const cleanPhone = phoneCheck.formatted || '';
+        const waRes = await fetch('/api/whatsapp?action=opt-in', {
+          method: 'POST',
+          headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            ...(cleanPhone ? { phone: cleanPhone } : {}),
+            enabled: Boolean(cleanPhone),
+          }),
+        });
+        const waData = await waRes.json().catch(() => ({}));
+        if (!waRes.ok || waData.error) {
+          throw new Error(waData.error || 'Failed to update WhatsApp alert number');
+        }
+        if (waData.whatsapp_phone && typeof window !== 'undefined') {
+          localStorage.setItem('muvidb_user_whatsapp_phone', waData.whatsapp_phone);
+        }
+        setInitialWhatsappPhone(waData.whatsapp_phone ? `+${waData.whatsapp_phone.replace(/^\+/, '')}` : cleanPhone);
+        savedSomething = true;
+        toast.success(
+          cleanPhone
+            ? 'WhatsApp alert number saved!'
+            : 'WhatsApp alerts paused.',
+        );
+      }
+
       if (Object.keys(moderatedPatch).length || photo) {
         let imagePath = null;
         if (photo) {
@@ -253,7 +356,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
       onClose?.();
     } catch (error) {
       console.error('Professional profile update failed', error);
-      toast.error('We couldn’t submit your profile update. Please try again.');
+      toast.error(friendlyError(error, 'We couldn’t submit your profile update. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -268,7 +371,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
       className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md overscroll-contain sm:items-center sm:p-5"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
-      <form onSubmit={submit} className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
+      <form noValidate onSubmit={submit} className="relative my-auto flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:max-h-[88vh] sm:rounded-3xl">
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4 sm:px-8 sm:py-5">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[.24em] text-brand">Professional profile</p>
@@ -326,13 +429,65 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                   {fields.map(([key, label, type, placeholder]) => (
                     <label key={key} className={key.includes('url') || key === 'youtube_handle' ? 'sm:col-span-2' : ''}>
                       <span className="text-xs font-bold text-text-primary">{label}</span>
-                      <input type={type} value={values[key]} placeholder={placeholder} onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))} className={fieldClass} />
+                      <input
+                        type={type}
+                        value={values[key]}
+                        placeholder={placeholder}
+                        onChange={(event) => {
+                          setValues((current) => ({ ...current, [key]: event.target.value }));
+                          if (fieldErrors[key]) setFieldErrors((err) => ({ ...err, [key]: null }));
+                        }}
+                        className={`${fieldClass} ${fieldErrors[key] ? 'border-red-500 focus:border-red-500' : ''}`}
+                      />
+                      {fieldErrors[key] && (
+                        <p className="mt-1 text-[11px] font-medium text-red-400">{fieldErrors[key]}</p>
+                      )}
                     </label>
                   ))}
                   <label className="sm:col-span-2">
                     <span className="flex items-center justify-between text-xs font-bold text-text-primary"><span>Also known as / Aliases</span><span className="font-medium text-text-muted">Comma-separated · Instant</span></span>
                     <input type="text" value={aliasesText} onChange={(event) => setAliasesText(event.target.value)} placeholder="e.g. Baba Tee, Stage Moniker (up to 10)" className={fieldClass} />
                   </label>
+
+                  <div className="sm:col-span-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-text-primary">
+                        <Icon icon="logos:whatsapp-icon" className="w-4 h-4" />
+                        <span>WhatsApp Phone Number</span>
+                        <span className="relative inline-flex items-center group">
+                          <button
+                            type="button"
+                            tabIndex={0}
+                            aria-label="How your WhatsApp number is used"
+                            title="Used to send WhatsApp alerts for matching casting calls and new movie releases featuring actors or filmmakers you follow."
+                            className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-border text-[10px] font-black text-text-muted hover:text-text-primary hover:border-brand focus:outline-none focus:border-brand"
+                          >
+                            ?
+                          </button>
+                          <span
+                            role="tooltip"
+                            className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-64 rounded-xl border border-border bg-surface-elevated p-2.5 text-[11px] font-medium leading-relaxed text-text-primary shadow-xl z-40"
+                          >
+                            Used to alert you on WhatsApp for matching casting calls and new releases of movies featuring actors or filmmakers you follow. Private — never shown publicly.
+                          </span>
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-medium text-text-muted">Private · Alerts only</span>
+                    </div>
+                    <input
+                      type="tel"
+                      value={whatsappPhone}
+                      onChange={(event) => {
+                        setWhatsappPhone(event.target.value);
+                        if (fieldErrors.whatsappPhone) setFieldErrors((err) => ({ ...err, whatsappPhone: null }));
+                      }}
+                      placeholder="+234 801 234 5678 or 08012345678"
+                      className={`${fieldClass} ${fieldErrors.whatsappPhone ? 'border-red-500 focus:border-red-500' : ''}`}
+                    />
+                    {fieldErrors.whatsappPhone && (
+                      <p className="mt-1 text-[11px] font-medium text-red-400">{fieldErrors.whatsappPhone}</p>
+                    )}
+                  </div>
                   <label className="sm:col-span-2">
                     <span className="flex items-center justify-between text-xs font-bold text-text-primary"><span>Professional bio</span><span className="font-medium text-text-muted">{bio.length}/1200</span></span>
                     <textarea value={bio} maxLength={1200} rows={7} onChange={(event) => setBio(event.target.value)} placeholder="Introduce your work, experience and career highlights in a few clear paragraphs." className={fieldClass} />
@@ -784,6 +939,12 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                   </label>
                 </div>
               </div>
+
+              <EducationTrainingEditor
+                items={casting.education_training || []}
+                onChange={(nextItems) => setCasting((c) => ({ ...c, education_training: nextItems }))}
+                inputClassName={fieldClass}
+              />
 
               {/* Public Display Controls */}
               <div className="space-y-4 border-t border-border pt-6">

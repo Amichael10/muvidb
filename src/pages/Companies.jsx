@@ -8,6 +8,7 @@ import { toTitleCase, toSentenceCase, formatFilmTitle } from '../utils/format';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
 import PageHeader from '../components/ui/PageHeader';
 import SEO from '../components/SEO';
+import { getCompanyFormConfig } from '../utils/companyFormConfig';
 
 /**
  * Formats monetary amounts into concise Nigerian Naira (₦) or foreign currency.
@@ -181,6 +182,10 @@ export default function Companies() {
     contact_email: '',
     instagram_url: '',
     booking_url: '',
+    focus: '',
+    founder_name: '',
+    affiliated_studio: '',
+    campus_note: '',
     description: '',
   });
   const seeded = !!loaderData?.seeded && (loaderData.companies?.length ?? 0) > 0;
@@ -594,8 +599,10 @@ export default function Companies() {
       </section>
 
       {/* Public Submit Company / Studio / Institution Modal */}
-      {submitOpen && (
-        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      {submitOpen && (() => {
+        const formConfig = getCompanyFormConfig(companyForm.company_type);
+        return (
+        <div className="fixed inset-0 z-[200] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -619,6 +626,10 @@ export default function Companies() {
                     contact_email: companyForm.contact_email.trim() || null,
                     instagram_url: companyForm.instagram_url.trim() || null,
                     booking_url: companyForm.booking_url.trim() || null,
+                    focus: companyForm.focus.trim() || null,
+                    founder_name: companyForm.founder_name.trim() || null,
+                    affiliated_studio: companyForm.affiliated_studio.trim() || null,
+                    campus_note: formConfig.showInstitutionFields ? (companyForm.campus_note.trim() || null) : null,
                     description: companyForm.description.trim() || null,
                   },
                 });
@@ -636,6 +647,10 @@ export default function Companies() {
                   contact_email: '',
                   instagram_url: '',
                   booking_url: '',
+                  focus: '',
+                  founder_name: '',
+                  affiliated_studio: '',
+                  campus_note: '',
                   description: '',
                 });
               } catch (err) {
@@ -645,7 +660,7 @@ export default function Companies() {
                 setSubmittingCompany(false);
               }
             }}
-            className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-4 text-xs"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-2xl space-y-4 text-xs"
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
@@ -682,10 +697,19 @@ export default function Companies() {
                   <option value="Production Company">Production Company</option>
                   <option value="Film Academy / Institute">Film Academy / Institute</option>
                   <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
+                  <option value="stage_theatre">Stage &amp; Theatre House</option>
                   <option value="Talent Agency">Talent Agency / Management</option>
                   <option value="Distributor">Distributor / Studio</option>
                   <option value="Post-Production">Post-Production &amp; VFX</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-brand/25 bg-brand/5 px-3 py-2 flex items-start gap-2">
+              <Icon icon={formConfig.badgeIcon} className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-bold text-text-primary">{formConfig.badgeLabel}</p>
+                <p className="text-[11px] text-text-muted mt-0.5">{formConfig.summary}</p>
               </div>
             </div>
 
@@ -696,7 +720,7 @@ export default function Companies() {
                   type="text"
                   value={companyForm.headquarters}
                   onChange={(e) => setCompanyForm({ ...companyForm, headquarters: e.target.value })}
-                  placeholder="Lagos, Nigeria"
+                  placeholder={formConfig.hqPlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
@@ -706,7 +730,7 @@ export default function Companies() {
                   type="url"
                   value={companyForm.website}
                   onChange={(e) => setCompanyForm({ ...companyForm, website: e.target.value })}
-                  placeholder="https://..."
+                  placeholder={formConfig.websitePlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
@@ -721,17 +745,17 @@ export default function Companies() {
                   max={new Date().getFullYear()}
                   value={companyForm.founded_year}
                   onChange={(e) => setCompanyForm({ ...companyForm, founded_year: e.target.value })}
-                  placeholder="e.g. 2018"
+                  placeholder={formConfig.foundedPlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
               <div>
-                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Contact / Admissions Email</label>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.emailLabel}</label>
                 <input
                   type="email"
                   value={companyForm.contact_email}
                   onChange={(e) => setCompanyForm({ ...companyForm, contact_email: e.target.value })}
-                  placeholder="info@..."
+                  placeholder={formConfig.emailPlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
@@ -749,12 +773,12 @@ export default function Companies() {
                 />
               </div>
               <div>
-                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Banner / Cover URL</label>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.bannerLabel}</label>
                 <input
                   type="url"
                   value={companyForm.banner_url}
                   onChange={(e) => setCompanyForm({ ...companyForm, banner_url: e.target.value })}
-                  placeholder="https://.../banner.jpg"
+                  placeholder={formConfig.bannerPlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
@@ -772,24 +796,73 @@ export default function Companies() {
                 />
               </div>
               <div>
-                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Admissions / Booking URL</label>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.urlLabel}</label>
                 <input
                   type="url"
                   value={companyForm.booking_url}
                   onChange={(e) => setCompanyForm({ ...companyForm, booking_url: e.target.value })}
-                  placeholder="https://.../apply"
+                  placeholder={formConfig.urlPlaceholder}
                   className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
                 />
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.focusLabel}</label>
+                <input
+                  type="text"
+                  value={companyForm.focus}
+                  onChange={(e) => setCompanyForm({ ...companyForm, focus: e.target.value })}
+                  placeholder={formConfig.focusPlaceholder}
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+              {formConfig.showInstitutionFields ? (
+                <div>
+                  <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Campus &amp; Delivery Format</label>
+                  <input
+                    type="text"
+                    value={companyForm.campus_note}
+                    onChange={(e) => setCompanyForm({ ...companyForm, campus_note: e.target.value })}
+                    placeholder="e.g. Victoria Island Campus • In-Person & Hybrid"
+                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.founderLabel}</label>
+                  <input
+                    type="text"
+                    value={companyForm.founder_name}
+                    onChange={(e) => setCompanyForm({ ...companyForm, founder_name: e.target.value })}
+                    placeholder={formConfig.founderPlaceholder}
+                    className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                  />
+                </div>
+              )}
+            </div>
+
+            {!formConfig.showInstitutionFields && (
+              <div>
+                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.affiliateLabel}</label>
+                <input
+                  type="text"
+                  value={companyForm.affiliated_studio}
+                  onChange={(e) => setCompanyForm({ ...companyForm, affiliated_studio: e.target.value })}
+                  placeholder={formConfig.affiliatePlaceholder}
+                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
+                />
+              </div>
+            )}
+
             <div>
-              <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Overview</label>
+              <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.overviewLabel}</label>
               <textarea
                 rows={3}
                 value={companyForm.description}
                 onChange={(e) => setCompanyForm({ ...companyForm, description: e.target.value })}
-                placeholder="Briefly describe the studio, agency, or film academy..."
+                placeholder={formConfig.overviewPlaceholder}
                 className="w-full rounded-xl border border-border bg-surface-2 p-2.5 text-text-primary outline-none focus:border-brand resize-none"
               />
             </div>
@@ -802,7 +875,8 @@ export default function Companies() {
             </div>
           </form>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

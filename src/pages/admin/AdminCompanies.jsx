@@ -10,6 +10,7 @@ import { logAdminAction } from '../../lib/adminLogger';
 import { toTitleCase, toSentenceCase } from '../../utils/format';
 import { uploadAdminImage } from '../../lib/imageUpload';
 import InstitutionFieldsEditor from '../../components/company/InstitutionFieldsEditor';
+import { getCompanyFormConfig } from '../../utils/companyFormConfig';
 import {
   getCampaigns,
   updateCampaign,
@@ -970,6 +971,10 @@ export default function AdminCompanies() {
         onClose={() => setIsDrawerOpen(false)}
         title={editingCompany ? "Edit Company" : "Add Company"}
       >
+        {(() => {
+          const formConfig = getCompanyFormConfig(formData.company_type);
+          const hasChosenType = Boolean(String(formData.company_type || '').trim());
+          return (
         <form onSubmit={handleSave} className="space-y-6">
           {/* Logo & Profile Picture Section */}
           <div className="bg-surface-2/60 border border-border rounded-xl p-4 space-y-4">
@@ -1116,6 +1121,7 @@ export default function AdminCompanies() {
                 <option value="Production Company">Production Company</option>
                 <option value="Studio">Studio</option>
                 <option value="academy">Film Academy / Institution</option>
+                <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
                 <option value="talent_agency">Talent Agency &amp; Management</option>
                 <option value="stage_theatre">Stage &amp; Theatre House</option>
                 <option value="Distribution">Distributor</option>
@@ -1131,8 +1137,30 @@ export default function AdminCompanies() {
                 value={formData.headquarters}
                 onChange={(e) => setFormData({ ...formData, headquarters: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-3 py-2 text-xs focus:border-gold focus:outline-none"
-                placeholder="e.g. Lagos, Nigeria"
+                placeholder={formConfig.hqPlaceholder}
               />
+            </div>
+          </div>
+
+          {/* Classification-Responsive Banner */}
+          <div className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 text-xs ${
+            hasChosenType
+              ? 'border-brand/30 bg-brand/5 text-text-primary'
+              : 'border-border bg-surface-2/60 text-text-muted'
+          }`}>
+            <Icon
+              icon={hasChosenType ? formConfig.badgeIcon : 'solar:tuning-2-bold'}
+              className={`w-4 h-4 shrink-0 mt-0.5 ${hasChosenType ? 'text-brand' : 'text-text-muted'}`}
+            />
+            <div className="min-w-0">
+              <p className="font-bold tracking-tight">
+                {hasChosenType ? formConfig.badgeLabel : 'Choose a Company Type above'}
+              </p>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                {hasChosenType
+                  ? formConfig.summary
+                  : 'Select Production Company, Film Academy / Institution, Stage Theatre, or Agency to tailor the form fields.'}
+              </p>
             </div>
           </div>
 
@@ -1157,12 +1185,12 @@ export default function AdminCompanies() {
                 value={formData.founded_year}
                 onChange={(e) => setFormData({ ...formData, founded_year: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-                placeholder="e.g. 2010"
+                placeholder={formConfig.foundedPlaceholder}
               />
             </div>
           </div>
 
-          {/* Social & Contact Channels (Crucial for Academies & Agencies with no website) */}
+          {/* Social & Contact Channels tailored to company classification */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-text-muted mb-1">Official Instagram</label>
@@ -1176,61 +1204,61 @@ export default function AdminCompanies() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-text-muted mb-1">Admissions / Booking URL</label>
+              <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.urlLabel}</label>
               <input
                 type="url"
                 value={formData.booking_url}
                 onChange={(e) => setFormData({ ...formData, booking_url: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-                placeholder="https://... (portal or cohort form)"
+                placeholder={formConfig.urlPlaceholder}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-text-muted mb-1">Official Contact Email</label>
+              <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.emailLabel}</label>
               <input
                 type="email"
                 value={formData.contact_email}
                 onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-                placeholder="admissions@... or info@..."
+                placeholder={formConfig.emailPlaceholder}
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-text-muted mb-1">Official Contact Phone</label>
+              <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.phoneLabel}</label>
               <input
                 type="tel"
                 value={formData.contact_phone}
                 onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-                placeholder="+234..."
+                placeholder={formConfig.phonePlaceholder}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-text-muted mb-1">Banner / Cover Image URL</label>
+            <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.bannerLabel}</label>
             <input
               type="url"
               value={formData.banner_url}
               onChange={(e) => setFormData({ ...formData, banner_url: e.target.value })}
               className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-              placeholder="https://... (campus, studio, or editorial banner)"
+              placeholder={formConfig.bannerPlaceholder}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-text-muted mb-1">Focus / Programs</label>
+              <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.focusLabel}</label>
               <input
                 type="text"
                 value={formData.focus}
                 onChange={(e) => setFormData({ ...formData, focus: e.target.value })}
                 className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none"
-                placeholder="e.g. Directing, Acting, Cinematography"
+                placeholder={formConfig.focusPlaceholder}
               />
             </div>
             <div>
@@ -1269,17 +1297,55 @@ export default function AdminCompanies() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-text-muted mb-1">Description</label>
+            <label className="block text-sm font-medium text-text-muted mb-1">{formConfig.overviewLabel}</label>
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               rows={3}
               className="w-full bg-bg border border-border text-text-primary rounded-md px-4 py-2 text-sm focus:border-gold focus:outline-none resize-none"
-              placeholder="Overview of the company's productions, distribution footprint, and history..."
+              placeholder={formConfig.overviewPlaceholder}
             />
           </div>
 
-          <InstitutionFieldsEditor value={formData} onChange={setFormData} />
+          {/* Type-Specific Extended Section */}
+          {hasChosenType && formConfig.showInstitutionFields && (
+            <InstitutionFieldsEditor value={formData} onChange={setFormData} />
+          )}
+
+          {hasChosenType && formConfig.showProductionFields && (
+            <div className="space-y-4 pt-4 border-t border-border">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-brand">
+                  {formConfig.productionSectionTitle}
+                </h4>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  Film &amp; stage leadership details linked on the company directory page.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-muted mb-1">{formConfig.founderLabel}</label>
+                  <input
+                    type="text"
+                    value={formData.founder_name}
+                    onChange={(e) => setFormData({ ...formData, founder_name: e.target.value })}
+                    className="w-full bg-bg border border-border text-text-primary rounded-lg px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                    placeholder={formConfig.founderPlaceholder}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-text-muted mb-1">{formConfig.affiliateLabel}</label>
+                  <input
+                    type="text"
+                    value={formData.affiliated_studio}
+                    onChange={(e) => setFormData({ ...formData, affiliated_studio: e.target.value })}
+                    className="w-full bg-bg border border-border text-text-primary rounded-lg px-3 py-2 text-xs focus:border-brand focus:outline-none"
+                    placeholder={formConfig.affiliatePlaceholder}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="pt-4 flex flex-col gap-3">
             <button
@@ -1298,6 +1364,8 @@ export default function AdminCompanies() {
             </button>
           </div>
         </form>
+          );
+        })()}
       </Drawer>
 
       {/* ─── AD CAMPAIGN DRAWER (CUSTOMIZABLE TITLE, FORMAT, IMAGE, LINK) ─── */}

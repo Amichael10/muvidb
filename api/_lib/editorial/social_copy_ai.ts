@@ -110,7 +110,7 @@ Goal: Utility-first discovery.
   Now streaming on [Platform].
 
   [Film Title] [factual, spoiler-free reason to watch].
-  Starring [selected cast names without @ handles].
+  Starring [cast formatted as "Name @handle" on Instagram when @handle is supplied, or Name only when unavailable].
   [1 factual sentence about the premise].
   Have you seen it already, or is this going on your watchlist?
   Find more places to watch on MuviDB.
@@ -337,9 +337,9 @@ function buildMuviDBPrompt(req: AICopyRequest): string {
   const topCastRows = Array.isArray(data.topCast) ? data.topCast : [];
   const directorRows = Array.isArray(data.directors) ? data.directors : [];
   const creditedRows = Array.isArray(data.creditedPeople) ? data.creditedPeople : [];
-  const topCast = topCastRows.map((c: any) => `${c.name}${c.handle ? ` (${c.handle})` : ''}`).join(', ');
-  const directors = directorRows.map((d: any) => `${d.name}${d.handle ? ` (${d.handle})` : ''}`).join(', ');
-  const creditedPeople = creditedRows.map((credit: any) => `${credit.name} — ${credit.role || 'credit'} (${credit.handle})`).join(', ');
+  const topCast = topCastRows.map((c: any) => { const h = c.instagramHandle || c.handle; return h ? `${c.name} ${String(h).startsWith('@') ? h : `@${h}`}` : c.name; }).join(', ');
+  const directors = directorRows.map((d: any) => { const h = d.instagramHandle || d.handle; return h ? `${d.name} ${String(h).startsWith('@') ? h : `@${h}`}` : d.name; }).join(', ');
+  const creditedPeople = creditedRows.map((credit: any) => { const h = credit.instagramHandle || credit.handle; const label = h ? `${credit.name} ${String(h).startsWith('@') ? h : `@${h}`}` : credit.name; return `${label} — ${credit.role || 'credit'}`; }).join(', ');
   const youtubeChannel = data.youtubeChannelName || '';
   const criticQuote = data.criticReview?.quote || data.quote || '';
   const criticName = data.criticReview?.criticName || data.criticName || '';
@@ -460,7 +460,7 @@ ${watchlistSection}
 ${taskInstructions}
 
 For EACH variation, provide tailored text for:
-- "instagram": Full caption with clean formatting, listing cast/crew names cleanly without @ handles (e.g. Starring: Name 1, Name 2), and 3-5 hashtags at the bottom.
+- "instagram": Full caption with clean formatting. Whenever cast or crew have an Instagram @handle in SOURCE DATA, quote them as "Name @handle" (for example: "Godspower Nwogwugwu @geepay"); when no @handle is provided, use only their name. Never invent @handles, and include 3-5 hashtags at the bottom.
 - When YOUTUBE CHANNEL is supplied, name it in every platform's copy. Never replace it with generic "YouTube" wording.
 - "threads": Punchy, conversation-first post strictly under 480 characters.
 - "facebook": Engaging storytelling paragraph with watch info and community discussion question.
@@ -640,7 +640,7 @@ function applyVerifiedMovieAttribution(req: AICopyRequest, variations: AICopyVar
     const captions = { ...variation.captions };
     for (const platform of Object.keys(captions) as Array<keyof PlatformCaptions>) {
       const additions: string[] = [];
-      captions[platform] = namesOnlyCaption(captions[platform], data);
+      const formatCredit = (c: any) => { if (typeof c === 'string') return c; const n = String(c?.name || '').trim(); if (!n || platform !== 'instagram') return n; const h = String(c?.instagramHandle || c?.handle || '').trim(); if (!h) return n; const nh = h.startsWith('@') ? h : `@${h}`; return /^@[a-zA-Z0-9._]+$/.test(nh) && !n.toLowerCase().includes(nh.toLowerCase()) ? `${n} ${nh}` : n; }; if (platform !== 'instagram') captions[platform] = namesOnlyCaption(captions[platform], data);
       if (seriesSlug === 'where_to_watch' && destination) {
         const firstLine = `Now streaming on ${destination}.`;
         captions[platform] = `${firstLine}\n\n${captions[platform]
@@ -651,14 +651,14 @@ function applyVerifiedMovieAttribution(req: AICopyRequest, variations: AICopyVar
       if (channelName && !captions[platform].toLowerCase().includes(channelName.toLowerCase())) {
         additions.push(`Watch on YouTube via ${channelName}.`);
       }
-      const castNames = Array.isArray(data.topCast)
-        ? data.topCast.slice(0, 4).map((c: any) => typeof c === 'string' ? c : c?.name).filter(Boolean)
+      const castSource = Array.isArray(data.topCast) && data.topCast.length ? data.topCast : (Array.isArray(data.creditedPeople) ? data.creditedPeople.filter((c: any) => !c?.role || String(c.role).toLowerCase() === 'actor') : []); const castNames = castSource.length
+        ? castSource.slice(0, 4).map(formatCredit).filter(Boolean)
         : [];
       if (castNames.length && !captions[platform].toLowerCase().includes('starring:') && !captions[platform].toLowerCase().includes('starring')) {
         additions.push(`Starring: ${castNames.join(', ')}`);
       }
       const crewNames = Array.isArray(data.creditedPeople)
-        ? data.creditedPeople.filter((c: any) => c?.role && c.role !== 'actor' && c.name).map((c: any) => c.name)
+        ? data.creditedPeople.filter((c: any) => c?.role && String(c.role).toLowerCase() !== 'actor' && c.name).map(formatCredit).filter(Boolean)
         : [];
       if (crewNames.length && !captions[platform].includes('Crew:')) additions.push(`Crew: ${[...new Set(crewNames)].join(', ')}`);
       captions[platform] = appendBeforeHashtags(captions[platform], additions, COPY_LIMITS[platform]);
@@ -1044,7 +1044,20 @@ export function areGeneratedVariationsGrounded(req: AICopyRequest, variations: A
     if (allCaptions.some(caption => !caption.toLowerCase().includes(normalizedPlatform))) return false;
   }
   if (youtubeChannelName && allCaptions.some(caption => !caption.toLowerCase().includes(youtubeChannelName.toLowerCase()))) return false;
-  if (seriesSlug !== 'critics_say' && allCaptions.some(caption => /(^|\s)@[a-zA-Z0-9._]+/.test(caption))) return false;
+  const nonIgCaptions = variations.flatMap(v => [v.captions.threads, v.captions.facebook, v.captions.tiktok].filter(Boolean));
+  if (seriesSlug !== 'critics_say' && seriesSlug !== 'universal_post' && nonIgCaptions.some(caption => /(^|\s)@[a-zA-Z0-9._]+/.test(caption))) return false;
+  if (seriesSlug !== 'critics_say' && seriesSlug !== 'universal_post') {
+    const d = req.candidate?.data || {};
+    const knownHandles = new Set<string>();
+    for (const raw of [d.instagramHandle, d.handle, d.youtubeChannelHandle, ...(Array.isArray(d.topCast) ? d.topCast.flatMap((c: any) => [c?.instagramHandle, c?.handle]) : []), ...(Array.isArray(d.directors) ? d.directors.flatMap((c: any) => [c?.instagramHandle, c?.handle]) : []), ...(Array.isArray(d.creditedPeople) ? d.creditedPeople.flatMap((c: any) => [c?.instagramHandle, c?.handle]) : [])]) {
+      if (typeof raw === 'string' && raw.trim()) knownHandles.add(raw.trim().replace(/^@/, '').toLowerCase());
+    }
+    for (const v of variations) {
+      for (const m of String(v.captions.instagram || '').matchAll(/(?:^|\s)@([a-zA-Z0-9._]+)/g)) {
+        if (!knownHandles.has(m[1].toLowerCase())) return false;
+      }
+    }
+  }
   return true;
 }
 

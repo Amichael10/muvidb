@@ -271,4 +271,40 @@ describe('InstagramPlatformAdapter', () => {
     expect(result.externalPostId).toBe('ig_reel_fallback');
     expect(result.externalPermalink).toBe('https://instagram.com/reel/fallback');
   });
+
+  it('attaches Instagram user_tags to image posts and retries without user_tags if rejected', async () => {
+    const fetchImpl = vi.fn()
+      // First attempt with user_tags fails
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: { message: 'User does not allow tagging', code: 100 }
+      }), { status: 400 }))
+      // Retry without user_tags (retaining collaborators) succeeds
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'ig_container_no_tags' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'ig_media_no_tags' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'ig_media_no_tags', permalink: 'https://instagram.com/p/ok' }), { status: 200 }));
+
+    const adapter = new InstagramPlatformAdapter({
+      accessToken: 'token',
+      instagramAccountId: 'ig-user-1',
+      accountUsername: 'muvidb_',
+      collaborators: ['muvi_database'],
+      fetchImpl,
+      pollIntervalMs: 10,
+    });
+
+    const result = await adapter.publish(request({
+      options: { user_tags: [{ username: '@geepay' }, { username: 'muvidb_' }] },
+    }));
+
+    expect(result.externalPostId).toBe('ig_media_no_tags');
+    const firstBody = fetchImpl.mock.calls[0][1].body as URLSearchParams;
+    const parsedTags = JSON.parse(firstBody.get('user_tags') || '[]');
+    expect(parsedTags).toHaveLength(1);
+    expect(parsedTags[0].username).toBe('geepay');
+
+    const secondBody = fetchImpl.mock.calls[1][1].body as URLSearchParams;
+    expect(secondBody.get('user_tags')).toBeNull();
+    expect(secondBody.get('collaborators')).toBe('["muvi_database"]');
+  });
 });

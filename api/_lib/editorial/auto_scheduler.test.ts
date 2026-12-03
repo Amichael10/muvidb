@@ -261,4 +261,69 @@ describe('autoScheduleDueCalendarSlots candidate fallback', () => {
       expect.any(Object),
     );
   });
+
+  it('skips a selection-locked release movie with a landscape poster instead of generating a reel', async () => {
+    const lockedSlot = {
+      id: 'slot-locked-landscape',
+      scheduled_date: '2026-10-26',
+      scheduled_time: '08:00:00',
+      status: 'subject_selected',
+      priority: 'urgent',
+      selection_locked: true,
+      subject_entity_type: 'movie',
+      subject_entity_id: 'film-locked-landscape',
+      planner_key: 'release:film-locked-landscape:2026-10-26',
+      social_content_series: { id: 's-1', name: 'New & Upcoming', slug: 'new_and_upcoming' },
+    };
+
+    const updateSpy = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
+    const fromMock = vi.mocked(supabase.from);
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'social_calendar') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          in: vi.fn().mockReturnThis(),
+          is: vi.fn().mockReturnThis(),
+          like: vi.fn().mockReturnThis(),
+          gte: vi.fn().mockReturnThis(),
+          lt: vi.fn().mockReturnThis(),
+          lte: vi.fn().mockReturnThis(),
+          not: vi.fn().mockReturnThis(),
+          order: vi.fn().mockResolvedValue({ data: [lockedSlot], error: null }),
+          update: updateSpy,
+          then: (resolve: any) => resolve({ data: [], error: null }),
+        } as any;
+      }
+      return {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        in: vi.fn().mockReturnThis(),
+        not: vi.fn().mockReturnThis(),
+        gte: vi.fn().mockReturnThis(),
+        lt: vi.fn().mockReturnThis(),
+        lte: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        single: vi.fn().mockResolvedValue({ data: null, error: null }),
+        then: (resolve: any) => resolve({ data: [], error: null }),
+      } as any;
+    });
+
+    vi.mocked(preflightFilm).mockResolvedValue({
+      ready: false,
+      reasons: ['landscape_poster'],
+      artwork: { orientation: 'landscape' as const },
+      title: 'Landscape Release',
+    } as any);
+
+    const result = await autoScheduleDueCalendarSlots(new Date('2026-10-26T07:00:00Z'));
+    expect(result.scheduled).toHaveLength(0);
+    expect(result.skipped).toEqual([
+      { slotId: 'slot-locked-landscape', reason: 'no_eligible_candidate_new_and_upcoming' },
+    ]);
+    expect(approveEditorialSlot).not.toHaveBeenCalled();
+    expect(updateSpy).toHaveBeenCalledWith(expect.objectContaining({ status: 'skipped', preflight_status: 'blocked' }));
+  });
 });

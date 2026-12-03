@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { supabase } from '../supabase.js';
+import { isLikelyLandscapeOrThumbnailUrl } from '../social-studio/content/poster-media.js';
 
 const LAGOS_OFFSET = '+01:00';
 const MIN_SYNOPSIS_LENGTH = 60;
@@ -32,8 +33,8 @@ export async function inspectArtwork(url: string | null): Promise<ArtworkInspect
   }
 }
 
-export async function preflightFilm(filmId: string) {
-  const { data: film, error } = await supabase
+export async function preflightFilm(filmId: string, client = supabase) {
+  const { data: film, error } = await client
     .from('films')
     .select('id,title,poster_url,backdrop_url,synopsis,status,year,liked_percent,updated_at,credits(role,people(id,name))')
     .eq('id', filmId)
@@ -65,6 +66,8 @@ export async function preflightFilm(filmId: string) {
   if (!film.title?.trim()) reasons.push('missing_title');
   if (!film.synopsis || film.synopsis.trim().length < MIN_SYNOPSIS_LENGTH) reasons.push('missing_or_thin_synopsis');
   if (!film.poster_url) reasons.push('missing_poster');
+  else if (isLikelyLandscapeOrThumbnailUrl(film.poster_url) || artwork.orientation === 'landscape') reasons.push('landscape_poster');
+  else if (artwork.orientation === 'square') reasons.push('square_poster');
   else if (artwork.orientation === 'unknown') reasons.push('unreadable_poster');
   if (castCount < 1) reasons.push('missing_cast');
   if (crewCount < 1 && directorCount < 1) reasons.push('missing_director_or_crew');
@@ -127,7 +130,7 @@ export async function runSocialPreflight(options: { now?: Date; targetMinutes?: 
       preflight_json: result,
       status: result.ready ? slot.status : 'skipped',
       notes: result.ready
-        ? `${result.artwork.orientation === 'landscape' ? '30-minute preflight passed with landscape artwork; published using current crop.' : '30-minute preflight passed: poster, cast, crew, rating and synopsis verified.'}`
+        ? '30-minute preflight passed: portrait poster, cast, crew, rating and synopsis verified.'
         : `30-minute preflight blocked publication: ${result.reasons.join(', ')}.`,
     }).eq('id', slot.id);
     if (updateError) throw updateError;

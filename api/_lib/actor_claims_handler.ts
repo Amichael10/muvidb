@@ -176,6 +176,61 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       return res.status(200).json({ ok: true, updated: [...Object.keys(patch), ...(hasAliases ? ['aliases'] : [])] });
     }
 
+    if (action === 'add-film-academy') {
+      if (!user) return res.status(403).json({ error: 'Authentication required' });
+      const rawName = String(req.body?.name || '').replace(/\s+/g, ' ').trim();
+      const headquarters = String(req.body?.headquarters || '').replace(/\s+/g, ' ').trim().slice(0, 120) || null;
+      if (rawName.length < 3 || rawName.length > 120) {
+        return res.status(400).json({ error: 'Film academy name must be between 3 and 120 characters.' });
+      }
+
+      const { data: existingByName, error: lookupErr } = await supabase
+        .from('companies')
+        .select('id,name,slug,company_type,headquarters,logo_url,verified')
+        .ilike('name', rawName)
+        .limit(1)
+        .maybeSingle();
+      if (lookupErr) throw lookupErr;
+
+      if (existingByName) {
+        return res.status(200).json({ ok: true, academy: existingByName, created: false });
+      }
+
+      const baseSlug =
+        rawName
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 75) || 'film-academy';
+
+      let slug = baseSlug;
+      const { data: slugConflict } = await supabase
+        .from('companies')
+        .select('id')
+        .eq('slug', slug)
+        .maybeSingle();
+      if (slugConflict) {
+        slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from('companies')
+        .insert({
+          name: rawName,
+          slug,
+          company_type: 'academy',
+          headquarters,
+          verified: false,
+        })
+        .select('id,name,slug,company_type,headquarters,logo_url,verified')
+        .single();
+      if (insertErr) throw insertErr;
+
+      return res.status(201).json({ ok: true, academy: inserted, created: true });
+    }
+
     if (action === 'submit-claim') {
       if (!user) return res.status(403).json({ error: 'Authentication required' });
       const personId = String(req.body?.personId || '').trim();

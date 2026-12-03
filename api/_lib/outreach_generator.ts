@@ -89,23 +89,48 @@ export async function generatePersonalizedPitch(params: {
     ? highlightFilms.map(f => f.trim()).join(' and ')
     : 'Nollywood projects';
 
-  const prompt = `You are writing a warm, authentic Instagram Direct Message (DM) to an African cinema creator on behalf of the MuviDB team (always speak as "we", never "I").
+  const prompt = `You are writing a formal, warm outreach invitation message to an African cinema creator on behalf of the MuviDB team (always speak as "we", never "I").
 
-Recipient Name: ${name} (Call them ${firstName})
-Films they worked on: ${filmMention}
+Recipient Full Name: ${name}
+Highlighted Films: ${filmMention}
 Profile Link: ${profileUrl}
-Claim Link: ${claimUrl}
+Profile Claim Link: ${claimUrl}
 
-Write a natural DM following this exact structure and tone (using "we", never "I"):
-"Hi ${firstName} 👋
-We came across your work while documenting the cast and credits for ${filmMention}, and we love the body of work you’ve built so far.
-We’re building MuviDB to properly archive African films and the talent behind them — including YouTube, streaming, cinema, and stage credits that often go undocumented.
-We’ve started putting your filmography together here: ${profileUrl}
-You can claim your verified profile anytime here: ${claimUrl}
-Once verified, you get your own Creator Link-in-Bio, downloadable PDF CV / EPK, casting specs & Talent Directory listing, and direct media/credit management — plus fans can follow you for instant WhatsApp premiere alerts.
-If anything is missing or needs updating, we’d love to hear from you. Looking forward to documenting more of your work 🎬"
+Write the message following this exact structure and wording (you may optionally work a natural nod to ${filmMention} only if helpful, otherwise keep the exact copy clean):
+"Good day, ${name},
 
-Output ONLY the final DM text. Do not wrap in extra quotes.`;
+Warm greetings from MuviDB.
+
+We are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.
+
+As part of our ongoing effort to properly document the contributions of African filmmakers and performers, we have created a professional profile for you on MuviDB, bringing together your filmography and acting credits.
+
+We would love to invite you to claim and review your profile.
+
+With your claimed profile, you can:
+
+• Manage and showcase your filmography and acting credits.
+• Review your movie, television and stage appearances.
+• Showcase your box office achievements and award recognitions.
+• Build a professional casting portfolio highlighting your skills, playing age, height and availability.
+• Share your dedicated profile link with producers, casting directors, talent managers and audiences.
+• Discover casting opportunities listed on MuviDB.
+
+You can access and claim your profile here:
+
+${claimUrl}
+
+We would also appreciate your help reviewing the credits currently listed. If there are productions missing from your filmography, incorrect role descriptions or other details that need updating, please let us know. We want to ensure your profile accurately reflects your career and contributions to African cinema.
+
+Our goal is to build a reliable and comprehensive record of African cinema, ensuring that the people behind the stories receive the recognition and documentation they deserve.
+
+Thank you for your time. We look forward to welcoming you to MuviDB.
+
+Warm regards,
+Team MuviDB
+https://muvidb.com"
+
+Output ONLY the final message text. Do not wrap in extra quotes.`;
 
   try {
     const aiResponse = await generateAIContent(prompt);
@@ -116,7 +141,7 @@ Output ONLY the final DM text. Do not wrap in extra quotes.`;
     }
     return message;
   } catch (err) {
-    return `Hi ${firstName} 👋\nWe came across your work while documenting the cast and credits for ${filmMention}, and we love the body of work you’ve built so far.\nWe’re building MuviDB to properly archive African films and the talent behind them — including YouTube, streaming, cinema, and stage credits that often go undocumented.\nWe’ve started putting your filmography together here: ${profileUrl}\nYou can claim your verified profile anytime here: ${claimUrl}\nOnce verified, you get your own Creator Link-in-Bio, downloadable PDF CV / EPK, casting specs & Talent Directory listing, and direct media/credit management — plus fans can follow you for instant WhatsApp premiere alerts.\nIf anything is missing or needs updating, we’d love to hear from you. Looking forward to documenting more of your work 🎬`;
+    return `Good day, ${name},\n\nWarm greetings from MuviDB.\n\nWe are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.\n\nAs part of our ongoing effort to properly document the contributions of African filmmakers and performers, we have created a professional profile for you on MuviDB, bringing together your filmography and acting credits.\n\nWe would love to invite you to claim and review your profile.\n\nWith your claimed profile, you can:\n\n• Manage and showcase your filmography and acting credits.\n• Review your movie, television and stage appearances.\n• Showcase your box office achievements and award recognitions.\n• Build a professional casting portfolio highlighting your skills, playing age, height and availability.\n• Share your dedicated profile link with producers, casting directors, talent managers and audiences.\n• Discover casting opportunities listed on MuviDB.\n\nYou can access and claim your profile here:\n\n${claimUrl}\n\nWe would also appreciate your help reviewing the credits currently listed. If there are productions missing from your filmography, incorrect role descriptions or other details that need updating, please let us know. We want to ensure your profile accurately reflects your career and contributions to African cinema.\n\nOur goal is to build a reliable and comprehensive record of African cinema, ensuring that the people behind the stories receive the recognition and documentation they deserve.\n\nThank you for your time. We look forward to welcoming you to MuviDB.\n\nWarm regards,\nTeam MuviDB\nhttps://muvidb.com`;
   }
 }
 
@@ -187,7 +212,7 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
 
     const personSlug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const profileUrl = `https://muvidb.com/people/${personSlug}`;
-    const claimUrl = `https://muvidb.com/claim/${personSlug}`;
+    const claimUrl = `https://muvidb.com/claim?person=${encodeURIComponent(personSlug)}`;
 
     candidates.push({
       id: p.id,

@@ -250,9 +250,29 @@ export function buildMovieHook(tagline: string | null, synopsis: string | null, 
   return hookText;
 }
 
+/**
+ * Format a person credit as "Name @handle" when a handle is available for the
+ * target platform, falling back to only their name when unavailable.
+ */
+export function formatPersonWithHandle(
+  name: string,
+  handle?: string | null,
+  platform?: SocialPlatform
+): string {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) return '';
+  if (platform && platform !== 'instagram') return cleanName;
+  const rawHandle = String(handle || '').trim();
+  if (!rawHandle) return cleanName;
+  const normalized = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+  if (!/^@[a-zA-Z0-9._]+$/.test(normalized)) return cleanName;
+  if (cleanName.toLowerCase().includes(normalized.toLowerCase())) return cleanName;
+  return `${cleanName} ${normalized}`;
+}
+
 function formatCastList(cast: SnapshotCastMember[], platform: SocialPlatform): string {
   if (!cast.length) return '';
-  const handlesOrNames = cast.map(c => c.name);
+  const handlesOrNames = cast.map(c => formatPersonWithHandle(c.name, c.handle, platform));
   return `Starring:\n${handlesOrNames.join('\n')}`;
 }
 
@@ -269,19 +289,21 @@ function formatCrewList(credits: SnapshotCreditedPerson[], platform: SocialPlatf
     return 0;
   });
   const picked = sortedCrew.slice(0, maxCrew);
-  return `Crew:\n${picked.map(credit => `${credit.role.replace(/_/g, ' ')} — ${credit.name}`).join('\n')}`;
+  return `Crew:\n${picked.map(credit => `${credit.role.replace(/_/g, ' ')} — ${formatPersonWithHandle(credit.name, credit.instagramHandle, platform)}`).join('\n')}`;
 }
 
-function actorBody(snapshot: ActorSpotlightSnapshot, contentType?: string | null): string[] {
+function actorBody(snapshot: ActorSpotlightSnapshot, contentType?: string | null, platform?: SocialPlatform): string[] {
   const lines: string[] = [];
+  const igHandle = snapshot.instagramHandle !== undefined ? snapshot.instagramHandle : snapshot.handle;
+  const displaySubject = formatPersonWithHandle(snapshot.name, igHandle, platform);
   const isBehindCamera = contentType === 'behind_the_camera' || (snapshot.knownForDepartment && !['Acting', 'Actor', 'Actress'].includes(snapshot.knownForDepartment));
   const header = isBehindCamera
-    ? `🎬 Industry Spotlight: Celebrating ${snapshot.name} – The Creative Mind Behind the Magic 🌟`
-    : `Star Spotlight: ${snapshot.name} 🌟`;
+    ? `🎬 Industry Spotlight: Celebrating ${displaySubject} – The Creative Mind Behind the Magic 🌟`
+    : `Star Spotlight: ${displaySubject} 🌟`;
   lines.push(header);
 
   const intro = isBehindCamera
-    ? `Ever wondered about the creative forces that shape unforgettable cinematic stories? Meet ${snapshot.name}, a powerhouse in Nollywood screen culture.`
+    ? `Ever wondered about the creative forces that shape unforgettable cinematic stories? Meet ${displaySubject}, a powerhouse in Nollywood screen culture.`
     : null;
   if (intro) lines.push(intro);
 
@@ -305,9 +327,10 @@ function actorBody(snapshot: ActorSpotlightSnapshot, contentType?: string | null
   return lines;
 }
 
-function birthdayBody(snapshot: BirthdaySpotlightSnapshot): string[] {
+function birthdayBody(snapshot: BirthdaySpotlightSnapshot, platform?: SocialPlatform): string[] {
   const lines: string[] = [];
-  const handleOrName = snapshot.name;
+  const igHandle = snapshot.instagramHandle !== undefined ? snapshot.instagramHandle : snapshot.handle;
+  const handleOrName = formatPersonWithHandle(snapshot.name, igHandle, platform);
   lines.push(
     snapshot.age === null
       ? `Happy Birthday to the incredible ${handleOrName}! 🎂🎉✨`
@@ -347,7 +370,7 @@ function movieBody(snapshot: UpcomingMovieSnapshot, platform: SocialPlatform): s
     lines.push(hookText);
   }
 
-  // 4. Cast names only; Social Studio never tags people.
+  // 4. Cast (with Instagram @handle when available, name only when not).
   const castBlock = formatCastList(snapshot.topCast.slice(0, 6), platform);
   if (castBlock) {
     lines.push(castBlock);
@@ -418,9 +441,9 @@ function audiencePulseBody(snapshot: UpcomingMovieSnapshot, platform: SocialPlat
 
   // 4. Cast Performance Highlights
   if (cast.length >= 2) {
-    const actor1 = cast[0].name;
-    const actor2 = cast[1].name;
-    const actor3 = cast[2]?.name;
+    const actor1 = formatPersonWithHandle(cast[0].name, cast[0].handle, platform);
+    const actor2 = formatPersonWithHandle(cast[1].name, cast[1].handle, platform);
+    const actor3 = cast[2] ? formatPersonWithHandle(cast[2].name, cast[2].handle, platform) : null;
     if (actor3) {
       lines.push(`From ${actor1}'s performance to ${actor2} and ${actor3}'s charm, the cast is giving audiences plenty to talk about.`);
     } else {
@@ -650,9 +673,9 @@ export function buildVariantContent(input: {
 
   const lines =
     input.snapshot.kind === 'birthday_spotlight'
-      ? birthdayBody(input.snapshot)
+      ? birthdayBody(input.snapshot, input.platform)
       : input.snapshot.kind === 'actor_spotlight'
-        ? actorBody(input.snapshot, input.contentType)
+        ? actorBody(input.snapshot, input.contentType, input.platform)
         : input.snapshot.kind === 'whats_on_stage'
           ? theatreBody(input.snapshot, input.platform)
                     : input.snapshot.kind === 'upcoming_movie' && input.contentType === 'weekend_watchlist'

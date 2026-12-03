@@ -18,7 +18,7 @@ import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import dotenv from 'dotenv';
 import { supabase as serviceSupabase } from './lib/db.js';
-import { getSessionPath, isSessionSaved } from './lib/ig_session_manager.js';
+import { getSessionPath, isSessionSaved, OUTREACH_IG_HANDLE } from './lib/ig_session_manager.js';
 import { sendTelegramMessage } from '../api/_lib/telegram.js';
 import { extractInstagramHandle } from '../api/_lib/outreach_generator.js';
 
@@ -26,6 +26,8 @@ dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 chromium.use(stealthPlugin());
+
+const MAX_SAFE_BATCH_LIMIT = 50;
 
 interface WorkerArgs {
   limit: number;
@@ -51,6 +53,7 @@ function parseArgs(): WorkerArgs {
     }
   }
 
+  limit = Math.max(1, Math.min(MAX_SAFE_BATCH_LIMIT, limit));
   return { limit, dryRun, minDelaySec, maxDelaySec };
 }
 
@@ -111,17 +114,18 @@ async function runWorker() {
   const { limit, dryRun, minDelaySec, maxDelaySec } = parseArgs();
 
   console.log('========================================================');
-  console.log('🚀 MUVIDB INSTAGRAM OUTREACH WORKER');
+  console.log(`🚀 MUVIDB INSTAGRAM OUTREACH WORKER (@${OUTREACH_IG_HANDLE})`);
   console.log('========================================================');
   console.log(`Mode: ${dryRun ? '🔍 DRY RUN (Simulating only)' : '⚡ LIVE SENDER'}`);
-  console.log(`Batch Limit: ${limit}`);
+  console.log(`Sender Account: @${OUTREACH_IG_HANDLE}`);
+  console.log(`Batch Limit: ${limit} (safe cap ${MAX_SAFE_BATCH_LIMIT}/run, recommended 20-40/day)`);
   console.log(`Delay Range: ${minDelaySec}s - ${maxDelaySec}s between DMs`);
   console.log('--------------------------------------------------------');
 
   const sessionPath = getSessionPath();
   if (!isSessionSaved() && !dryRun) {
-    console.error('❌ No active Instagram session found!');
-    console.error('👉 Please run `npm run ig:login` first to authenticate your scout account.');
+    console.error(`❌ No active Instagram browser session found for @${OUTREACH_IG_HANDLE}!`);
+    console.error(`👉 Please run \`npm run ig:login\` and sign into @${OUTREACH_IG_HANDLE} first.`);
     process.exit(1);
   }
 
@@ -333,7 +337,7 @@ async function runWorker() {
           .update({
             status: 'sent',
             contacted_at: new Date().toISOString(),
-            notes: `Sent via Scout Bot to @${handle}`,
+            notes: `Sent via @${OUTREACH_IG_HANDLE} to @${handle}`,
           })
           .eq('id', item.id);
 

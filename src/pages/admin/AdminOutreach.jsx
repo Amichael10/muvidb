@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
+import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import {
   DEFAULT_OUTREACH_TEMPLATE,
@@ -14,7 +15,7 @@ import {
   personProfileUrl,
 } from '../../lib/outreach';
 
-const TEMPLATE_KEY = 'muvidb_outreach_template_v2';
+const TEMPLATE_KEY = 'muvidb_outreach_template_v3';
 const PAGE_SIZE = 40;
 
 function statusMeta(id) {
@@ -42,6 +43,7 @@ export default function AdminOutreach() {
   const [maxFilms, setMaxFilms] = useState(10);
   const [page, setPage] = useState(0);
   const [generating, setGenerating] = useState(false);
+  const [accountStatus, setAccountStatus] = useState(null);
   
   // Pitch Editor / Modal State
   const [activeEditPerson, setActiveEditPerson] = useState(null);
@@ -119,6 +121,16 @@ export default function AdminOutreach() {
 
   useEffect(() => {
     load();
+    (async () => {
+      try {
+        const headers = await authHeaders();
+        const res = await fetch('/api/data?_r=outreach&action=session_status', { headers });
+        const data = await res.json().catch(() => null);
+        if (data?.ok) setAccountStatus(data);
+      } catch {
+        /* ignore non-fatal status check */
+      }
+    })();
   }, [load]);
 
   // Debounced search for manual actor outreach adder
@@ -550,16 +562,33 @@ export default function AdminOutreach() {
 
       {/* Automated Bot Scout Runner Guidance */}
       <div className="card-cal p-4 rounded-2xl border border-brand/20 bg-gradient-to-br from-brand/5 via-surface to-surface-2 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Icon icon="solar:devices-bold" className="text-brand text-lg" />
             <span className="text-sm font-bold text-text-primary">Playwright Stealth Worker</span>
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-brand/15 text-brand border border-brand/30">
+              Account: {accountStatus?.outreachHandle || '@muvidb_'}
+            </span>
+            {accountStatus?.oauthConnected && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                IG OAuth Signed In
+              </span>
+            )}
+            <span
+              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                accountStatus?.connected
+                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                  : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+              }`}
+            >
+              {accountStatus?.connected ? 'DM Browser Cookie Ready' : 'Run ig:login for DM Bot'}
+            </span>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20">
               {counts.queued} Ready in Queue
             </span>
           </div>
           <p className="text-xs text-text-muted max-w-2xl">
-            To dispatch queued pitches via your scout account at human typing speed (40–90ms) with automated Telegram reports:
+            Dispatches queued pitches via <strong>{accountStatus?.outreachHandle || '@muvidb_'}</strong> at human typing speed (35–95ms/char) with 45–105s random cooldowns. Safe batch size: <strong>25 per run</strong> (cap 50; recommended <strong>20–40 DMs/day</strong> to avoid Instagram action blocks).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { friendlyError } from '../../lib/friendlyError';
+import { validateWhatsAppPhone } from '../../lib/formValidation';
 
 const NEW_USER_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -112,12 +113,12 @@ export default function PostSignupWhatsAppModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanPhone = phone.trim();
-
-    if (cleanPhone && cleanPhone.replace(/\D/g, '').length < 8) {
-      toast.error('Please enter a valid WhatsApp number or leave it blank to skip.');
+    const phoneCheck = validateWhatsAppPhone(phone, { required: false });
+    if (!phoneCheck.valid) {
+      toast.error(phoneCheck.error);
       return;
     }
+    const cleanPhone = phoneCheck.formatted;
 
     // If user didn't enter a phone or pick any actor, treat as skip
     if (!cleanPhone && selectedIds.length === 0) {

@@ -859,6 +859,23 @@ export default function CompanyDetail() {
                   </a>
                 )}
 
+                {company.booking_url && (
+                  <a
+                    href={company.booking_url.startsWith('http') ? company.booking_url : `https://${company.booking_url}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex items-center gap-2 font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm cursor-pointer ${
+                      !company.website
+                        ? 'bg-brand hover:bg-brand-hover text-black'
+                        : 'bg-surface hover:bg-surface-2 text-text-primary border border-border hover:border-brand'
+                    }`}
+                  >
+                    <Icon icon="solar:document-add-bold" className={`text-sm ${!company.website ? 'text-black' : 'text-brand'}`} />
+                    <span>{company.company_type === 'talent_agency' ? 'Talent Registration / Inquiries' : 'Bookings & Portal'}</span>
+                    <Icon icon="solar:arrow-right-up-linear" className="text-xs" />
+                  </a>
+                )}
+
                 {company.instagram_url && (
                   <a
                     href={company.instagram_url}
@@ -985,7 +1002,7 @@ export default function CompanyDetail() {
                         Talent Roster
                       </span>
                       <p className="text-2xl sm:text-3xl font-heading font-black text-brand tracking-tight">
-                        {representedTalents.length > 0 ? `${representedTalents.length} Stars` : '45+ Clients'}
+                        {representedTalents.length > 0 ? `${representedTalents.length} ${representedTalents.length === 1 ? 'Talent' : 'Talents'}` : 'Active Roster'}
                       </p>
                     </div>
                     <span className="text-[11px] text-text-muted mt-2 font-medium">
@@ -996,28 +1013,28 @@ export default function CompanyDetail() {
                   <div className="p-5 sm:p-6 flex flex-col justify-between">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
-                        Managed Client Value
+                        {company.talent_value ? 'Managed Client Value' : 'Base Territory'}
                       </span>
-                      <p className="text-2xl sm:text-3xl font-heading font-black text-amber-400 tracking-tight">
-                        {company.talent_value || '₦3.5B Gross'}
+                      <p className="text-2xl sm:text-3xl font-heading font-black text-amber-400 tracking-tight truncate">
+                        {company.talent_value || (company.headquarters ? company.headquarters.split(',')[0] : 'Lagos')}
                       </p>
                     </div>
                     <span className="text-[11px] text-text-muted mt-2 font-medium">
-                      Cumulative box office of signed talent
+                      {company.talent_value ? 'Cumulative box office of signed talent' : (company.headquarters || 'Nigerian & Pan-African Talent')}
                     </span>
                   </div>
 
                   <div className="p-5 sm:p-6 flex flex-col justify-between">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
-                        Digital Reach
+                        {company.slug === 'the-temple-company' ? 'Digital Reach' : 'Client Titles'}
                       </span>
                       <p className="text-2xl sm:text-3xl font-heading font-black text-text-primary tracking-tight">
-                        150M+ Views
+                        {company.slug === 'the-temple-company' ? '150M+ Views' : `${allFilmsWithRole.length} Credits`}
                       </p>
                     </div>
                     <span className="text-[11px] text-text-muted mt-2 font-medium">
-                      Tracked streaming &amp; social reach
+                      {company.slug === 'the-temple-company' ? 'Tracked streaming & social reach' : 'Screen & stage productions'}
                     </span>
                   </div>
 
@@ -1031,7 +1048,7 @@ export default function CompanyDetail() {
                       </p>
                     </div>
                     <span className="text-[11px] text-text-muted mt-2 font-medium">
-                      Local &amp; global SVOD packaging
+                      Talent management &amp; creative bookings
                     </span>
                   </div>
                 </>
@@ -1287,18 +1304,20 @@ export default function CompanyDetail() {
                 Seeking Industry Representation with {toTitleCase(company.name)}?
               </h3>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                The agency represents leading African actors, directors, screenwriters, and creators for theatrical features, Netflix, Prime Video, and major brand endorsements.
+                {company.focus || 'The agency represents leading African actors, directors, screenwriters, and creators for theatrical features, streaming originals, and major brand collaborations.'}
               </p>
             </div>
-            <a
-              href={company.website || 'https://thetemplecompany.com'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-6 py-3 rounded-xl bg-brand hover:bg-brand-hover text-black font-black text-xs uppercase tracking-wider shrink-0 shadow-sm inline-flex items-center gap-2 cursor-pointer transition-all"
-            >
-              <span>Submit Portfolio to Scouts</span>
-              <Icon icon="solar:arrow-right-up-linear" className="text-sm" />
-            </a>
+            {(company.booking_url || company.website || company.instagram_url) && (
+              <a
+                href={company.booking_url || company.website || company.instagram_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-6 py-3 rounded-xl bg-brand hover:bg-brand-hover text-black font-black text-xs uppercase tracking-wider shrink-0 shadow-sm inline-flex items-center gap-2 cursor-pointer transition-all"
+              >
+                <span>{company.booking_url ? 'Talent & Influencer Registration' : 'Submit Portfolio to Scouts'}</span>
+                <Icon icon="solar:arrow-right-up-linear" className="text-sm" />
+              </a>
+            )}
           </div>
         </section>
       )}

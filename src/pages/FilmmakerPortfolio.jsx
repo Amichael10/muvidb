@@ -13,6 +13,7 @@ import ImageWithFallback from '../components/ui/ImageWithFallback';
 import { formatFilmTitle, toTitleCase } from '../utils/format';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import CareerPassportModal from '../components/professional/CareerPassportModal';
+import EducationTrainingDisplay from '../components/person/EducationTrainingDisplay';
 import {
   SOCIAL_PLATFORMS,
   GENERIC_LINK,
@@ -1682,6 +1683,9 @@ export default function FilmmakerPortfolio() {
                   </div>
                 </div>
               )}
+
+              {/* Education, Film Academy & Mentorship */}
+              <EducationTrainingDisplay items={castingProfile?.education_training || []} darkCard />
 
               {/* Preferences & Travel */}
               <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">

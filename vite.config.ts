@@ -631,6 +631,51 @@ export default defineConfig(({ mode, isSsrBuild }) => {
             return false;
           },
         },
+        '/api/whatsapp': {
+          target: 'http://localhost:3001',
+          bypass: async (req, res) => {
+            try {
+              const url = new URL(req.url, 'http://localhost:3001');
+              let body = {};
+              let rawBody = Buffer.alloc(0);
+              if (req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT') {
+                const chunks = [];
+                for await (const chunk of req) chunks.push(chunk);
+                rawBody = Buffer.concat(chunks);
+                const raw = rawBody.toString('utf8');
+                body = raw ? JSON.parse(raw) : {};
+              }
+              const mod = await import('./api/_lib/whatsapp_handler.js');
+              const handler = mod.handleWhatsApp || mod.default;
+              await handler(
+                { headers: req.headers, query: Object.fromEntries(url.searchParams), body, rawBody, method: req.method, url: req.url },
+                {
+                  statusCode: 200,
+                  status: function (code) {
+                    this.statusCode = code;
+                    return this;
+                  },
+                  json: function (data) {
+                    res.statusCode = this.statusCode || 200;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(data));
+                  },
+                  send: function (data) {
+                    res.statusCode = this.statusCode || 200;
+                    res.end(typeof data === 'string' ? data : JSON.stringify(data));
+                  },
+                  setHeader: (k, v) => res.setHeader(k, v),
+                  end: () => res.end(),
+                }
+              );
+            } catch (err: any) {
+              res.statusCode = 500;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: err.message }));
+            }
+            return false;
+          },
+        },
         '/api/actor-claims': {
           target: 'http://localhost:3001',
           bypass: async (req, res) => {

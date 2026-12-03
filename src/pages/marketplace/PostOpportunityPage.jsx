@@ -6,6 +6,31 @@ import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
 import EntitySearchSelect from '../../components/marketplace/EntitySearchSelect';
 import ConfirmModal from '../../components/admin/ConfirmModal';
+import { validateEmail, validateNumericRange, validateUrl } from '../../lib/formValidation';
+import {
+  estimateMonologueStats,
+  formatClosingDateMeta,
+  parseRoleMeta,
+  serializeRoleMeta,
+} from '../../utils/castingRoleMeta';
+
+function makeEmptyRole(department = 'cast') {
+  return {
+    title: '',
+    department,
+    gender: '',
+    roleType: '',
+    playing_age_min: '',
+    playing_age_max: '',
+    languagesText: '',
+    skillsText: '',
+    description: '',
+    monologueNote: '',
+    monologue: '',
+    showMonologue: false,
+    openings_count: 1,
+  };
+}
 
 const CATEGORIES = [
   { value: 'casting_call', label: 'Casting Call (Actors / Talent)', mode: 'casting', discipline: 'acting' },
@@ -77,18 +102,7 @@ export default function PostOpportunityPage() {
     apply_email: '',
     involves_minors: false,
     description: '',
-    roles: [
-      {
-        title: '',
-        department: 'cast',
-        playing_age_min: '',
-        playing_age_max: '',
-        languagesText: '',
-        skillsText: '',
-        description: '',
-        openings_count: 1,
-      },
-    ],
+    roles: [],
   });
 
   const catMeta = getCategoryMeta(form.category);
@@ -139,17 +153,25 @@ export default function PostOpportunityPage() {
             description: opp.description || '',
             roles:
               Array.isArray(opp.roles) && opp.roles.length > 0
-                ? opp.roles.map((r) => ({
-                    id: r.id,
-                    title: r.title || '',
-                    department: r.department || 'cast',
-                    playing_age_min: r.playing_age_min ?? '',
-                    playing_age_max: r.playing_age_max ?? '',
-                    languagesText: Array.isArray(r.languages) ? r.languages.join(', ') : '',
-                    skillsText: Array.isArray(r.skills) ? r.skills.join(', ') : '',
-                    description: r.description || '',
-                    openings_count: r.openings_count || 1,
-                  }))
+                ? opp.roles.map((r) => {
+                    const parsed = parseRoleMeta(r.description);
+                    return {
+                      id: r.id,
+                      title: r.title || '',
+                      department: r.department || 'cast',
+                      gender: parsed.gender,
+                      roleType: parsed.roleType,
+                      playing_age_min: r.playing_age_min ?? '',
+                      playing_age_max: r.playing_age_max ?? '',
+                      languagesText: Array.isArray(r.languages) ? r.languages.join(', ') : '',
+                      skillsText: Array.isArray(r.skills) ? r.skills.join(', ') : '',
+                      description: parsed.breakdown,
+                      monologueNote: parsed.monologueNote,
+                      monologue: parsed.monologue,
+                      showMonologue: Boolean(parsed.monologue || parsed.monologueNote),
+                      openings_count: r.openings_count || 1,
+                    };
+                  })
                 : [],
           });
         }
@@ -174,41 +196,22 @@ export default function PostOpportunityPage() {
       roles:
         meta.mode === 'program'
           ? []
-          : prev.roles.length > 0
-            ? prev.roles.map((r) => ({
-                ...r,
-                department: meta.mode === 'casting' ? 'cast' : r.department === 'cast' ? defaultDept : r.department,
-              }))
-            : [
-                {
-                  title: '',
-                  department: defaultDept,
-                  playing_age_min: '',
-                  playing_age_max: '',
-                  languagesText: '',
-                  skillsText: '',
-                  description: '',
-                  openings_count: 1,
-                },
-              ],
+          : prev.roles.map((r) => ({
+              ...r,
+              department: meta.mode === 'casting' ? 'cast' : r.department === 'cast' ? defaultDept : r.department,
+            })),
     }));
   }
 
-  function addRoleRow() {
+  function addRoleRow({ withMonologue = false } = {}) {
     const defaultDept = catMeta.mode === 'crew' ? 'sound' : 'cast';
     setForm((prev) => ({
       ...prev,
       roles: [
         ...prev.roles,
         {
-          title: '',
-          department: defaultDept,
-          playing_age_min: '',
-          playing_age_max: '',
-          languagesText: '',
-          skillsText: '',
-          description: '',
-          openings_count: 1,
+          ...makeEmptyRole(defaultDept),
+          showMonologue: withMonologue,
         },
       ],
     }));
@@ -234,6 +237,47 @@ export default function PostOpportunityPage() {
       toast.error('Please sign in to publish an opportunity.');
       return;
     }
+    if (String(form.title || '').trim().length < 3) {
+      toast.error('Opportunity title must be at least 3 characters.');
+      return;
+    }
+    if (String(form.description || '').trim().length < 10) {
+      toast.error('Please add a description (at least 10 characters).');
+      return;
+    }
+    const compErr = validateNumericRange(form.compensation_min, form.compensation_max, {
+      label: 'Compensation',
+      minAllowed: 0,
+    });
+    if (compErr) {
+      toast.error(compErr);
+      return;
+    }
+    if (form.application_method === 'external_url') {
+      const urlErr = validateUrl(form.external_apply_url, { label: 'External application URL', required: true });
+      if (urlErr) {
+        toast.error(urlErr);
+        return;
+      }
+    }
+    if (form.application_method === 'email') {
+      const emailErr = validateEmail(form.apply_email, { label: 'Application email', required: true });
+      if (emailErr) {
+        toast.error(emailErr);
+        return;
+      }
+    }
+    for (const r of (form.roles || []).filter((role) => role.title?.trim())) {
+      const roleAgeErr = validateNumericRange(r.playing_age_min, r.playing_age_max, {
+        label: `Playing age for "${r.title.trim()}"`,
+        minAllowed: 1,
+        maxAllowed: 100,
+      });
+      if (roleAgeErr) {
+        toast.error(roleAgeErr);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       const payload = {
@@ -245,7 +289,13 @@ export default function PostOpportunityPage() {
             ...(r.id ? { id: r.id } : {}),
             title: r.title.trim(),
             department: r.department,
-            description: r.description || null,
+            description: serializeRoleMeta({
+              breakdown: r.description,
+              gender: r.gender,
+              roleType: r.roleType,
+              monologueNote: r.monologueNote,
+              monologue: r.monologue,
+            }),
             playing_age_min: r.playing_age_min ? Number(r.playing_age_min) : null,
             playing_age_max: r.playing_age_max ? Number(r.playing_age_max) : null,
             languages: r.languagesText ? r.languagesText.split(',').map((s) => s.trim()).filter(Boolean) : [],
@@ -434,7 +484,9 @@ export default function PostOpportunityPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-text-secondary mb-1.5">Deadline</label>
+                  <label className="block text-xs font-bold text-text-secondary mb-1.5">
+                    Closing Date <span className="font-normal text-text-muted">(Deadline)</span>
+                  </label>
                   <input
                     type="date"
                     value={form.application_deadline}
@@ -585,81 +637,218 @@ export default function PostOpportunityPage() {
 
             {catMeta.mode !== 'program' && (
               <div className="space-y-3 border-t border-border pt-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black uppercase tracking-wider text-brand">
-                    4. {catMeta.mode === 'casting' ? `Acting Roles (${form.roles.length})` : `Crew Positions (${form.roles.length})`}
-                  </span>
-                  <button type="button" onClick={addRoleRow} className="text-xs font-bold text-text-primary hover:text-brand">
-                    + Add {catMeta.mode === 'casting' ? 'Role' : 'Crew Position'}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-black uppercase tracking-wider text-brand">
+                      4. {catMeta.mode === 'casting' ? `Characters & Monologues` : `Crew Positions`}{' '}
+                      <span className="text-text-muted font-bold normal-case">
+                        (Optional{form.roles.length > 0 ? ` · ${form.roles.length}` : ''})
+                      </span>
+                    </span>
+                    <p className="text-[11px] text-text-muted mt-0.5">
+                      {catMeta.mode === 'casting'
+                        ? 'Optionally add character breakdowns, playing ages, and audition monologues for actors.'
+                        : 'Optionally specify open crew positions and gear requirements.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addRoleRow({ withMonologue: false })}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-brand/40 bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand hover:bg-brand/20 transition-colors"
+                  >
+                    <Icon icon="solar:add-circle-bold" width="14" />
+                    <span>Add {catMeta.mode === 'casting' ? 'Character / Role' : 'Position'}</span>
                   </button>
                 </div>
 
-                {form.roles.map((role, idx) => (
-                  <div key={idx} className="rounded-xl border border-border bg-surface-2 p-3.5 space-y-2.5">
-                    <div className="grid gap-2 sm:grid-cols-12 items-center">
-                      <input
-                        value={role.title}
-                        onChange={(e) => updateRole(idx, { title: e.target.value })}
-                        placeholder={catMeta.mode === 'casting' ? 'Character / Role' : 'Position (e.g. Sound Recordist)'}
-                        className="sm:col-span-6 rounded-lg border border-border bg-surface-2 px-2.5 py-2 text-xs text-text-primary"
-                      />
-                      {catMeta.mode === 'crew' || form.category === 'commercial' ? (
-                        <select
-                          value={role.department}
-                          onChange={(e) => updateRole(idx, { department: e.target.value })}
-                          className="sm:col-span-5 rounded-lg border border-border bg-surface-2 px-2 py-2 text-xs text-text-primary"
-                        >
-                          {['cast', ...CREW_DEPARTMENTS].map((d) => (
-                            <option key={d} value={d}>
-                              {d.replace('_', ' ')}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <div className="sm:col-span-5 grid grid-cols-2 gap-1.5">
-                          <input
-                            type="number"
-                            value={role.playing_age_min}
-                            onChange={(e) => updateRole(idx, { playing_age_min: e.target.value })}
-                            placeholder="Min age"
-                            className="rounded-lg border border-border bg-surface-2 px-2 py-2 text-xs text-text-primary"
-                          />
-                          <input
-                            type="number"
-                            value={role.playing_age_max}
-                            onChange={(e) => updateRole(idx, { playing_age_max: e.target.value })}
-                            placeholder="Max age"
-                            className="rounded-lg border border-border bg-surface-2 px-2 py-2 text-xs text-text-primary"
-                          />
-                        </div>
-                      )}
-                      {form.roles.length > 1 && (
-                        <button type="button" onClick={() => removeRole(idx)} className="sm:col-span-1 text-xs text-red-400">
-                          ×
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <input
-                        value={catMeta.mode === 'casting' ? role.languagesText : role.skillsText}
-                        onChange={(e) =>
-                          updateRole(
-                            idx,
-                            catMeta.mode === 'casting' ? { languagesText: e.target.value } : { skillsText: e.target.value }
-                          )
-                        }
-                        placeholder={catMeta.mode === 'casting' ? 'Languages (English, Yoruba...)' : 'Gear / Software'}
-                        className="rounded-lg border border-border bg-surface-2 px-2.5 py-2 text-xs text-text-primary"
-                      />
-                      <input
-                        value={role.description}
-                        onChange={(e) => updateRole(idx, { description: e.target.value })}
-                        placeholder="Notes / self-tape instructions"
-                        className="rounded-lg border border-border bg-surface-2 px-2.5 py-2 text-xs text-text-primary"
-                      />
+                {form.roles.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border bg-surface-2/40 p-5 text-center">
+                    <p className="text-xs text-text-secondary">
+                      {catMeta.mode === 'casting'
+                        ? 'No character breakdowns added yet. Leave blank for an open call, or add characters & monologues for actors to audition with.'
+                        : 'No crew positions listed yet. Leave blank or add specific crew roles.'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => addRoleRow({ withMonologue: catMeta.mode === 'casting' })}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-black text-black hover:opacity-90"
+                      >
+                        <Icon icon="solar:add-circle-bold" width="14" />
+                        <span>
+                          {catMeta.mode === 'casting' ? '+ Add Character & Monologue' : '+ Add Crew Position'}
+                        </span>
+                      </button>
                     </div>
                   </div>
-                ))}
+                ) : (
+                  <div className="space-y-3">
+                    {form.roles.map((role, idx) => {
+                      const monoStats = estimateMonologueStats(role.monologue);
+                      const hasMonoOpen = Boolean(role.showMonologue || role.monologue || role.monologueNote);
+                      return (
+                        <div key={idx} className="rounded-xl border border-border bg-surface-2 p-4 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-text-muted">
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-brand/15 text-brand text-[10px]">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <span>{catMeta.mode === 'casting' ? 'Character / Role' : 'Crew Position'}</span>
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {catMeta.mode === 'casting' && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateRole(idx, { showMonologue: !hasMonoOpen })}
+                                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                    hasMonoOpen
+                                      ? 'border-brand/40 bg-brand/15 text-brand'
+                                      : 'border-border bg-surface text-text-secondary hover:text-text-primary'
+                                  }`}
+                                >
+                                  <Icon icon="solar:document-text-linear" width="13" />
+                                  <span>{hasMonoOpen ? 'Monologue Attached' : '+ Add Monologue'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => removeRole(idx)}
+                                title="Remove role"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-border bg-surface text-xs text-red-400 hover:bg-red-500/10"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-12 items-center">
+                            <input
+                              value={role.title}
+                              onChange={(e) => updateRole(idx, { title: e.target.value })}
+                              placeholder={catMeta.mode === 'casting' ? 'Character Name (e.g. AMAKA)' : 'Position (e.g. Sound Recordist)'}
+                              className="sm:col-span-6 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary font-semibold"
+                            />
+                            {catMeta.mode === 'crew' || form.category === 'commercial' ? (
+                              <select
+                                value={role.department}
+                                onChange={(e) => updateRole(idx, { department: e.target.value })}
+                                className="sm:col-span-6 rounded-lg border border-border bg-surface px-2 py-2 text-xs text-text-primary"
+                              >
+                                {['cast', ...CREW_DEPARTMENTS].map((d) => (
+                                  <option key={d} value={d}>
+                                    {d.replace('_', ' ')}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <>
+                                <select
+                                  value={role.gender || ''}
+                                  onChange={(e) => updateRole(idx, { gender: e.target.value })}
+                                  className="sm:col-span-3 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                                >
+                                  <option value="">Gender (Any)</option>
+                                  <option value="Female">Female</option>
+                                  <option value="Male">Male</option>
+                                  <option value="Non-binary">Non-binary</option>
+                                  <option value="Any">Any Gender</option>
+                                </select>
+                                <select
+                                  value={role.roleType || ''}
+                                  onChange={(e) => updateRole(idx, { roleType: e.target.value })}
+                                  className="sm:col-span-3 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                                >
+                                  <option value="">Billing (Optional)</option>
+                                  <option value="Lead">Lead</option>
+                                  <option value="Lead Support">Lead Support</option>
+                                  <option value="Supporting">Supporting</option>
+                                  <option value="Featured">Featured</option>
+                                  <option value="Cameo">Cameo</option>
+                                  <option value="Ensemble">Ensemble</option>
+                                </select>
+                              </>
+                            )}
+                          </div>
+
+                          <div className="grid gap-2 sm:grid-cols-12">
+                            <div className="sm:col-span-4 grid grid-cols-2 gap-2">
+                              <input
+                                type="number"
+                                value={role.playing_age_min}
+                                onChange={(e) => updateRole(idx, { playing_age_min: e.target.value })}
+                                placeholder="Min age"
+                                className="rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                              />
+                              <input
+                                type="number"
+                                value={role.playing_age_max}
+                                onChange={(e) => updateRole(idx, { playing_age_max: e.target.value })}
+                                placeholder="Max age"
+                                className="rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                              />
+                            </div>
+                            <input
+                              value={catMeta.mode === 'casting' ? role.languagesText : role.skillsText}
+                              onChange={(e) =>
+                                updateRole(
+                                  idx,
+                                  catMeta.mode === 'casting' ? { languagesText: e.target.value } : { skillsText: e.target.value }
+                                )
+                              }
+                              placeholder={catMeta.mode === 'casting' ? 'Languages / Accent (English, Yoruba...)' : 'Gear / Software'}
+                              className="sm:col-span-4 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                            />
+                            <input
+                              value={role.description}
+                              onChange={(e) => updateRole(idx, { description: e.target.value })}
+                              placeholder={catMeta.mode === 'casting' ? 'Character breakdown & traits...' : 'Position notes & deliverables...'}
+                              className="sm:col-span-4 rounded-lg border border-border bg-surface px-2.5 py-2 text-xs text-text-primary"
+                            />
+                          </div>
+
+                          {catMeta.mode === 'casting' && hasMonoOpen && (
+                            <div className="rounded-xl border border-brand/25 bg-surface p-3 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-brand">
+                                  Audition Monologue / Sides (Optional)
+                                </span>
+                                {monoStats.words > 0 && (
+                                  <span className="text-[10px] font-semibold text-text-muted">
+                                    {monoStats.words} words · {monoStats.readLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <input
+                                value={role.monologueNote || ''}
+                                onChange={(e) => updateRole(idx, { monologueNote: e.target.value })}
+                                placeholder="Direction note (e.g. 1-Minute Monologue · Direct to Camera · Vulnerable & Steady)"
+                                className="w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text-primary"
+                              />
+                              <textarea
+                                rows={4}
+                                value={role.monologue || ''}
+                                onChange={(e) => updateRole(idx, { monologue: e.target.value })}
+                                placeholder="Paste the audition monologue or sides for actors preparing this character..."
+                                className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-xs font-mono leading-relaxed text-text-primary"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => addRoleRow({ withMonologue: catMeta.mode === 'casting' && form.roles.some((r) => r.monologue || r.showMonologue) })}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-brand/40 bg-brand/5 py-2.5 text-xs font-bold text-brand hover:bg-brand/10 transition-colors"
+                    >
+                      <Icon icon="solar:add-circle-bold" width="15" />
+                      <span>
+                        {catMeta.mode === 'casting' ? '+ Add More Character & Monologue' : '+ Add More Position'}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -725,13 +914,22 @@ export default function PostOpportunityPage() {
                 {form.title.trim() || 'Your Opportunity Headline Appears Here'}
               </h3>
 
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-text-muted">
+              <div className="mt-3 flex flex-wrap gap-2.5 text-xs text-text-muted">
                 <span>
                   🏢 {form.company_name || 'Production Studio'}{' '}
                   {form.company_id && <span className="text-emerald-400 font-bold">(Linked)</span>}
                 </span>
                 <span>📍 {[form.city, form.country].filter(Boolean).join(', ')}</span>
                 <span className="capitalize">💼 {form.compensation_type}</span>
+                {(() => {
+                  const closing = formatClosingDateMeta(form.application_deadline);
+                  if (!closing) return null;
+                  return (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand/10 px-2.5 py-0.5 text-[11px] font-bold text-brand">
+                      ⏰ Closes {closing.formattedDate} · {closing.statusLabel}
+                    </span>
+                  );
+                })()}
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-text-secondary whitespace-pre-wrap">
@@ -740,18 +938,40 @@ export default function PostOpportunityPage() {
 
               {form.roles.filter((r) => r.title.trim()).length > 0 && (
                 <div className="mt-5 space-y-2 border-t border-border pt-4">
-                  <div className="text-[11px] font-bold uppercase text-text-muted">Open Roles</div>
+                  <div className="text-[11px] font-bold uppercase text-text-muted">
+                    {form.roles.some((r) => r.monologue?.trim()) ? 'Characters & Monologues' : 'Open Roles'}
+                  </div>
                   {form.roles
                     .filter((r) => r.title.trim())
                     .map((r, i) => (
-                      <div key={i} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-xs">
-                        <div>
-                          <span className="font-bold text-text-primary">{r.title}</span>
-                          <span className="ml-2 text-[10px] uppercase text-brand">{r.department}</span>
+                      <div key={i} className="rounded-xl bg-surface-2 px-3 py-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-text-primary">{r.title}</span>
+                            {r.roleType && (
+                              <span className="rounded bg-brand/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand">
+                                {r.roleType}
+                              </span>
+                            )}
+                            {r.gender && (
+                              <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] text-text-secondary">
+                                {r.gender}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-text-muted shrink-0">
+                            {r.playing_age_min || r.playing_age_max ? `Ages ${r.playing_age_min || '?'}-${r.playing_age_max || '?'}` : 'Open'}
+                          </span>
                         </div>
-                        <span className="text-[10px] text-text-muted">
-                          {r.playing_age_min || r.playing_age_max ? `Ages ${r.playing_age_min || '?'}-${r.playing_age_max || '?'}` : 'Open'}
-                        </span>
+                        {r.description?.trim() && (
+                          <p className="text-[11px] text-text-secondary line-clamp-2">{r.description}</p>
+                        )}
+                        {r.monologue?.trim() && (
+                          <div className="inline-flex items-center gap-1 text-[10px] font-bold text-brand">
+                            <Icon icon="solar:document-text-bold" width="12" />
+                            <span>Monologue included · {estimateMonologueStats(r.monologue).readLabel}</span>
+                          </div>
+                        )}
                       </div>
                     ))}
                 </div>

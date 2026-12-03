@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
+import { getCompanyFormConfig } from '../utils/companyFormConfig';
 
 export default function ClaimCompany() {
   const { user } = useAuth();
@@ -27,6 +28,9 @@ export default function ClaimCompany() {
     contact_email: '',
     instagram_url: '',
     booking_url: '',
+    focus: '',
+    founder_name: '',
+    campus_note: '',
     description: '',
   });
 
@@ -471,12 +475,25 @@ export default function ClaimCompany() {
                           <option value="Production Company">Production Company</option>
                           <option value="Film Academy / Institute">Film Academy / Institute</option>
                           <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
+                          <option value="stage_theatre">Stage &amp; Theatre House</option>
                           <option value="Talent Agency">Talent Agency / Management</option>
                           <option value="Distributor">Distributor / Studio</option>
                           <option value="Post-Production">Post-Production &amp; VFX</option>
                         </select>
                       </div>
                     </div>
+                    {(() => {
+                      const claimCfg = getCompanyFormConfig(newCompany.company_type);
+                      return (
+                        <div className="rounded-xl border border-brand/25 bg-brand/5 px-3 py-2 flex items-start gap-2">
+                          <Icon icon={claimCfg.badgeIcon} className="w-4 h-4 text-brand shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="font-bold text-text-primary">{claimCfg.badgeLabel}</p>
+                            <p className="text-[11px] text-text-muted mt-0.5">{claimCfg.summary}</p>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold text-text-muted mb-1">Headquarters / City</label>
@@ -484,7 +501,7 @@ export default function ClaimCompany() {
                           type="text"
                           value={newCompany.headquarters}
                           onChange={(e) => setNewCompany({ ...newCompany, headquarters: e.target.value })}
-                          placeholder="Lagos, Nigeria"
+                          placeholder={getCompanyFormConfig(newCompany.company_type).hqPlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
@@ -494,7 +511,7 @@ export default function ClaimCompany() {
                           type="url"
                           value={newCompany.website}
                           onChange={(e) => setNewCompany({ ...newCompany, website: e.target.value })}
-                          placeholder="https://yourstudio.com"
+                          placeholder={getCompanyFormConfig(newCompany.company_type).websitePlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
@@ -508,20 +525,30 @@ export default function ClaimCompany() {
                           max={new Date().getFullYear()}
                           value={newCompany.founded_year}
                           onChange={(e) => setNewCompany({ ...newCompany, founded_year: e.target.value })}
-                          placeholder="e.g. 2018"
+                          placeholder={getCompanyFormConfig(newCompany.company_type).foundedPlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-text-muted mb-1">Contact / Admissions Email</label>
+                        <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).emailLabel}</label>
                         <input
                           type="email"
                           value={newCompany.contact_email}
                           onChange={(e) => setNewCompany({ ...newCompany, contact_email: e.target.value })}
-                          placeholder="info@..."
+                          placeholder={getCompanyFormConfig(newCompany.company_type).emailPlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">Instagram URL</label>
+                      <input
+                        type="url"
+                        value={newCompany.instagram_url}
+                        onChange={(e) => setNewCompany({ ...newCompany, instagram_url: e.target.value })}
+                        placeholder="https://instagram.com/..."
+                        className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                      />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -535,45 +562,70 @@ export default function ClaimCompany() {
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-text-muted mb-1">Banner / Cover URL</label>
+                        <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).bannerLabel}</label>
                         <input
                           type="url"
                           value={newCompany.banner_url}
                           onChange={(e) => setNewCompany({ ...newCompany, banner_url: e.target.value })}
-                          placeholder="https://.../banner.jpg"
+                          placeholder={getCompanyFormConfig(newCompany.company_type).bannerPlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-bold text-text-muted mb-1">Instagram URL</label>
-                        <input
-                          type="url"
-                          value={newCompany.instagram_url}
-                          onChange={(e) => setNewCompany({ ...newCompany, instagram_url: e.target.value })}
-                          placeholder="https://instagram.com/..."
-                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-text-muted mb-1">Admissions / Booking URL</label>
+                        <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).urlLabel}</label>
                         <input
                           type="url"
                           value={newCompany.booking_url}
                           onChange={(e) => setNewCompany({ ...newCompany, booking_url: e.target.value })}
-                          placeholder="https://.../apply"
+                          placeholder={getCompanyFormConfig(newCompany.company_type).urlPlaceholder}
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).focusLabel}</label>
+                        <input
+                          type="text"
+                          value={newCompany.focus}
+                          onChange={(e) => setNewCompany({ ...newCompany, focus: e.target.value })}
+                          placeholder={getCompanyFormConfig(newCompany.company_type).focusPlaceholder}
                           className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="block font-bold text-text-muted mb-1">Short Overview</label>
+                      {getCompanyFormConfig(newCompany.company_type).showInstitutionFields ? (
+                        <>
+                          <label className="block font-bold text-text-muted mb-1">Campus &amp; Delivery Format</label>
+                          <input
+                            type="text"
+                            value={newCompany.campus_note}
+                            onChange={(e) => setNewCompany({ ...newCompany, campus_note: e.target.value })}
+                            placeholder="e.g. Victoria Island Studio Campus • Hybrid & On-Site"
+                            className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).founderLabel}</label>
+                          <input
+                            type="text"
+                            value={newCompany.founder_name}
+                            onChange={(e) => setNewCompany({ ...newCompany, founder_name: e.target.value })}
+                            placeholder={getCompanyFormConfig(newCompany.company_type).founderPlaceholder}
+                            className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand"
+                          />
+                        </>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block font-bold text-text-muted mb-1">{getCompanyFormConfig(newCompany.company_type).overviewLabel}</label>
                       <textarea
                         rows={2}
                         value={newCompany.description}
                         onChange={(e) => setNewCompany({ ...newCompany, description: e.target.value })}
-                        placeholder="Briefly describe your studio, agency, or academy..."
+                        placeholder={getCompanyFormConfig(newCompany.company_type).overviewPlaceholder}
                         className="w-full bg-surface border border-border rounded-xl p-2.5 text-text-primary focus:outline-none focus:border-brand resize-none"
                       />
                     </div>

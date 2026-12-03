@@ -22,6 +22,7 @@ import InstitutionFieldsEditor from '../components/company/InstitutionFieldsEdit
 import { formatFilmTitle, formatPersonName, toTitleCase } from '../utils/format';
 import { PLANS } from '../config/plans';
 import YouTubeChannelPicker from '../components/youtube/YouTubeChannelPicker';
+import { getCompanyFormConfig } from '../utils/companyFormConfig';
 
 export default function CompanyDashboard() {
   const { user } = useAuth();
@@ -1896,22 +1897,26 @@ export default function CompanyDashboard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Admissions / Booking URL</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                    {getCompanyFormConfig(settingsForm.company_type).urlLabel}
+                  </label>
                   <input
                     type="url"
                     value={settingsForm.booking_url}
                     onChange={(e) => setSettingsForm({ ...settingsForm, booking_url: e.target.value })}
-                    placeholder="https://.../apply"
+                    placeholder={getCompanyFormConfig(settingsForm.company_type).urlPlaceholder}
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Focus / Programs</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                    {getCompanyFormConfig(settingsForm.company_type).focusLabel}
+                  </label>
                   <input
                     type="text"
                     value={settingsForm.focus}
                     onChange={(e) => setSettingsForm({ ...settingsForm, focus: e.target.value })}
-                    placeholder="Directing, Acting, Cinematography"
+                    placeholder={getCompanyFormConfig(settingsForm.company_type).focusPlaceholder}
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
                   />
                 </div>
@@ -1927,7 +1932,36 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              <InstitutionFieldsEditor value={settingsForm} onChange={setSettingsForm} />
+              {(getCompanyFormConfig(settingsForm.company_type).showInstitutionFields || settingsForm.has_academy_division) ? (
+                <InstitutionFieldsEditor value={settingsForm} onChange={setSettingsForm} />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-border">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                      {getCompanyFormConfig(settingsForm.company_type).founderLabel || 'Founder / Executive Producer'}
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsForm.founder_name || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, founder_name: e.target.value })}
+                      placeholder={getCompanyFormConfig(settingsForm.company_type).founderPlaceholder}
+                      className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                      {getCompanyFormConfig(settingsForm.company_type).affiliateLabel || 'Parent Studio / Partner House'}
+                    </label>
+                    <input
+                      type="text"
+                      value={settingsForm.affiliated_studio || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, affiliated_studio: e.target.value })}
+                      placeholder={getCompanyFormConfig(settingsForm.company_type).affiliatePlaceholder}
+                      className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end">
                 <button

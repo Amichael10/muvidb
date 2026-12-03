@@ -30,17 +30,33 @@ export function isWhatsAppConfigured(): boolean {
 }
 
 /**
- * Normalizes phone numbers to standard E.164 digits without '+' (e.g., 2348012345678)
+ * Normalizes phone numbers to standard E.164 digits without '+' (e.g., 2348012345678).
+ * Handles Nigerian 080... (11 digits), 80... (10 digits), and accidental +2340... trunk zero.
  */
 export function normalizeWhatsAppNumber(raw: string): string {
-  let cleaned = raw.replace(/[^\d+]/g, '');
+  let cleaned = String(raw || '').trim().replace(/[^\d+]/g, '');
   if (cleaned.startsWith('+')) {
     cleaned = cleaned.substring(1);
+  } else if (cleaned.startsWith('00')) {
+    cleaned = cleaned.substring(2);
+  }
+  if (cleaned.startsWith('2340') && cleaned.length === 14) {
+    cleaned = '234' + cleaned.substring(4);
   } else if (cleaned.startsWith('0') && cleaned.length === 11) {
-    // Standard Nigerian 080... format
+    // Standard Nigerian 080/081/070/090/091... format
     cleaned = '234' + cleaned.substring(1);
+  } else if (/^[789][01]\d{8}$/.test(cleaned)) {
+    // 10-digit Nigerian mobile number entered without leading 0 or +234
+    cleaned = '234' + cleaned;
   }
   return cleaned;
+}
+
+/** Validates normalized E.164 WhatsApp digits (10–15 digits, 13 for Nigeria). */
+export function isValidWhatsAppNumber(normalized: string): boolean {
+  if (!/^[1-9]\d{9,14}$/.test(normalized)) return false;
+  if (normalized.startsWith('234') && normalized.length !== 13) return false;
+  return true;
 }
 
 export interface SendWhatsAppTemplateOptions {

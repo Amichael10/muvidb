@@ -25,7 +25,7 @@ export async function preRenderUpcomingReels(daysAhead: number = 7, startTomorro
 
   const { data: slots, error } = await supabase
     .from('social_calendar')
-    .select('id, scheduled_date, scheduled_time, subject_entity_id, subject_entity_type, status, draft_id, planner_key, social_content_series(slug)')
+    .select('id, scheduled_date, scheduled_time, subject_entity_id, subject_entity_type, selection_locked, status, draft_id, planner_key, social_content_series(slug)')
     .gte('scheduled_date', startDateStr)
     .lte('scheduled_date', endDateStr)
     .order('scheduled_date', { ascending: true })
@@ -105,8 +105,21 @@ export async function preRenderUpcomingReels(daysAhead: number = 7, startTomorro
         console.log(`[auto_render_reels] Successfully attached reel and scheduled existing draft ${slot.draft_id}`);
         continue;
       } catch (attachErr: any) {
-        console.error(`[auto_render_reels] Failed to attach reel to existing draft ${slot.draft_id}:`, attachErr?.message || attachErr);
-        // Continue to resolve/re-draft below if attach failed
+        const msg = String(attachErr?.message || attachErr);
+        console.error(`[auto_render_reels] Failed to attach reel to existing draft ${slot.draft_id}:`, msg);
+        if (/portrait poster|landscape|square/i.test(msg)) {
+          await supabase
+            .from('social_calendar')
+            .update({
+              status: 'skipped',
+              preflight_status: 'blocked',
+              preflight_checked_at: new Date().toISOString(),
+              notes: `Skipped reel generation: ${msg}`,
+            })
+            .eq('id', slot.id);
+          continue;
+        }
+        // Continue to resolve/re-draft below if attach failed for another reason
       }
     }
 
@@ -119,7 +132,16 @@ export async function preRenderUpcomingReels(daysAhead: number = 7, startTomorro
     });
 
     if (!resolved) {
-      console.warn(`[auto_render_reels] No eligible film candidate found for slot ${slot.id} (${seriesSlug})`);
+      console.warn(`[auto_render_reels] Skipping slot ${slot.id} (${seriesSlug}): no eligible portrait-poster candidate found.`);
+      await supabase
+        .from('social_calendar')
+        .update({
+          status: 'skipped',
+          preflight_status: 'blocked',
+          preflight_checked_at: new Date().toISOString(),
+          notes: `Auto-reel skipped: portrait poster required before generating Reel for ${seriesSlug}.`,
+        })
+        .eq('id', slot.id);
       continue;
     }
 

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
+import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../admin/ConfirmModal';
+import CastingAlertsFollowModal from '../marketplace/CastingAlertsFollowModal';
 
 const STATE_BADGE = {
   published: 'bg-emerald-500/15 text-emerald-500',
@@ -27,11 +29,13 @@ const STATE_BADGE = {
 };
 
 export default function ProMarketplaceTab({ mode = 'casting' }) {
+  const { user } = useAuth();
   const isCasting = mode === 'casting';
   const [subTab, setSubTab] = useState(isCasting ? 'postings' : 'gear');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [showCastingAlertsModal, setShowCastingAlertsModal] = useState(false);
 
   const [myOpps, setMyOpps] = useState([]);
   const [myApps, setMyApps] = useState([]);
@@ -209,6 +213,16 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isCasting && (
+            <button
+              type="button"
+              onClick={() => setShowCastingAlertsModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 px-3.5 py-2 text-xs font-bold text-[#25D366] hover:bg-[#25D366]/20 transition"
+            >
+              <Icon icon="logos:whatsapp-icon" width="14" />
+              <span>Follow Alerts</span>
+            </button>
+          )}
           <Link
             to={isCasting ? '/marketplace/opportunities' : '/marketplace/equipment'}
             className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-semibold text-text-primary hover:border-brand/40 transition"
@@ -532,6 +546,14 @@ export default function ProMarketplaceTab({ mode = 'casting' }) {
           isProcessing={busyOppId === pendingDeleteOpp.id}
           onConfirm={confirmDeleteOpportunity}
           onCancel={() => setPendingDeleteOpp(null)}
+        />
+      )}
+
+      {isCasting && (
+        <CastingAlertsFollowModal
+          isOpen={showCastingAlertsModal}
+          onClose={() => setShowCastingAlertsModal(false)}
+          user={user}
         />
       )}
     </div>
