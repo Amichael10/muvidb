@@ -20,6 +20,8 @@ import PersonCastingSpecsEditor from '../../components/admin/PersonCastingSpecsE
 import { ALL_ROLES, CAST_ROLE, formatRole, normalizeRole } from '../../lib/creditRoles';
 import { Icon } from '@iconify/react';
 import { useAuth } from '../../context/AuthContext';
+import { authHeaders } from '../../lib/apiAuth';
+import PersonSocialLookupModal from '../../components/admin/PersonSocialLookupModal';
 import { logAdminAction } from '../../lib/adminLogger';
 import { toTitleCase, toSentenceCase, formatPersonName } from '../../utils/format';
 import { useLocalStorageDraft } from '../../hooks/useLocalStorageDraft';
@@ -123,6 +125,8 @@ export default function AdminPeople() {
   const [personCredits, setPersonCredits] = useState([]);
   const [showAddCredit, setShowAddCredit] = useState(false);
   const [deletingCredit, setDeletingCredit] = useState(null);
+  const [socialLookupTarget, setSocialLookupTarget] = useState(null);
+  const [isGeneratingBio, setIsGeneratingBio] = useState(false);
   const [isDeletingCredit, setIsDeletingCredit] = useState(false);
   const [updatingCreditId, setUpdatingCreditId] = useState(null);
 
@@ -757,6 +761,42 @@ export default function AdminPeople() {
     }
   };
 
+  const handleGenerateImdbBio = async () => {
+    const targetName = String(formData.name || '').trim();
+    if (!targetName) {
+      toast.error('Enter the actor’s name first.');
+      return;
+    }
+    setIsGeneratingBio(true);
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({
+          task: 'generate_person_imdb_bio',
+          data: {
+            personId: editingPerson?.id || undefined,
+            name: targetName,
+            knownFor: formData.known_for_department,
+            nationality: formData.nationality,
+            birthDate: formData.date_of_birth,
+            currentBio: formData.biography,
+          },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.bio) {
+        throw new Error(data.error || 'Could not generate IMDb bio');
+      }
+      setFormData((prev) => ({ ...prev, biography: data.bio }));
+      toast.success('IMDb-style bio written by Gemini!');
+    } catch (err) {
+      toast.error(err.message || 'Bio generation failed');
+    } finally {
+      setIsGeneratingBio(false);
+    }
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     setIsSaving(true);
@@ -1115,7 +1155,14 @@ export default function AdminPeople() {
                     {p.photo_url ? <img src={p.photo_url} className="w-10 h-10 rounded object-cover shadow-sm grayscale group-hover:grayscale-0 transition-all" /> : <div className="w-10 h-10 rounded bg-surface-2 flex items-center justify-center text-[10px] font-bold text-text-muted">?</div>}
                     <div className="min-w-0 max-w-xl">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-text-primary block leading-tight">{formatPersonName(p.name)}</span>
+                        <button
+                          type="button"
+                          onClick={() => setSocialLookupTarget({ person: p, fromDrawer: false })}
+                          title="Search Instagram / Facebook, find photos & write IMDb bio"
+                          className="font-bold text-text-primary hover:text-brand hover:underline text-left leading-tight transition-colors"
+                        >
+                          {formatPersonName(p.name)}
+                        </button>
                         {p.is_spotlight && (
                           <Icon icon="solar:star-bold" className="w-3 h-3 text-brand" />
                         )}
@@ -1153,6 +1200,14 @@ export default function AdminPeople() {
                         title={p.is_spotlight ? 'Remove from Spotlight' : 'Add to Spotlight'}
                       >
                         <Icon icon={p.is_spotlight ? "solar:star-bold" : "solar:star-linear"} className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSocialLookupTarget({ person: p, fromDrawer: false })}
+                        className="p-2 bg-surface-2 rounded-lg text-text-muted hover:text-brand hover:bg-brand/10 transition-all"
+                        title="Search IG / FB, Photos & IMDb Bio"
+                      >
+                        <Icon icon="mdi:instagram" className="w-4 h-4" />
                       </button>
                       <button onClick={() => openEditDrawer(p)} className="p-2 bg-surface-2 rounded-lg hover:bg-brand hover:text-white transition-all text-sm">✎</button>
                       <button onClick={() => setDeletingPerson(p)} className="p-2 bg-surface-2 text-red-500 rounded-lg hover:bg-red-500 hover:text-white transition-all text-sm">✖</button>
@@ -1456,8 +1511,25 @@ export default function AdminPeople() {
                 </div>
               </div>
               <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-xs font-bold text-text-primary">Profile Image</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!String(formData.name || '').trim()) {
+                        toast.error('Enter actor name first');
+                        return;
+                      }
+                      setSocialLookupTarget({ person: editingPerson || { name: formData.name }, fromDrawer: true });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2.5 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-black transition-colors"
+                  >
+                    <Icon icon="mdi:instagram" className="w-3.5 h-3.5" />
+                    Search IG / FB & Photos
+                  </button>
+                </div>
                 <ImageField
-                  label="Profile Image"
+                  label=""
                   value={formData.photo_url}
                   onChange={url => setFormData({ ...formData, photo_url: url })}
                   bucket="people"
@@ -1465,7 +1537,18 @@ export default function AdminPeople() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-text-primary mb-2">Biography</label>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="block text-xs font-bold text-text-primary">Biography</label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateImdbBio}
+                    disabled={isGeneratingBio}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand/30 bg-brand/10 px-2.5 py-1 text-[11px] font-bold text-brand hover:bg-brand hover:text-black transition-colors disabled:opacity-50"
+                  >
+                    <Icon icon="solar:magic-stick-3-linear" className={`w-3.5 h-3.5 ${isGeneratingBio ? 'animate-spin' : ''}`} />
+                    {isGeneratingBio ? 'Writing Bio...' : 'Write IMDb Bio (Gemini)'}
+                  </button>
+                </div>
                 <textarea 
                   value={formData.biography} 
                   onChange={e => setFormData({...formData, biography: e.target.value})} 
@@ -1712,6 +1795,21 @@ export default function AdminPeople() {
             icon="🔗"
             isOpen={!collapsedSections.social}
             onToggle={() => toggleSection('social')}
+            actions={
+              <button
+                type="button"
+                onClick={() => {
+                  if (!String(formData.name || '').trim()) {
+                    toast.error('Enter actor name first');
+                    return;
+                  }
+                  setSocialLookupTarget({ person: editingPerson || { name: formData.name }, fromDrawer: true });
+                }}
+                className="text-[10px] font-bold text-brand bg-brand/10 border border-brand/20 px-3 py-1 rounded-xl hover:bg-brand/20 transition-all"
+              >
+                Find IG / FB
+              </button>
+            }
           >
             <div className="space-y-4">
               <div>
@@ -1949,6 +2047,39 @@ export default function AdminPeople() {
           isProcessing={isBatchDeletingPeople}
         />
       )}
+      <PersonSocialLookupModal
+        isOpen={Boolean(socialLookupTarget)}
+        person={socialLookupTarget?.person || null}
+        draftValues={socialLookupTarget?.fromDrawer ? formData : null}
+        saveDirectlyToDb={!socialLookupTarget?.fromDrawer}
+        onApplied={(patch) => {
+          if (socialLookupTarget?.fromDrawer || (editingPerson?.id && editingPerson.id === socialLookupTarget?.person?.id)) {
+            setFormData((prev) => ({
+              ...prev,
+              ...patch,
+              biography: patch.biography ?? patch.bio ?? prev.biography,
+            }));
+          }
+          if (!socialLookupTarget?.fromDrawer && socialLookupTarget?.person?.id) {
+            const targetId = socialLookupTarget.person.id;
+            setPeople((prev) =>
+              prev.map((row) =>
+                row.id === targetId
+                  ? {
+                      ...row,
+                      ...(patch.photo_url !== undefined ? { photo_url: patch.photo_url } : {}),
+                      ...(patch.bio !== undefined ? { bio: patch.bio } : {}),
+                      ...(patch.instagram_url !== undefined ? { instagram_url: patch.instagram_url } : {}),
+                      ...(patch.facebook_url !== undefined ? { facebook_url: patch.facebook_url } : {}),
+                      ...(patch.twitter_url !== undefined ? { twitter_url: patch.twitter_url } : {}),
+                    }
+                  : row,
+              ),
+            );
+          }
+        }}
+        onClose={() => setSocialLookupTarget(null)}
+      />
     </div>
   );
 }

@@ -62,6 +62,8 @@ function emailImageUrl(raw: string): string {
 
 export const WELCOME_EMAIL_ASSETS = {
   logoUrl: `${SITE}/images/MuviDB%20Brand/Wordmark.png`,
+  whiteLogoUrl: `${SITE}/images/MuviDB%20Brand/White%20Wordmark.png`,
+  orangeLogoUrl: `${SITE}/images/MuviDB%20Brand/Orange%20Wordmark.png`,
   social: {
     instagram: 'https://www.instagram.com/muvidb_/',
     x: 'https://twitter.com/muvidb_',

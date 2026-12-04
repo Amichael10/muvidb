@@ -987,7 +987,7 @@ export default function AdminCreditsExtractor() {
       {/* Main Extractor Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Panel: Film Selection & Upload */}
-        <div className="space-y-6 lg:col-span-1">
+        <div className="space-y-6 lg:col-span-1 min-w-0">
           {/* Film Selection Card */}
           <div className={`card-cal !overflow-visible p-6 space-y-4 relative ${isFilmDropdownOpen ? 'z-30' : 'z-10'}`}>
             <h3 className="text-xs font-black uppercase tracking-widest text-brand mb-2">1. Select Target Film</h3>
@@ -1259,11 +1259,11 @@ export default function AdminCreditsExtractor() {
         </div>
 
         {/* Right Panel: Extracted Editable Grid */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="card-cal p-6 space-y-6">
+        <div className="lg:col-span-2 space-y-6 min-w-0">
+          <div className="card-cal min-w-0 p-4 sm:p-6 space-y-6">
             {/* Header with Switcher Tabs */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-4">
-              <div className="flex gap-2">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-border pb-4">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => setActiveTab('cast')}
                   className={`px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest border transition-all ${
@@ -1287,7 +1287,7 @@ export default function AdminCreditsExtractor() {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 {activeRoster.length > 0 && (
                   <button
                     type="button"
@@ -1330,8 +1330,8 @@ export default function AdminCreditsExtractor() {
             </div>
 
             {/* Editable Table */}
-            <div className="overflow-visible">
-              <table className="w-full text-sm text-left">
+            <div className={`w-full overflow-x-auto custom-scrollbar ${activeRoster.length > 0 ? 'pb-28 -mb-24' : 'pb-2'}`}>
+              <table className="w-full min-w-[760px] text-sm text-left">
                 <thead>
                   <tr className="border-b border-border bg-surface-2/10 text-text-muted text-[10px] font-black uppercase tracking-[0.2em]">
                     <th className="px-4 py-3.5 w-10">
@@ -1355,17 +1355,7 @@ export default function AdminCreditsExtractor() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {activeRoster.length === 0 ? (
-                    <tr>
-                      <td colSpan="5" className="px-4 py-20 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <span className="text-3xl opacity-20">📷</span>
-                          <p className="text-text-muted font-bold text-base">Roster empty.</p>
-                          <p className="text-[10px] text-text-muted/60 font-semibold uppercase tracking-widest max-w-xs">Upload a screenshot of closing credits on the left and run OCR to generate a list.</p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
+                  {activeRoster.length > 0 && (
                     activeRoster.map((row) => (
                       <tr
                         key={row.key}
@@ -1498,6 +1488,17 @@ export default function AdminCreditsExtractor() {
                 </tbody>
               </table>
             </div>
+            {activeRoster.length === 0 && (
+              <div className="px-4 py-14 text-center border-t border-border/40">
+                <div className="flex flex-col items-center gap-3">
+                  <span className="text-3xl opacity-20">📷</span>
+                  <p className="text-text-muted font-bold text-base">Roster empty.</p>
+                  <p className="text-[10px] text-text-muted/60 font-semibold uppercase tracking-widest max-w-xs mx-auto">
+                    Upload a screenshot of closing credits on the left and run OCR to generate a list.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

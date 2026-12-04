@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase as serviceSupabase } from './supabase.js';
 import { handleCors } from './cors.js';
 import { isValidAuth } from './auth.js';
-import { generateQueueBatch, fetchOutreachCandidates } from './outreach_generator.js';
+import { generateQueueBatch, fetchOutreachCandidates, getHighlightFilms, generatePersonalizedPitch } from './outreach_generator.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -205,6 +205,47 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
       if (error) throw error;
 
       return res.status(200).json({ ok: true, success: true, person_id, status: 'skipped' });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+
+  // 6. Generate Single Artist Personalized Pitch (Instant Send Studio)
+  if (action === 'generate_single') {
+    try {
+      const personId = String(req.body?.person_id || req.query.person_id || '').trim();
+      if (!personId) return res.status(400).json({ ok: false, error: 'person_id is required' });
+
+      const { data: person, error: personErr } = await serviceSupabase
+        .from('people')
+        .select('id, name, slug, known_for_department')
+        .eq('id', personId)
+        .maybeSingle();
+
+      if (personErr) throw personErr;
+      if (!person) return res.status(404).json({ ok: false, error: 'Artist not found' });
+
+      const highlightFilms = await getHighlightFilms(person.id);
+      const slug = person.slug || person.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const profileUrl = `https://muvidb.com/people/${slug}`;
+      const claimUrl = `https://muvidb.com/claim?person=${encodeURIComponent(slug)}`;
+
+      const message = await generatePersonalizedPitch({
+        name: person.name,
+        department: person.known_for_department,
+        highlightFilms,
+        profileUrl,
+        claimUrl,
+      });
+
+      return res.status(200).json({
+        ok: true,
+        person_id: person.id,
+        highlight_films: highlightFilms,
+        profile_url: profileUrl,
+        claim_url: claimUrl,
+        message,
+      });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err.message });
     }

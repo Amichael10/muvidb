@@ -8,6 +8,9 @@ import {
   careerPassportFilename,
   careerPassportShareText,
   generateCareerPassportJpeg,
+  generateSpotlightShareCardJpeg,
+  spotlightShareFilename,
+  spotlightShareText,
 } from '../../lib/careerPassport';
 import CareerCVPdfDocument from './CareerCVPdfDocument';
 
@@ -34,17 +37,38 @@ async function getCollaboratorCount(person, credits) {
   }
 }
 
-export default function CareerPassportModal({ person, credits = [], stageCredits = [], personalized = false, onClose }) {
+export default function CareerPassportModal({
+  person,
+  credits = [],
+  stageCredits = [],
+  channelVideos = [],
+  audienceViewsOverride = null,
+  boxOfficeOverride = null,
+  personalized = false,
+  initialTab = 'spotlight',
+  onClose,
+}) {
   useBodyScrollLock(true);
   
-  // Tab: 'pdf' (Customizable Industry CV & EPK) vs 'social' (Square/Story JPEG card)
-  const [activeTab, setActiveTab] = useState('pdf');
+  // Tab: 'spotlight' (Spotlight QR Share) | 'pdf' (Customizable Industry CV & EPK) | 'social' (Career Passport JPEG)
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Social JPEG state
   const [blob, setBlob] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [error, setError] = useState(false);
   const [sharing, setSharing] = useState(false);
+
+  // Spotlight Share Card state
+  const defaultShareMessage = personalized
+    ? 'View my professional profile on MuviDB — credits, showreels, availability & direct booking.'
+    : `View ${person?.name || 'this film professional'}'s verified profile on MuviDB.`;
+  const [shareMessage, setShareMessage] = useState(defaultShareMessage);
+  const [includeSpotlightMetrics, setIncludeSpotlightMetrics] = useState(true);
+  const [spotlightBlob, setSpotlightBlob] = useState(null);
+  const [spotlightPreviewUrl, setSpotlightPreviewUrl] = useState('');
+  const [spotlightModel, setSpotlightModel] = useState(null);
+  const [spotlightError, setSpotlightError] = useState(false);
   
   // PDF CV Customization State
   const [preset, setPreset] = useState('actor'); // 'actor' | 'director' | 'comprehensive'
@@ -63,7 +87,10 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState('');
 
   const baseUrl = useMemo(() => typeof window === 'undefined' ? 'https://muvidb.com' : window.location.origin, []);
-  const profileUrl = useMemo(() => `${baseUrl}/@${person.slug || person.handle || person.id}`, [baseUrl, person]);
+  const profileUrl = useMemo(() => {
+    const cleanHandle = person?.handle ? String(person.handle).replace(/^@+/, '').trim() : '';
+    return cleanHandle ? `${baseUrl}/@${cleanHandle}` : `${baseUrl}/people/${person?.slug || person?.id}`;
+  }, [baseUrl, person]);
 
   // Generate QR Code on mount
   useEffect(() => {
@@ -89,7 +116,17 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
     (async () => {
       try {
         const collaboratorCount = await getCollaboratorCount(person, credits);
-        const model = buildCareerPassportModel({ person, credits, stageCredits, collaboratorCount, baseUrl });
+        const model = buildCareerPassportModel({
+          person,
+          credits,
+          stageCredits,
+          channelVideos,
+          collaboratorCount,
+          audienceViewsOverride,
+          boxOfficeOverride,
+          shareMessage,
+          baseUrl,
+        });
         const generated = await generateCareerPassportJpeg(model);
         if (!active) return;
         objectUrl = URL.createObjectURL(generated);
@@ -104,7 +141,45 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [baseUrl, credits, person, stageCredits]);
+  }, [audienceViewsOverride, baseUrl, boxOfficeOverride, channelVideos, credits, person, stageCredits]);
+
+  // Generate Spotlight QR Share Card live (debounced when editing share message)
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    const timer = setTimeout(async () => {
+      try {
+        setSpotlightError(false);
+        const model = buildCareerPassportModel({
+          person,
+          credits,
+          stageCredits,
+          channelVideos,
+          audienceViewsOverride,
+          boxOfficeOverride,
+          shareMessage,
+          baseUrl,
+        });
+        if (!active) return;
+        setSpotlightModel(model);
+        const generated = await generateSpotlightShareCardJpeg(model, {
+          includeMetrics: includeSpotlightMetrics,
+        });
+        if (!active) return;
+        objectUrl = URL.createObjectURL(generated);
+        setSpotlightBlob(generated);
+        setSpotlightPreviewUrl(objectUrl);
+      } catch (err) {
+        console.error('Spotlight Share Card generation failed', err);
+        if (active) setSpotlightError(true);
+      }
+    }, 160);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [audienceViewsOverride, baseUrl, boxOfficeOverride, channelVideos, credits, includeSpotlightMetrics, person, shareMessage, stageCredits]);
 
   // Handle Preset Switching
   const handleApplyPreset = (p) => {
@@ -191,6 +266,63 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
     toast.success('Career Passport JPEG downloaded.');
   };
 
+  const handleShareSpotlight = async () => {
+    if (!spotlightBlob) return;
+    setSharing(true);
+    const filename = spotlightShareFilename(person);
+    const text = spotlightShareText(person, shareMessage, personalized);
+    const postCopy = `${text}\n\n${profileUrl}`;
+    const file = new File([spotlightBlob], filename, { type: 'image/jpeg' });
+    try {
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          title: `${person.name} — MuviDB Profile`,
+          text: postCopy,
+          files: [file],
+        });
+      } else {
+        downloadBlob(spotlightBlob, filename);
+        try { await navigator.clipboard.writeText(postCopy); } catch {}
+        toast.success('Spotlight image downloaded & share message copied — attach the image to your post!');
+      }
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') {
+        downloadBlob(spotlightBlob, filename);
+        try { await navigator.clipboard.writeText(postCopy); } catch {}
+        toast.success('Spotlight image downloaded & share message copied.');
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleDownloadSpotlight = () => {
+    if (!spotlightBlob) return;
+    downloadBlob(spotlightBlob, spotlightShareFilename(person));
+    toast.success('Spotlight Share Card downloaded!');
+  };
+
+  const handleSocialQuickLaunch = (platform) => {
+    const text = spotlightShareText(person, shareMessage, personalized);
+    const postCopy = `${text} ${profileUrl}`;
+    if (spotlightBlob) {
+      downloadBlob(spotlightBlob, spotlightShareFilename(person));
+    }
+    try { navigator.clipboard.writeText(postCopy); } catch {}
+    const encodedText = encodeURIComponent(postCopy);
+    const encodedUrl = encodeURIComponent(profileUrl);
+    const targets = {
+      whatsapp: `https://wa.me/?text=${encodedText}`,
+      x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodedUrl}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}&quote=${encodeURIComponent(text)}`,
+      linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`,
+    };
+    if (targets[platform]) {
+      window.open(targets[platform], '_blank', 'noopener,noreferrer');
+    }
+    toast.success('Image downloaded & post caption copied — attach it to your post!');
+  };
+
   return (
     <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/90 p-2 sm:p-4 backdrop-blur-md overflow-y-auto" role="dialog" aria-modal="true" aria-label="Career Export Studio">
       <div className="relative flex max-h-[96vh] w-full max-w-6xl flex-col overflow-hidden rounded-[24px] border border-white/10 bg-[#121214] shadow-2xl">
@@ -211,8 +343,19 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Tab Toggle: PDF CV vs Social Card */}
-            <div className="flex items-center rounded-xl bg-white/5 p-1 border border-white/10">
+            {/* Tab Toggle: Spotlight Share vs PDF CV vs Passport Card */}
+            <div className="flex flex-wrap items-center rounded-xl bg-white/5 p-1 border border-white/10">
+              <button
+                onClick={() => setActiveTab('spotlight')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  activeTab === 'spotlight'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Icon icon="solar:qr-code-bold" width="14" />
+                <span>Spotlight Share</span>
+              </button>
               <button
                 onClick={() => setActiveTab('pdf')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
@@ -233,7 +376,7 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
                 }`}
               >
                 <Icon icon="solar:gallery-wide-bold" width="14" />
-                <span>Social Card (JPEG)</span>
+                <span>Passport Card</span>
               </button>
             </div>
 
@@ -246,6 +389,176 @@ export default function CareerPassportModal({ person, credits = [], stageCredits
             </button>
           </div>
         </div>
+
+        {/* ────────────────────────────────────────────────────────────────── */}
+        {/* TAB 0: SPOTLIGHT QR SHARE CARD (Dark Editorial + QR + Post)        */}
+        {/* ────────────────────────────────────────────────────────────────── */}
+        {activeTab === 'spotlight' && (
+          <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0">
+            <div className="flex min-h-[380px] flex-1 items-center justify-center overflow-auto bg-[#080a0d] p-5 md:p-8">
+              {!spotlightPreviewUrl && !spotlightError && (
+                <div className="text-center">
+                  <Icon icon="solar:magic-stick-3-linear" width="42" className="mx-auto animate-pulse text-brand" />
+                  <p className="mt-4 text-sm font-black text-white">Designing your Spotlight Card…</p>
+                  <p className="mt-2 text-xs text-text-muted">Adding portrait, verified link &amp; scannable QR code.</p>
+                </div>
+              )}
+              {spotlightError && (
+                <div className="max-w-sm text-center">
+                  <Icon icon="solar:gallery-remove-linear" width="42" className="mx-auto text-brand" />
+                  <h2 className="mt-4 text-xl font-black text-white">Couldn’t render Spotlight Card</h2>
+                  <p className="mt-2 text-sm leading-6 text-text-muted">Please check the portrait photo and try again.</p>
+                </div>
+              )}
+              {spotlightPreviewUrl && (
+                <img
+                  src={spotlightPreviewUrl}
+                  alt={`${person.name} Spotlight Share Card`}
+                  className="max-h-[75vh] w-auto max-w-full rounded-xl shadow-2xl border border-white/10"
+                />
+              )}
+            </div>
+
+            <aside className="w-full shrink-0 border-t border-white/10 bg-zinc-950 p-5 sm:p-6 lg:w-[360px] lg:border-l lg:border-t-0 flex flex-col justify-between overflow-y-auto custom-scrollbar">
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-[.22em] text-brand">Share Spotlight Card</p>
+                  <h2 className="mt-1.5 text-xl font-black leading-tight text-white">Post your verified profile anywhere.</h2>
+                  <p className="mt-1.5 text-xs leading-5 text-zinc-400">
+                    4:5 graphic ready for Instagram, WhatsApp Status, X &amp; LinkedIn with a live scannable QR code to <span className="text-zinc-200 font-semibold">{spotlightModel?.displayUrl || profileUrl}</span>.
+                  </p>
+                </div>
+
+                {/* Preset & Custom Share Message */}
+                <div className="space-y-2 border-t border-white/10 pt-3.5">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                    Share Message on Card &amp; Post
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      'View my professional profile on MuviDB — credits, showreels, availability & direct booking.',
+                      'Open for Film, TV & Commercial Bookings — view my verified MuviDB profile.',
+                      'Check out my verified filmography & credits on MuviDB.',
+                    ].map((presetMsg, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setShareMessage(presetMsg)}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition ${
+                          shareMessage === presetMsg
+                            ? 'border-brand bg-brand/15 text-brand'
+                            : 'border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10'
+                        }`}
+                      >
+                        {i === 0 ? 'Pro Overview' : i === 1 ? 'Open for Booking' : 'Filmography'}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={3}
+                    maxLength={150}
+                    value={shareMessage}
+                    onChange={(e) => setShareMessage(e.target.value)}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 p-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-brand focus:outline-none"
+                    placeholder="View my professional profile on MuviDB..."
+                  />
+                </div>
+
+                {/* Conditional Metrics Notice & Toggle */}
+                {(spotlightModel?.audienceViews > 0 || spotlightModel?.boxOfficeTotal > 0) && (
+                  <label className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-zinc-200 cursor-pointer">
+                    <div>
+                      <span className="font-bold block">Show Impact Metrics on Card</span>
+                      <span className="text-[10px] text-zinc-400">
+                        {[
+                          spotlightModel.audienceViews > 0 && `${spotlightModel.audienceViews.toLocaleString()} views`,
+                          spotlightModel.boxOfficeTotal > 0 && `₦${spotlightModel.boxOfficeTotal.toLocaleString()} box office`,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={includeSpotlightMetrics}
+                      onChange={(e) => setIncludeSpotlightMetrics(e.target.checked)}
+                      className="rounded border-zinc-700 bg-zinc-800 text-brand focus:ring-brand"
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div className="space-y-2.5 pt-5 border-t border-white/10 mt-5">
+                <button
+                  type="button"
+                  disabled={!spotlightBlob || sharing}
+                  onClick={handleShareSpotlight}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-xs font-black text-white shadow-lg shadow-brand/20 hover:bg-brand/90 disabled:opacity-40"
+                >
+                  <Icon icon="solar:share-bold" width="18" />
+                  {sharing ? 'Opening share sheet…' : 'Share on Social (Image + Post)'}
+                </button>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!spotlightBlob}
+                    onClick={() => handleSocialQuickLaunch('whatsapp')}
+                    title="Share to WhatsApp"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-[11px] font-bold text-green-400 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Icon icon="mdi:whatsapp" width="16" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!spotlightBlob}
+                    onClick={() => handleSocialQuickLaunch('x')}
+                    title="Post on X"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-[11px] font-bold text-white hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Icon icon="ri:twitter-x-fill" width="15" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!spotlightBlob}
+                    onClick={() => handleSocialQuickLaunch('facebook')}
+                    title="Share to Facebook"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-[11px] font-bold text-blue-400 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Icon icon="mdi:facebook" width="16" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!spotlightBlob}
+                    onClick={() => handleSocialQuickLaunch('linkedin')}
+                    title="Share to LinkedIn"
+                    className="flex items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 py-2.5 text-[11px] font-bold text-sky-400 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Icon icon="mdi:linkedin" width="16" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!spotlightBlob}
+                    onClick={handleDownloadSpotlight}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2.5 text-xs font-bold text-white hover:border-brand hover:text-brand disabled:opacity-40"
+                  >
+                    <Icon icon="solar:download-minimalistic-linear" width="15" />
+                    Download JPEG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyProfileLink}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2.5 text-xs font-bold text-white hover:border-brand hover:text-brand"
+                  >
+                    <Icon icon="solar:copy-bold" width="14" />
+                    Copy Link
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        )}
 
         {/* ────────────────────────────────────────────────────────────────── */}
         {/* TAB 1: CUSTOMIZABLE PRINTABLE PDF CV & EPK                         */}

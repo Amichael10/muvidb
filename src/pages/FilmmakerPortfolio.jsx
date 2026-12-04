@@ -292,6 +292,11 @@ export default function FilmmakerPortfolio() {
   const [metricsInfoOpen, setMetricsInfoOpen] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [passportModalOpen, setPassportModalOpen] = useState(false);
+  const [passportInitialTab, setPassportInitialTab] = useState('spotlight');
+  const openExportStudio = (tab = 'spotlight') => {
+    setPassportInitialTab(tab);
+    setPassportModalOpen(true);
+  };
   const [howItWorksModalOpen, setHowItWorksModalOpen] = useState(false);
   const [showAllFilmography, setShowAllFilmography] = useState(false);
 
@@ -738,11 +743,21 @@ export default function FilmmakerPortfolio() {
     isAction: true,
   });
 
-  // Export CV
+  // Share Card & Export CV
+  overviewOfficialLinks.push({
+    key: 'spotlight_share',
+    title: 'Share Spotlight Card',
+    action: () => openExportStudio('spotlight'),
+    icon: 'solar:qr-code-bold',
+    iconColor: 'text-brand',
+    badgeBg: 'bg-brand/15',
+    isAction: true,
+  });
+
   overviewOfficialLinks.push({
     key: 'cv',
     title: 'Export CV',
-    action: () => setPassportModalOpen(true),
+    action: () => openExportStudio('pdf'),
     icon: 'solar:document-text-bold',
     iconColor: 'text-amber-400',
     badgeBg: 'bg-amber-500/15',
@@ -1480,23 +1495,32 @@ export default function FilmmakerPortfolio() {
         {portfolioViewTab === 'links' && (
           <div className="space-y-4 pt-1">
             {/* Direct Professional Inquiry & Actions */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setContactModalOpen(true)}
-                className="rounded-2xl bg-brand text-black font-black p-3.5 text-xs uppercase tracking-wider hover:brightness-110 transition flex items-center justify-center gap-2 shadow-lg shadow-brand/20 active:scale-95"
+                className="rounded-2xl bg-brand text-black font-black p-3.5 text-xs uppercase tracking-wider hover:brightness-110 transition flex items-center justify-center gap-1.5 shadow-lg shadow-brand/20 active:scale-95"
               >
-                <Icon icon="solar:letter-bold" width="16" />
-                <span>Work Inquiry</span>
+                <Icon icon="solar:letter-bold" width="15" />
+                <span>Inquire</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setPassportModalOpen(true)}
-                className="rounded-2xl border border-border bg-surface-2/60 hover:bg-surface-2 p-3.5 text-xs font-bold text-text-primary transition flex items-center justify-center gap-2 hover:border-brand/40 shadow-sm active:scale-95"
+                onClick={() => openExportStudio('spotlight')}
+                className="rounded-2xl border border-brand/40 bg-brand/15 hover:bg-brand hover:text-black p-3.5 text-xs font-bold text-brand transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
               >
-                <Icon icon="solar:document-text-bold" width="16" className="text-brand" />
-                <span>Export PDF CV</span>
+                <Icon icon="solar:qr-code-bold" width="15" />
+                <span>Share Card</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openExportStudio('pdf')}
+                className="rounded-2xl border border-border bg-surface-2/60 hover:bg-surface-2 p-3.5 text-xs font-bold text-text-primary transition flex items-center justify-center gap-1.5 hover:border-brand/40 shadow-sm active:scale-95"
+              >
+                <Icon icon="solar:document-text-bold" width="15" className="text-brand" />
+                <span>PDF CV</span>
               </button>
             </div>
 
@@ -1821,7 +1845,7 @@ export default function FilmmakerPortfolio() {
       {/* Customizable Career Passport & PDF Export Studio Modal */}
       {passportModalOpen && (
         <CareerPassportModal
-          person={{ ...person, claimed: true }}
+          person={{ ...person, handle: person?.handle || handle, claimed: true }}
           credits={allFilms.map((f) => ({
             id: f.id,
             role: f.roles?.[0] || 'Contributor',
@@ -1830,6 +1854,9 @@ export default function FilmmakerPortfolio() {
             films: f,
           }))}
           stageCredits={stageCredits}
+          audienceViewsOverride={computedMetrics?.totalViews || null}
+          boxOfficeOverride={((computedMetrics?.totalBoxOffice || 0) + (computedMetrics?.totalStageBoxOffice || 0)) || null}
+          initialTab={passportInitialTab}
           personalized
           onClose={() => setPassportModalOpen(false)}
         />

@@ -70,7 +70,17 @@ function clipText(value, max) {
   return `${clean.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
 }
 
-export function buildCareerPassportModel({ person = {}, credits = [], stageCredits = [], collaboratorCount = 0, baseUrl = 'https://muvidb.com' }) {
+export function buildCareerPassportModel({
+  person = {},
+  credits = [],
+  stageCredits = [],
+  channelVideos = [],
+  collaboratorCount = 0,
+  audienceViewsOverride = null,
+  boxOfficeOverride = null,
+  shareMessage = '',
+  baseUrl = 'https://muvidb.com',
+}) {
   const films = uniqueFilms(credits);
   const selectedCredits = [...films]
     .sort((a, b) => (Number(b.films?.year) || 0) - (Number(a.films?.year) || 0))
@@ -78,24 +88,58 @@ export function buildCareerPassportModel({ person = {}, credits = [], stageCredi
   const roles = [...new Set(credits.map((credit) => professionalRoleLabel(credit.role)).filter(Boolean))];
   if (!roles.length && person.known_for_department) roles.push(professionalRoleLabel(person.known_for_department));
   const slug = person.slug || person.id;
-  const profileUrl = `${String(baseUrl).replace(/\/$/, '')}/people/${slug}`;
+  const cleanHandle = person.handle ? String(person.handle).replace(/^@+/, '').trim() : '';
+  const pathPart = cleanHandle ? `/@${cleanHandle}` : `/people/${slug}`;
+  const cleanBase = String(baseUrl).replace(/\/$/, '');
+  const profileUrl = `${cleanBase}${pathPart}`;
+
+  const creditBoxOffice = films.reduce((sum, credit) => {
+    const f = credit.films || {};
+    const bo = Number(f.streaming_links?.box_office?.domestic || f.box_office_domestic || f.box_office_worldwide) || 0;
+    return sum + (Number.isFinite(bo) ? bo : 0);
+  }, 0);
+  const seenStage = new Set();
+  const stageBoxOffice = (stageCredits || []).reduce((sum, s) => {
+    const pid = s.plays?.id || s.play_id || s.id;
+    if (pid && seenStage.has(pid)) return sum;
+    if (pid) seenStage.add(pid);
+    const play = s.plays || s;
+    const bo = Number(play.box_office_domestic || 0);
+    return sum + (Number.isFinite(bo) ? bo : 0);
+  }, 0);
+  const computedBoxOffice = creditBoxOffice + stageBoxOffice;
+  const boxOfficeTotal = boxOfficeOverride != null ? Math.max(0, Number(boxOfficeOverride) || 0) : computedBoxOffice;
+
+  const creditViews = films.reduce((sum, credit) => sum + (Number(credit.films?.view_count) || 0), 0);
+  const videoViews = (channelVideos || []).reduce((sum, v) => sum + (Number(v.view_count) || 0), 0);
+  const statsViews = Number(person?.youtube_stats?.views) || 0;
+  const computedViews = Math.max(creditViews + videoViews, statsViews);
+  const audienceViews = audienceViewsOverride != null ? Math.max(0, Number(audienceViewsOverride) || 0) : computedViews;
+
   return {
     name: person.name || 'MuviDB Professional',
     role: roles.slice(0, 3).join(' · ') || 'Film Professional',
-    nationality: person.nationality || 'African',
+    rolesList: roles.slice(0, 3),
+    nationality: person.nationality || 'Nigerian',
     bio: clipText(person.bio || person.biography || `${person.name || 'This professional'} is part of Africa’s growing film community.`, 235),
+    shareMessage: clipText(
+      shareMessage || 'View my professional profile on MuviDB — credits, showreels, availability & direct booking.',
+      150,
+    ),
     photoUrl: sanitizeImageUrl(person.photo_url) || '/images/person-placeholder.png',
     claimed: Boolean(person.claimed_by || person.is_claimed || person.claimed),
     productions: films.length,
     credits: credits.length,
     collaborators: Math.max(0, Number(collaboratorCount) || 0),
+    audienceViews,
+    boxOfficeTotal,
     formats: detectFormats(credits, stageCredits),
     selectedCredits: selectedCredits.map((credit) => ({
       title: credit.films?.title || 'Untitled production',
       posterUrl: sanitizeImageUrl(credit.films?.poster_url) || '/images/film-placeholder.webp',
     })),
     profileUrl,
-    displayUrl: `muvidb.com/people/${slug}`,
+    displayUrl: `muvidb.com${pathPart}`,
     passportId: getCareerPassportId(person),
   };
 }
@@ -135,6 +179,13 @@ async function safeImage(src, fallback) {
           return await loadImage(direct);
         } catch {
           // ignore
+        }
+      }
+      if (/^https?:\/\//i.test(primary) && typeof window !== 'undefined') {
+        try {
+          return await loadImage(`/api/media?url=${encodeURIComponent(primary)}`);
+        } catch {
+          // ignore proxy error and use fallback
         }
       }
     }
@@ -382,4 +433,264 @@ export function careerPassportShareText(person, personalized = false) {
 export function careerPassportFilename(person = {}) {
   const safe = String(person.name || 'muvidb-professional').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return `${safe || 'muvidb-professional'}-career-passport.jpg`;
+}
+
+function formatCompactViews(num) {
+  const n = Number(num) || 0;
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.round(n));
+}
+
+function formatCompactMoney(num) {
+  const n = Number(num) || 0;
+  if (n >= 1_000_000_000) return `₦${(n / 1_000_000_000).toFixed(2)}B`;
+  if (n >= 1_000_000) return `₦${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `₦${(n / 1_000).toFixed(0)}K`;
+  return `₦${Math.round(n).toLocaleString()}`;
+}
+
+function drawCoverTop(ctx, image, x, y, width, height) {
+  if (!image) return;
+  const scale = Math.max(width / image.width, height / image.height);
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  const sourceX = (image.width - sourceWidth) / 2;
+  const sourceY = Math.min(image.height - sourceHeight, Math.max(0, (image.height - sourceHeight) * 0.08));
+  ctx.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, x, y, width, height);
+}
+
+/**
+ * Generates the dark 1080x1350 Spotlight Share Card with portrait, share message,
+ * optional Audience Views & Box Office pills (only when > 0), and scannable QR bar.
+ */
+export async function generateSpotlightShareCardJpeg(input, options = {}) {
+  if (typeof document === 'undefined') throw new Error('Spotlight Share Card can only be generated in a browser');
+  const model = input.profileUrl ? input : buildCareerPassportModel(input);
+  const includeMetrics = options.includeMetrics !== false;
+
+  await Promise.allSettled([
+    document.fonts?.load('800 94px Barlow'),
+    document.fonts?.load('600 28px Inter'),
+    document.fonts?.load('500 24px Georgia'),
+  ]);
+
+  const W = CAREER_PASSPORT_WIDTH;
+  const H = CAREER_PASSPORT_HEIGHT;
+  const BRAND = '#ff5a1f';
+  const DARK = '#080a0d';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  ctx.fillStyle = DARK;
+  ctx.fillRect(0, 0, W, H);
+
+  const [logoWhite, logoDark, portrait, qr] = await Promise.all([
+    safeImage('/images/MuviDB%20Brand/MuviDB%20Icon.png', '/images/logo.png'),
+    safeImage('/brand/icon-dark.svg', '/images/MuviDB%20Brand/MuviDB%20Icon.png'),
+    safeImage(model.photoUrl, '/images/person-placeholder.png'),
+    safeQrCode(model.profileUrl, { width: 260, margin: 1, errorCorrectionLevel: 'H', color: { dark: DARK, light: '#ffffff' } }),
+  ]);
+
+  // Full-bleed portrait focused on top/face
+  if (portrait) {
+    drawCoverTop(ctx, portrait, 0, 0, W, H);
+  } else {
+    const fallbackGrad = ctx.createRadialGradient(W * 0.65, H * 0.35, 60, W * 0.5, H * 0.5, 760);
+    fallbackGrad.addColorStop(0, '#22262e');
+    fallbackGrad.addColorStop(1, DARK);
+    ctx.fillStyle = fallbackGrad;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Side + bottom gradient vignettes matching spotlight-cover template
+  const sideGrad = ctx.createLinearGradient(0, 0, W * 0.62, 0);
+  sideGrad.addColorStop(0, 'rgba(8,10,13,0.88)');
+  sideGrad.addColorStop(0.45, 'rgba(8,10,13,0.52)');
+  sideGrad.addColorStop(1, 'rgba(8,10,13,0.03)');
+  ctx.fillStyle = sideGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  const bottomGrad = ctx.createLinearGradient(0, H * 0.42, 0, H);
+  bottomGrad.addColorStop(0, 'transparent');
+  bottomGrad.addColorStop(0.45, 'rgba(8,10,13,0.68)');
+  bottomGrad.addColorStop(1, 'rgba(8,10,13,0.98)');
+  ctx.fillStyle = bottomGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Top-left MuviDB branding lockup
+  if (logoWhite) ctx.drawImage(logoWhite, 66, 62, 52, 52);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 38px Inter, Barlow, sans-serif';
+  ctx.fillText('MuviDB', 130, 96);
+  ctx.fillStyle = '#d4d4d8';
+  ctx.font = '700 11px Inter, sans-serif';
+  ctx.letterSpacing = '2.5px';
+  ctx.fillText('EVERY FILM. EVERY CREDIT.', 131, 117);
+  ctx.letterSpacing = '0px';
+
+  // Top-right Series & Verified Badge
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 26px Barlow, Inter, sans-serif';
+  ctx.fillText('MuviDB Pro', 735, 86);
+  const badgeText = model.claimed ? 'VERIFIED PROFILE' : 'TALENT SPOTLIGHT';
+  ctx.font = '800 14px Inter, sans-serif';
+  const badgeWidth = ctx.measureText(badgeText).width + 26;
+  roundRect(ctx, 735, 102, badgeWidth, 30, 4, BRAND);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(badgeText, 748, 122);
+
+  // Left Editorial Roles + Rule + Share Message
+  const roleLines = (model.rolesList?.length ? model.rolesList : [model.role])
+    .map((r) => String(r).toUpperCase())
+    .slice(0, 3);
+  if (roleLines.length < 2) roleLines.push('PRO TALENT');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '500 25px Georgia, "Times New Roman", serif';
+  ctx.letterSpacing = '3px';
+  let copyY = 262;
+  roleLines.forEach((rLine) => {
+    ctx.fillText(rLine, 70, copyY);
+    copyY += 36;
+  });
+  ctx.letterSpacing = '0px';
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(70, copyY - 8, 58, 2.5);
+  copyY += 32;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.font = '500 24px Inter, sans-serif';
+  const msgLines = wrapText(ctx, model.shareMessage, 70, copyY, 315, 34, 4);
+  copyY += msgLines * 34 + 26;
+
+  // Conditional Audience Views & Box Office Metric Pills (ONLY when > 0!)
+  const metricPills = [];
+  if (includeMetrics && model.audienceViews > 0) {
+    metricPills.push({ label: 'AUDIENCE VIEWS', value: formatCompactViews(model.audienceViews) });
+  }
+  if (includeMetrics && model.boxOfficeTotal > 0) {
+    metricPills.push({ label: 'BOX OFFICE', value: formatCompactMoney(model.boxOfficeTotal) });
+  }
+  if (metricPills.length > 0) {
+    metricPills.forEach((pill) => {
+      roundRect(ctx, 70, copyY, 260, 66, 12, 'rgba(8,10,13,0.72)', 'rgba(255,255,255,0.22)', 1.2);
+      ctx.fillStyle = BRAND;
+      ctx.font = '800 24px Barlow, Inter, sans-serif';
+      ctx.fillText(pill.value, 88, copyY + 31);
+      ctx.fillStyle = '#d4d4d8';
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.letterSpacing = '1.8px';
+      ctx.fillText(pill.label, 88, copyY + 51);
+      ctx.letterSpacing = '0px';
+      copyY += 78;
+    });
+  }
+
+  // Huge bold Actor Name + Credits Line above the bottom QR bar
+  const creditsBanner = (model.selectedCredits?.map((c) => c.title).filter(Boolean).slice(0, 3).join('  •  ') || `${model.credits || 0} VERIFIED CREDITS  •  SHOWREEL`).toUpperCase();
+  ctx.fillStyle = '#ffffff';
+  const nameWords = String(model.name || 'MuviDB Talent').split(/\s+/).filter(Boolean);
+  let nameLine1 = model.name;
+  let nameLine2 = '';
+  if (nameWords.length >= 2 && model.name.length > 13) {
+    const splitIdx = Math.ceil(nameWords.length / 2);
+    nameLine1 = nameWords.slice(0, splitIdx).join(' ');
+    nameLine2 = nameWords.slice(splitIdx).join(' ');
+  }
+  const longestLine = nameLine2.length > nameLine1.length ? nameLine2 : nameLine1;
+  const nameSize = fitText(ctx, longestLine, 860, 92, 'Barlow, Inter, sans-serif', 800, 50);
+  ctx.font = `800 ${nameSize}px Barlow, Inter, sans-serif`;
+
+  const nameBottomY = 1002;
+  if (nameLine2) {
+    ctx.fillText(nameLine1, 66, nameBottomY - nameSize * 0.9);
+    ctx.fillText(nameLine2, 66, nameBottomY);
+  } else {
+    ctx.fillText(nameLine1, 66, nameBottomY);
+  }
+
+  ctx.fillStyle = BRAND;
+  ctx.font = '800 22px Barlow, Inter, sans-serif';
+  ctx.letterSpacing = '3.5px';
+  wrapText(ctx, creditsBanner, 66, nameBottomY + 40, 930, 30, 2);
+  ctx.letterSpacing = '0px';
+
+  // Bottom Frosted Glass QR & Link Bar
+  const barX = 56;
+  const barY = 1114;
+  const barW = W - 112;
+  const barH = 186;
+  roundRect(ctx, barX, barY, barW, barH, 16, 'rgba(5,7,10,0.84)', 'rgba(255,255,255,0.18)', 1.5);
+
+  // QR Box
+  const qrSize = 132;
+  const qrX = barX + 26;
+  const qrY = barY + (barH - qrSize) / 2;
+  roundRect(ctx, qrX, qrY, qrSize, qrSize, 10, '#ffffff');
+  if (qr) {
+    ctx.drawImage(qr, qrX + 7, qrY + 7, qrSize - 14, qrSize - 14);
+    if (logoDark) {
+      roundRect(ctx, qrX + qrSize / 2 - 14, qrY + qrSize / 2 - 14, 28, 28, 6, '#ffffff');
+      ctx.drawImage(logoDark, qrX + qrSize / 2 - 10, qrY + qrSize / 2 - 10, 20, 20);
+    }
+  }
+
+  // Vertical divider
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.fillRect(qrX + qrSize + 26, barY + 26, 1.5, barH - 52);
+
+  // Middle CTA + Orange URL Pill
+  const ctaX = qrX + qrSize + 52;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '500 27px Barlow, Inter, sans-serif';
+  ctx.fillText('View full profile', ctaX, barY + 58);
+  ctx.font = '800 29px Barlow, Inter, sans-serif';
+  ctx.fillText('on MuviDB', ctaX, barY + 92);
+
+  ctx.font = '800 17px Inter, sans-serif';
+  const clippedDisplayUrl = clipText(model.displayUrl, 40);
+  const pillW = Math.min(430, ctx.measureText(clippedDisplayUrl).width + 36);
+  roundRect(ctx, ctaX, barY + 112, pillW, 38, 19, BRAND);
+  ctx.fillStyle = '#101216';
+  ctx.fillText(clippedDisplayUrl, ctaX + 18, barY + 137);
+
+  // Right Meta Label
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(barX + barW - 76, barY + 62, 50, 2);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#e4e4e7';
+  ctx.font = '700 12px Inter, sans-serif';
+  ctx.letterSpacing = '2px';
+  const metaCountry = `${String(model.nationality || 'NIGERIAN').toUpperCase()} CINEMA`;
+  ctx.fillText(metaCountry, barX + barW - 26, barY + 94);
+  ctx.fillText('ACTORS · CREDITS · FILMS', barX + barW - 26, barY + 115);
+  ctx.fillText('CREW · MORE', barX + barW - 26, barY + 136);
+  ctx.textAlign = 'left';
+  ctx.letterSpacing = '0px';
+
+  return await new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Could not create Spotlight Share Card'))),
+      'image/jpeg',
+      0.94,
+    ),
+  );
+}
+
+export function spotlightShareText(person, customMessage = '', personalized = false) {
+  if (String(customMessage || '').trim()) return String(customMessage).trim();
+  return personalized
+    ? 'View my professional profile on MuviDB — credits, showreels & direct booking.'
+    : `View ${person?.name || 'this film professional'}'s verified profile on MuviDB.`;
+}
+
+export function spotlightShareFilename(person = {}) {
+  const safe = String(person.name || 'muvidb-professional').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${safe || 'muvidb-professional'}-spotlight-share.jpg`;
 }

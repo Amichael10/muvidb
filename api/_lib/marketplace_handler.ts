@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './supabase.js';
 import { getCorsHeaders } from './cors.js';
 import { checkRateLimit } from './rateLimit.js';
-import { createR2UploadUrl } from './r2.js';
+import { createR2UploadUrl, uploadToR2 } from './r2.js';
 import { enqueueCastingWhatsAppAlert } from './whatsapp_casting_alerts.js';
 
 type AuthContext = {
@@ -1271,12 +1271,52 @@ export async function handleMarketplace(req: VercelRequest, res: VercelResponse)
         const review = await addEquipmentReview(body, auth);
         return res.status(201).json({ ok: true, review });
       }
-      if (resource === 'equipment_upload_url') {
-        const fileName = String(body.fileName || 'gear.jpg').trim();
-        const mimeType = String(body.mimeType || 'image/jpeg').trim();
-        const key = `marketplace/equipment/${auth.userId}/${Date.now()}-${slugify(fileName.replace(/\.[^.]+$/, ''))}.${mimeType.split('/')[1] || 'jpg'}`;
+      if (resource === 'equipment_upload_url' || resource === 'casting_upload_url') {
+        const isCasting = resource === 'casting_upload_url';
+        const fileName = String(body.fileName || (isCasting ? 'poster.jpg' : 'gear.jpg')).trim();
+        const mimeType = String(body.mimeType || 'image/jpeg').trim().toLowerCase();
+        if (!/^image\/(jpeg|jpg|png|webp|gif|avif)$/.test(mimeType)) {
+          return res.status(400).json({ error: 'Only JPEG, PNG, WebP, GIF, or AVIF images are allowed.' });
+        }
+        const rawExt = mimeType.split('/')[1] || 'jpg';
+        const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+        const safeBase = slugify(fileName.replace(/\.[^.]+$/, '')) || (isCasting ? 'casting-poster' : 'gear');
+        const key = isCasting
+          ? `media/casting/${auth.userId}/${Date.now()}-${safeBase}.${ext}`
+          : `marketplace/equipment/${auth.userId}/${Date.now()}-${safeBase}.${ext}`;
         const signed = await createR2UploadUrl(key, mimeType);
         return res.status(200).json({ ok: true, ...signed });
+      }
+      if (resource === 'casting_upload') {
+        const fileName = String(body.fileName || 'casting-poster.webp').trim();
+        const mimeType = String(body.mimeType || 'image/webp').trim().toLowerCase();
+        const dataBase64 = String(body.dataBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
+        if (!/^image\/(jpeg|jpg|png|webp|gif|avif)$/.test(mimeType)) {
+          return res.status(400).json({ error: 'Only JPEG, PNG, WebP, GIF, or AVIF images are allowed.' });
+        }
+        if (!dataBase64) {
+          return res.status(400).json({ error: 'Missing image payload (dataBase64)' });
+        }
+        const buffer = Buffer.from(dataBase64, 'base64');
+        if (!buffer.length || buffer.length > 5 * 1024 * 1024) {
+          return res.status(400).json({ error: 'Image must be non-empty and under 5 MB.' });
+        }
+        const rawExt = mimeType.split('/')[1] || 'webp';
+        const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+        const safeBase = slugify(fileName.replace(/\.[^.]+$/, '')) || 'casting-poster';
+        const key = `media/casting/${auth.userId}/${Date.now()}-${safeBase}.${ext}`;
+        try {
+          const uploaded = await uploadToR2(key, buffer, mimeType);
+          return res.status(200).json({ ok: true, publicUrl: uploaded.url, key: uploaded.key });
+        } catch {
+          const storagePath = `casting/${auth.userId}/${Date.now()}-${safeBase}.${ext}`;
+          const { error: stErr } = await supabase.storage
+            .from('film-images')
+            .upload(storagePath, buffer, { contentType: mimeType, upsert: true });
+          if (stErr) throw stErr;
+          const publicUrl = supabase.storage.from('film-images').getPublicUrl(storagePath).data.publicUrl;
+          return res.status(200).json({ ok: true, publicUrl, key: storagePath });
+        }
       }
       return res.status(400).json({ error: `Unknown POST resource: ${resource}` });
     }

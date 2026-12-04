@@ -21,9 +21,23 @@ import { decryptThreadsToken } from './threads_oauth.js';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
+export interface DiscoveredMediaItem {
+  id: string;
+  mediaType: string;
+  imageUrl: string;
+  permalink: string | null;
+  caption: string | null;
+}
+
+export interface DiscoveredAccountMedia {
+  profile: DiscoveredProfile;
+  photos: DiscoveredMediaItem[];
+}
+
 export interface DiscoveredProfile {
   username: string;
   name: string;
+  biography?: string | null;
   followers?: number | null;
   profilePictureUrl?: string | null;
 }
@@ -111,7 +125,7 @@ export async function discoverInstagramProfile(handle: string): Promise<Discover
   const caller = await getInstagramCaller();
   if (!caller) return null;
 
-  const fields = `business_discovery.username(${handle})%7Busername,name,followers_count,profile_picture_url%7D`;
+  const fields = `business_discovery.username(${handle})%7Busername,name,biography,followers_count,profile_picture_url%7D`;
   const url = `${GRAPH}/${caller.igId}?fields=${fields}&access_token=${encodeURIComponent(caller.token)}`;
 
   try {
@@ -122,8 +136,53 @@ export async function discoverInstagramProfile(handle: string): Promise<Discover
     return {
       username: String(found.username || handle),
       name: String(found.name || '').trim(),
+      biography: found.biography ? String(found.biography).trim() : null,
       followers: found.followers_count ?? null,
       profilePictureUrl: found.profile_picture_url || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Fetch an Instagram Business/Creator account's profile and recent feed post images. */
+export async function fetchInstagramAccountMedia(handle: string, limit = 12): Promise<DiscoveredAccountMedia | null> {
+  const caller = await getInstagramCaller();
+  if (!caller) return null;
+
+  const cleanLimit = Math.min(20, Math.max(1, Number(limit) || 12));
+  const fields = `business_discovery.username(${handle})%7Busername,name,biography,followers_count,profile_picture_url,media.limit(${cleanLimit})%7Bid,media_type,media_url,thumbnail_url,permalink,caption%7D%7D`;
+  const url = `${GRAPH}/${caller.igId}?fields=${fields}&access_token=${encodeURIComponent(caller.token)}`;
+
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const body: any = await res.json().catch(() => ({}));
+    const found = body?.business_discovery;
+    if (!res.ok || !found) return null;
+
+    const photos: DiscoveredMediaItem[] = [];
+    for (const item of found?.media?.data || []) {
+      const mediaType = String(item?.media_type || 'IMAGE').toUpperCase();
+      const candidateUrl = mediaType === 'VIDEO' ? item?.thumbnail_url : item?.media_url;
+      if (!candidateUrl || /\.mp4(\?|$)/i.test(String(candidateUrl))) continue;
+      photos.push({
+        id: String(item.id || candidateUrl),
+        mediaType,
+        imageUrl: String(candidateUrl),
+        permalink: item?.permalink ? String(item.permalink) : null,
+        caption: item?.caption ? String(item.caption).trim().slice(0, 140) : null,
+      });
+    }
+
+    return {
+      profile: {
+        username: String(found.username || handle),
+        name: String(found.name || '').trim(),
+        biography: found.biography ? String(found.biography).trim() : null,
+        followers: found.followers_count ?? null,
+        profilePictureUrl: found.profile_picture_url || null,
+      },
+      photos,
     };
   } catch {
     return null;

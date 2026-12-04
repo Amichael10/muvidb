@@ -9,6 +9,7 @@ export default function AdminAutomation() {
   const [automationLoading, setAutomationLoading] = useState(false);
   const [imdbActorInput, setImdbActorInput] = useState('');
   const [imdbLoading, setImdbLoading] = useState(false);
+  const [imdbProgress, setImdbProgress] = useState(null);
 
   useEffect(() => {
     fetchAutomationJobs();
@@ -50,21 +51,82 @@ export default function AdminAutomation() {
   };
 
   const triggerImdbScrape = async () => {
-    if (!imdbActorInput.trim()) return toast.error('Enter an actor name');
+    if (!imdbActorInput.trim()) return toast.error('Enter an actor name or IMDb link');
     setImdbLoading(true);
-    toast(`Scraping IMDb for ${imdbActorInput}...`, { icon: '🎬' });
+    setImdbProgress({
+      actor: imdbActorInput.trim(),
+      processed: 0,
+      total: 0,
+      moviesAdded: 0,
+      moviesUpdated: 0,
+      creditsAdded: 0,
+      companiesLinked: 0,
+      awardsAdded: 0,
+      movies: [],
+      done: false,
+    });
+    toast(`Scraping IMDb profile & film pages for ${imdbActorInput}...`, { icon: '🎬' });
     try {
-      const res = await fetch('/api/scrape-imdb-actor', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({ actorName: imdbActorInput })
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `HTTP error ${res.status}`);
+      let offset = 0;
+      let personId = null;
+      let resolvedActorName = null;
+      let extractedFilms = null;
+      let totals = {
+        actor: imdbActorInput.trim(),
+        processed: 0,
+        total: 0,
+        moviesAdded: 0,
+        moviesUpdated: 0,
+        creditsAdded: 0,
+        companiesLinked: 0,
+        awardsAdded: 0,
+        movies: [],
+        done: false,
+      };
+
+      while (true) {
+        const res = await fetch('/api/scrape-imdb-actor', {
+          method: 'POST',
+          headers: await authHeaders(),
+          body: JSON.stringify({
+            actorName: imdbActorInput,
+            offset,
+            batchSize: 4,
+            ...(personId ? { personId } : {}),
+            ...(resolvedActorName ? { resolvedActorName } : {}),
+            ...(extractedFilms ? { extractedFilms } : {}),
+          }),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP error ${res.status}`);
+        }
+        const data = await res.json();
+        personId = data.personId || personId;
+        resolvedActorName = data.actor || resolvedActorName;
+        if (data.extractedFilms) extractedFilms = data.extractedFilms;
+
+        totals = {
+          actor: data.actor || totals.actor,
+          processed: Math.min(data.totalFilms || 0, (data.processedOffset || 0) + (data.processedCount || 0)),
+          total: data.totalFilms || totals.total,
+          moviesAdded: totals.moviesAdded + (data.moviesAdded || 0),
+          moviesUpdated: totals.moviesUpdated + (data.moviesUpdated || 0),
+          creditsAdded: totals.creditsAdded + (data.creditsAdded || 0),
+          companiesLinked: totals.companiesLinked + (data.companiesLinked || 0),
+          awardsAdded: totals.awardsAdded + (data.awardsAdded || 0),
+          movies: [...totals.movies, ...(data.movies || [])],
+          done: Boolean(data.done),
+        };
+        setImdbProgress(totals);
+
+        if (data.done || data.nextOffset == null) break;
+        offset = data.nextOffset;
       }
-      const data = await res.json();
-      toast.success(`Scraped ${data.actor}! Added ${data.moviesAdded} new movies.`);
+
+      toast.success(
+        `Scraped ${totals.actor}: ${totals.moviesAdded} added, ${totals.moviesUpdated} enriched, ${totals.creditsAdded} credits, ${totals.companiesLinked} companies.`,
+      );
       setImdbActorInput('');
     } catch (e) {
       toast.error(`Failed to scrape: ${e.message}`);
@@ -237,7 +299,7 @@ export default function AdminAutomation() {
              </div>
              <div>
                <h3 className="font-bold text-lg text-text-primary">IMDb Actor Scrape</h3>
-               <p className="text-xs text-text-muted">Instantly fetch an actor's bio and filmography from IMDb</p>
+               <p className="text-xs text-text-muted">Instantly fetch an actor&apos;s bio, filmography, synopses, posters, backdrops, full ensemble, runtimes, companies, awards &amp; release dates</p>
              </div>
           </div>
           
@@ -246,7 +308,7 @@ export default function AdminAutomation() {
               type="text" 
               value={imdbActorInput}
               onChange={(e) => setImdbActorInput(e.target.value)}
-              placeholder="e.g. Hubert Ogunde, Alade Aromire"
+              placeholder="e.g. https://www.imdb.com/name/nm... or Funke Akindele"
               className="flex-1 bg-bg border border-border rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:border-brand"
             />
             <button 
@@ -255,9 +317,36 @@ export default function AdminAutomation() {
               className="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-6 rounded-xl transition-colors disabled:opacity-50 flex items-center gap-2 whitespace-nowrap"
             >
               {imdbLoading ? <Icon icon="solar:spinner-bold" className="animate-spin" /> : <Icon icon="solar:magic-stick-3-bold" />}
-              {imdbLoading ? 'Scraping...' : 'Scrape Actor'}
+              {imdbLoading ? 'Enriching...' : 'Scrape Actor'}
             </button>
           </div>
+
+          {imdbProgress && (
+            <div className="mt-4 rounded-xl border border-border bg-bg p-4 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-text-primary">
+                  {imdbProgress.done ? `Finished: ${imdbProgress.actor}` : `Enriching ${imdbProgress.actor}...`}
+                </span>
+                <span className="text-text-muted">
+                  {imdbProgress.total
+                    ? `${imdbProgress.processed} / ${imdbProgress.total} films processed`
+                    : 'Reading actor page...'}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-3 text-[11px] text-text-secondary">
+                <span>Added: <strong className="text-text-primary">{imdbProgress.moviesAdded}</strong></span>
+                <span>Enriched: <strong className="text-text-primary">{imdbProgress.moviesUpdated}</strong></span>
+                <span>Ensemble Credits: <strong className="text-text-primary">{imdbProgress.creditsAdded}</strong></span>
+                <span>Companies: <strong className="text-text-primary">{imdbProgress.companiesLinked}</strong></span>
+                <span>Awards: <strong className="text-text-primary">{imdbProgress.awardsAdded}</strong></span>
+              </div>
+              {imdbProgress.movies.length > 0 && (
+                <p className="text-[11px] text-text-muted line-clamp-2">
+                  Films: {imdbProgress.movies.join(', ')}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

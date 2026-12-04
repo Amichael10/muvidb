@@ -2,18 +2,20 @@
  * Instagram DM Automated Outreach Worker
  *
  * Safely executes targeted Instagram direct message outreach to emerging filmmakers,
- * crew, and actors with humanized keystrokes and strict safety intervals.
+ * crew, and actors with humanized keystrokes, strict safety intervals, and automatic
+ * 4:5 QR Spotlight Share Card graphic attachment.
  *
  * Usage:
  *   npx tsx scripts/instagram_outreach_worker.ts
  *   npx tsx scripts/instagram_outreach_worker.ts --limit 10
- *   npx tsx scripts/instagram_outreach_worker.ts --dry-run
+ *   npx tsx scripts/instagram_outreach_worker.ts --person "bimbo-ademoye"
+ *   npx tsx scripts/instagram_outreach_worker.ts --person "@lateefadedimeji" --dry-run
+ *   npx tsx scripts/instagram_outreach_worker.ts --no-spotlight
  */
 import dns from 'dns';
 dns.setDefaultResultOrder('ipv4first');
 
 import fs from 'fs';
-import path from 'path';
 import { chromium } from 'playwright-extra';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 import dotenv from 'dotenv';
@@ -21,6 +23,7 @@ import { supabase as serviceSupabase } from './lib/db.js';
 import { getSessionPath, isSessionSaved, OUTREACH_IG_HANDLE } from './lib/ig_session_manager.js';
 import { sendTelegramMessage } from '../api/_lib/telegram.js';
 import { extractInstagramHandle } from '../api/_lib/outreach_generator.js';
+import { renderSpotlightCardToFile } from './lib/render_spotlight_card.js';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -28,10 +31,14 @@ dotenv.config();
 chromium.use(stealthPlugin());
 
 const MAX_SAFE_BATCH_LIMIT = 50;
+const SPOTLIGHT_OPT_OUT_TAG = '[no_spotlight]';
 
 interface WorkerArgs {
   limit: number;
   dryRun: boolean;
+  personTarget: string | null;
+  messageOverride: string | null;
+  noSpotlight: boolean;
   minDelaySec: number;
   maxDelaySec: number;
 }
@@ -40,21 +47,36 @@ function parseArgs(): WorkerArgs {
   const args = process.argv.slice(2);
   let limit = 25;
   let dryRun = false;
-  let minDelaySec = 45;
-  let maxDelaySec = 105;
+  let personTarget: string | null = null;
+  let messageOverride: string | null = null;
+  let noSpotlight = false;
+  const minDelaySec = 45;
+  const maxDelaySec = 105;
 
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--dry-run') dryRun = true;
-    if (args[i] === '--limit' && args[i + 1]) {
+    const arg = args[i];
+    if (arg === '--dry-run') dryRun = true;
+    else if (arg === '--no-spotlight') noSpotlight = true;
+    else if ((arg === '--limit') && args[i + 1]) {
       limit = parseInt(args[i + 1], 10) || 25;
       i++;
-    } else if (args[i].startsWith('--limit=')) {
-      limit = parseInt(args[i].split('=')[1], 10) || 25;
+    } else if (arg.startsWith('--limit=')) {
+      limit = parseInt(arg.split('=')[1], 10) || 25;
+    } else if ((arg === '--person' || arg === '--handle') && args[i + 1]) {
+      personTarget = args[i + 1].trim();
+      i++;
+    } else if (arg.startsWith('--person=') || arg.startsWith('--handle=')) {
+      personTarget = arg.split('=').slice(1).join('=').trim();
+    } else if (arg === '--message' && args[i + 1]) {
+      messageOverride = args[i + 1];
+      i++;
+    } else if (arg.startsWith('--message=')) {
+      messageOverride = arg.split('=').slice(1).join('=');
     }
   }
 
   limit = Math.max(1, Math.min(MAX_SAFE_BATCH_LIMIT, limit));
-  return { limit, dryRun, minDelaySec, maxDelaySec };
+  return { limit, dryRun, personTarget, messageOverride, noSpotlight, minDelaySec, maxDelaySec };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -65,13 +87,135 @@ function randomBetween(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+function defaultOutreachPitch(person: { name?: string | null; slug?: string | null; id: string }): string {
+  const name = person.name || 'there';
+  const slug = person.slug || person.id;
+  const claimUrl = `https://muvidb.com/claim?person=${encodeURIComponent(slug)}`;
+  return `Good day, ${name},\n\nWarm greetings from MuviDB.\n\nWe are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.\n\nWe have created a professional profile for you on MuviDB, bringing together your filmography and credits — along with the Spotlight Share Card attached here.\n\nYou can access and claim your profile here:\n\n${claimUrl}\n\nThank you for your time. We look forward to welcoming you to MuviDB.\n\nWarm regards,\nTeam MuviDB\nhttps://muvidb.com`;
+}
+
+async function resolveTargetQueue(args: WorkerArgs) {
+  if (!args.personTarget) {
+    const { data, error } = await serviceSupabase
+      .from('artist_outreach')
+      .select(`
+        id,
+        person_id,
+        status,
+        last_message,
+        notes,
+        people:person_id (
+          id,
+          name,
+          slug,
+          instagram_url,
+          known_for_department
+        )
+      `)
+      .eq('status', 'queued')
+      .limit(args.limit);
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  const target = args.personTarget.trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target);
+  const cleanHandle = target.replace(/^@+/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').split(/[/?#]/)[0];
+
+  let person: any = null;
+  if (isUuid) {
+    const { data } = await serviceSupabase
+      .from('people')
+      .select('id, name, slug, instagram_url, known_for_department')
+      .eq('id', target)
+      .maybeSingle();
+    person = data;
+  }
+  if (!person) {
+    const { data } = await serviceSupabase
+      .from('people')
+      .select('id, name, slug, instagram_url, known_for_department')
+      .eq('slug', target)
+      .maybeSingle();
+    person = data;
+  }
+  if (!person && cleanHandle) {
+    const { data } = await serviceSupabase
+      .from('people')
+      .select('id, name, slug, instagram_url, known_for_department')
+      .ilike('instagram_url', `%${cleanHandle}%`)
+      .limit(1)
+      .maybeSingle();
+    person = data;
+  }
+  if (!person) {
+    const { data } = await serviceSupabase
+      .from('people')
+      .select('id, name, slug, instagram_url, known_for_department')
+      .ilike('name', `%${target}%`)
+      .limit(1)
+      .maybeSingle();
+    person = data;
+  }
+
+  if (!person) {
+    throw new Error(`Artist "${args.personTarget}" was not found by id, slug, Instagram handle, or name.`);
+  }
+
+  const { data: outreachRow } = await serviceSupabase
+    .from('artist_outreach')
+    .select('id, person_id, status, last_message, notes')
+    .eq('person_id', person.id)
+    .maybeSingle();
+
+  const resolvedMessage =
+    (args.messageOverride && args.messageOverride.trim()) ||
+    outreachRow?.last_message ||
+    defaultOutreachPitch(person);
+
+  let rowId = outreachRow?.id || null;
+  if (!args.dryRun && !rowId) {
+    const { data: inserted } = await serviceSupabase
+      .from('artist_outreach')
+      .upsert(
+        {
+          person_id: person.id,
+          status: 'queued',
+          last_message: resolvedMessage,
+          notes: 'Instant Send CLI target',
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'person_id' },
+      )
+      .select('id')
+      .single();
+    rowId = inserted?.id || null;
+  }
+
+  return [
+    {
+      id: rowId,
+      person_id: person.id,
+      status: outreachRow?.status || 'queued',
+      last_message: resolvedMessage,
+      notes: outreachRow?.notes || '',
+      people: person,
+    },
+  ];
+}
+
 async function typeHumanLike(page: any, input: any, text: string) {
   await input.focus();
   for (const char of text) {
-    await page.keyboard.type(char, { delay: randomBetween(35, 95) });
+    if (char === '\r') continue;
     if (char === '\n') {
-      await page.waitForTimeout(randomBetween(120, 250));
+      // Shift+Enter inserts a newline inside Instagram Web DM instead of submitting mid-pitch
+      await page.keyboard.press('Shift+Enter');
+      await page.waitForTimeout(randomBetween(110, 230));
+      continue;
     }
+    await page.keyboard.type(char, { delay: randomBetween(35, 95) });
   }
 }
 
@@ -110,15 +254,46 @@ async function findMessageInput(page: any) {
   return input;
 }
 
+async function attachAndSendSpotlightCard(page: any, cardPath: string): Promise<boolean> {
+  if (!cardPath || !fs.existsSync(cardPath)) return false;
+
+  const fileInput = page.locator('input[type="file"][accept*="image"], input[type="file"]').last();
+  const count = await fileInput.count().catch(() => 0);
+  if (!count) {
+    console.warn('⚠️ Instagram DM file input not found; continuing with text pitch only.');
+    return false;
+  }
+
+  console.log(`🖼️ Attaching 4:5 Spotlight Share Card (${cardPath})...`);
+  await fileInput.setInputFiles(cardPath);
+  await page.waitForTimeout(randomBetween(2200, 3200));
+
+  const sendBtn = page
+    .locator('div[role="button"]:has-text("Send"), button:has-text("Send")')
+    .filter({ visible: true })
+    .last();
+
+  if (await sendBtn.isVisible().catch(() => false)) {
+    await sendBtn.click();
+  } else {
+    await page.keyboard.press('Enter');
+  }
+
+  await page.waitForTimeout(randomBetween(2200, 3200));
+  return true;
+}
+
 async function runWorker() {
-  const { limit, dryRun, minDelaySec, maxDelaySec } = parseArgs();
+  const args = parseArgs();
+  const { limit, dryRun, minDelaySec, maxDelaySec } = args;
 
   console.log('========================================================');
   console.log(`🚀 MUVIDB INSTAGRAM OUTREACH WORKER (@${OUTREACH_IG_HANDLE})`);
   console.log('========================================================');
   console.log(`Mode: ${dryRun ? '🔍 DRY RUN (Simulating only)' : '⚡ LIVE SENDER'}`);
+  console.log(`Target: ${args.personTarget ? `Instant Single (${args.personTarget})` : `Batch Queue (limit ${limit})`}`);
+  console.log(`Spotlight Graphic Attachment: ${args.noSpotlight ? 'OFF (--no-spotlight)' : 'ON (4:5 QR Card)'}`);
   console.log(`Sender Account: @${OUTREACH_IG_HANDLE}`);
-  console.log(`Batch Limit: ${limit} (safe cap ${MAX_SAFE_BATCH_LIMIT}/run, recommended 20-40/day)`);
   console.log(`Delay Range: ${minDelaySec}s - ${maxDelaySec}s between DMs`);
   console.log('--------------------------------------------------------');
 
@@ -129,43 +304,24 @@ async function runWorker() {
     process.exit(1);
   }
 
-  // 1. Fetch queued outreach items
-  const { data: queue, error: fetchErr } = await serviceSupabase
-    .from('artist_outreach')
-    .select(`
-      id,
-      person_id,
-      status,
-      last_message,
-      notes,
-      people:person_id (
-        id,
-        name,
-        slug,
-        instagram_url,
-        known_for_department
-      )
-    `)
-    .eq('status', 'queued')
-    .limit(limit);
-
-  if (fetchErr) {
-    if (fetchErr.code === '42501' || fetchErr.message?.includes('permission denied')) {
-      console.error('❌ Supabase Permission Denied: CLI scripts require SUPABASE_SERVICE_ROLE_KEY in .env.local to query artist_outreach.');
-      console.error('👉 Please ensure SUPABASE_SERVICE_ROLE_KEY is set in your .env.local file.');
+  let queue: any[] = [];
+  try {
+    queue = await resolveTargetQueue(args);
+  } catch (fetchErr: any) {
+    if (fetchErr?.code === '42501' || fetchErr?.message?.includes('permission denied')) {
+      console.error('❌ Supabase Permission Denied: CLI scripts require SUPABASE_SERVICE_ROLE_KEY in .env.local.');
     } else {
-      console.error('❌ Error fetching queued candidates:', fetchErr);
+      console.error('❌ Error resolving outreach targets:', fetchErr?.message || fetchErr);
     }
     process.exit(1);
   }
 
   if (!queue || queue.length === 0) {
     console.log('ℹ️ No items currently queued for outreach.');
-    console.log('Generate candidates in the Admin Outreach Studio or run a batch generation.');
     return;
   }
 
-  console.log(`📋 Loaded ${queue.length} queued recipient(s).`);
+  console.log(`📋 Loaded ${queue.length} recipient(s).`);
 
   let sentCount = 0;
   let failCount = 0;
@@ -173,10 +329,12 @@ async function runWorker() {
   const processedNames: string[] = [];
 
   let browser: any = null;
+  let context: any = null;
   let page: any = null;
 
   try {
-    if (!dryRun) {
+    const needBrowserForDryRunCard = dryRun && Boolean(args.personTarget) && !args.noSpotlight;
+    if (!dryRun || needBrowserForDryRunCard) {
       console.log('🌐 Launching stealth browser context...');
       browser = await chromium.launch({
         headless: true,
@@ -187,20 +345,22 @@ async function runWorker() {
         ],
       });
 
-      const context = await browser.newContext({
-        storageState: sessionPath,
-        viewport: { width: 1280, height: 800 },
-      });
+      context = await browser.newContext(
+        dryRun
+          ? { viewport: { width: 1280, height: 800 } }
+          : { storageState: sessionPath, viewport: { width: 1280, height: 800 } },
+      );
 
-      page = await context.newPage();
-      await page.goto('https://www.instagram.com/', { waitUntil: 'commit', timeout: 15000 }).catch(() => {});
-      await page.waitForSelector('main, header, div[role="main"]', { timeout: 10000 }).catch(() => {});
-      await page.waitForTimeout(3000);
+      if (!dryRun) {
+        page = await context.newPage();
+        await page.goto('https://www.instagram.com/', { waitUntil: 'commit', timeout: 15000 }).catch(() => {});
+        await page.waitForSelector('main, header, div[role="main"]', { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(3000);
 
-      // Verify we are logged in
-      const currentUrl = page.url();
-      if (currentUrl.includes('/accounts/login/')) {
-        throw new Error('Session expired or invalidated. Please run `npm run ig:login` again.');
+        const currentUrl = page.url();
+        if (currentUrl.includes('/accounts/login/')) {
+          throw new Error('Session expired or invalidated. Please run `npm run ig:login` again.');
+        }
       }
     }
 
@@ -210,16 +370,16 @@ async function runWorker() {
       const personName = person?.name || 'Unknown';
       const igUrl = person?.instagram_url || '';
       const messageText = item.last_message;
+      const shouldAttachSpotlight = !args.noSpotlight && !String(item.notes || '').includes(SPOTLIGHT_OPT_OUT_TAG);
 
-      // Extract handle
       const rawHandle = extractInstagramHandle(igUrl);
       const handle = rawHandle.replace(/^@/, '').trim();
       console.log(`\n--------------------------------------------------------`);
-      console.log(`[${i + 1}/${queue.length}] Processing: ${personName} (@${handle})`);
+      console.log(`[${i + 1}/${queue.length}] Processing: ${personName} (@${handle || 'missing'})`);
 
       if (!handle || !messageText) {
         console.warn(`⚠️ Missing handle or pitch text for ${personName}, skipping.`);
-        if (!dryRun) {
+        if (!dryRun && item.id) {
           await serviceSupabase
             .from('artist_outreach')
             .update({ status: 'skipped', notes: 'Missing handle or message text' })
@@ -229,8 +389,19 @@ async function runWorker() {
         continue;
       }
 
+      let spotlightPath: string | null = null;
+      if (shouldAttachSpotlight && context) {
+        try {
+          spotlightPath = await renderSpotlightCardToFile(context, person.id);
+          console.log(`🎨 Rendered 4:5 Spotlight Card: ${spotlightPath}`);
+        } catch (cardErr: any) {
+          console.warn(`⚠️ Failed to render Spotlight Card for ${personName}:`, cardErr?.message || cardErr);
+        }
+      }
+
       if (dryRun) {
         console.log(`📝 [SIMULATION] Target: https://www.instagram.com/${handle}/`);
+        console.log(`🖼️ Spotlight Attachment: ${shouldAttachSpotlight ? (spotlightPath || 'Enabled (rendered on send)') : 'Disabled'}`);
         console.log(`💬 Message Preview:\n${messageText}`);
         sentCount++;
         processedNames.push(personName);
@@ -243,65 +414,64 @@ async function runWorker() {
         await page.waitForSelector('body', { state: 'visible', timeout: 10000 });
         await page.waitForTimeout(randomBetween(2500, 4500));
 
-        // Check if user not found or unavailable
         const pageContent = await page.content();
         if (
           pageContent.includes("Sorry, this page isn't available") ||
-          pageContent.includes("The link you followed may be broken")
+          pageContent.includes('The link you followed may be broken')
         ) {
           console.warn(`⚠️ Profile for @${handle} is unavailable or private/suspended.`);
-          await serviceSupabase
-            .from('artist_outreach')
-            .update({ status: 'skipped', notes: 'IG Profile unavailable/broken' })
-            .eq('id', item.id);
+          if (item.id) {
+            await serviceSupabase
+              .from('artist_outreach')
+              .update({ status: 'skipped', notes: 'IG Profile unavailable/broken' })
+              .eq('id', item.id);
+          }
           skipCount++;
           continue;
         }
 
-        // Look for "Message" button
-        // Instagram uses button with text "Message" or role button with "Message"
         const messageBtn = await findExactMessageButton(page);
-
         if (!messageBtn) {
-          // Direct navigation to direct message if button isn't visible
-          console.log('ℹ️ Message button not immediately visible, checking direct fallback...');
-          // Check for options button or private profile
           const isPrivate = pageContent.includes('This account is private');
           if (isPrivate) {
-            console.log('🔒 Account is private. Attempting follow/message interaction.');
+            console.log('🔒 Account is private. No direct Message button.');
           }
-        }
-
-        if (messageBtn) {
-          await messageBtn.click();
-          await Promise.race([
-            page.waitForURL(/\/direct\//, { timeout: 20000 }),
-            page.locator('[contenteditable="true"][role="textbox"], textarea[placeholder*="Message" i]')
-              .first()
-              .waitFor({ state: 'visible', timeout: 20000 }),
-          ]).catch(() => {});
-          await page.waitForTimeout(randomBetween(1500, 2500));
-        } else {
-          // Fallback direct URL format: https://www.instagram.com/direct/t/ (needs profile ID)
           console.warn(`⚠️ Could not find Message button for @${handle}.`);
-          await serviceSupabase
-            .from('artist_outreach')
-            .update({ status: 'skipped', notes: 'No message button on profile' })
-            .eq('id', item.id);
+          if (item.id) {
+            await serviceSupabase
+              .from('artist_outreach')
+              .update({ status: 'skipped', notes: 'No message button on profile' })
+              .eq('id', item.id);
+          }
           skipCount++;
           continue;
         }
 
-        // Check for "Not Now" on notifications dialog if it appears
+        await messageBtn.click();
+        await Promise.race([
+          page.waitForURL(/\/direct\//, { timeout: 20000 }),
+          page.locator('[contenteditable="true"][role="textbox"], textarea[placeholder*="Message" i]')
+            .first()
+            .waitFor({ state: 'visible', timeout: 20000 }),
+        ]).catch(() => {});
+        await page.waitForTimeout(randomBetween(1500, 2500));
+
         const notNowBtn = await page.$('button:has-text("Not Now")');
         if (notNowBtn) {
           await notNowBtn.click();
           await page.waitForTimeout(1000);
         }
 
-        // Locate DM message input box
-        const inputElem = await findMessageInput(page).catch(() => null);
+        // Send Spotlight 4:5 Graphic first so it sits cleanly above the text pitch
+        let imageSent = false;
+        if (spotlightPath) {
+          imageSent = await attachAndSendSpotlightCard(page, spotlightPath).catch((err) => {
+            console.warn('⚠️ Spotlight image send failed, continuing with text:', err?.message || err);
+            return false;
+          });
+        }
 
+        const inputElem = await findMessageInput(page).catch(() => null);
         if (!inputElem) {
           throw new Error(`Message button did not open a DM composer (URL: ${page.url()})`);
         }
@@ -310,12 +480,10 @@ async function runWorker() {
         await typeHumanLike(page, inputElem, messageText);
         await page.waitForTimeout(randomBetween(1000, 2000));
 
-        // Hit Enter or click Send
         console.log('📤 Sending DM...');
         await page.keyboard.press('Enter');
         await page.waitForTimeout(randomBetween(2500, 4000));
 
-        // Check for Action Block alerts
         const afterSendContent = await page.content();
         if (
           afterSendContent.includes('Action Blocked') ||
@@ -323,29 +491,31 @@ async function runWorker() {
           afterSendContent.includes('suspicious activity')
         ) {
           console.error('🚨 INSTAGRAM ACTION BLOCK DETECTED! HALTING WORKER TO PROTECT ACCOUNT.');
-          await serviceSupabase
-            .from('artist_outreach')
-            .update({ status: 'queued', notes: 'Halted: Action Block Detected' })
-            .eq('id', item.id);
+          if (item.id) {
+            await serviceSupabase
+              .from('artist_outreach')
+              .update({ status: 'queued', notes: 'Halted: Action Block Detected' })
+              .eq('id', item.id);
+          }
           failCount++;
           break;
         }
 
-        // Update DB status to 'sent'
-        await serviceSupabase
-          .from('artist_outreach')
-          .update({
-            status: 'sent',
-            contacted_at: new Date().toISOString(),
-            notes: `Sent via @${OUTREACH_IG_HANDLE} to @${handle}`,
-          })
-          .eq('id', item.id);
+        if (item.id) {
+          await serviceSupabase
+            .from('artist_outreach')
+            .update({
+              status: 'sent',
+              contacted_at: new Date().toISOString(),
+              notes: `Sent via @${OUTREACH_IG_HANDLE} to @${handle}${imageSent ? ' (+ Spotlight 4:5 card)' : ''}`,
+            })
+            .eq('id', item.id);
+        }
 
         sentCount++;
         processedNames.push(personName);
-        console.log(`✅ DM sent successfully to ${personName} (@${handle})!`);
+        console.log(`✅ DM${imageSent ? ' + Spotlight Card' : ''} sent successfully to ${personName} (@${handle})!`);
 
-        // Randomized human pause before next message
         if (i < queue.length - 1) {
           const delaySec = randomBetween(minDelaySec, maxDelaySec);
           console.log(`⏳ Cooling down for ${delaySec}s before next contact...`);
@@ -353,13 +523,15 @@ async function runWorker() {
         }
       } catch (itemErr: any) {
         console.error(`❌ Failed to send DM to ${personName}:`, itemErr?.message || itemErr);
-        await serviceSupabase
-          .from('artist_outreach')
-          .update({
-            status: 'queued',
-            notes: `Send error: ${itemErr?.message || 'Unknown'}`,
-          })
-          .eq('id', item.id);
+        if (item.id) {
+          await serviceSupabase
+            .from('artist_outreach')
+            .update({
+              status: 'queued',
+              notes: `Send error: ${itemErr?.message || 'Unknown'}`,
+            })
+            .eq('id', item.id);
+        }
         failCount++;
       }
     }
@@ -369,7 +541,6 @@ async function runWorker() {
     }
   }
 
-  // Summary & Telegram notification
   const summary = `📊 *Instagram Outreach Batch Completed*
 • Mode: ${dryRun ? 'Dry Run' : 'Live'}
 • Sent: ${sentCount}

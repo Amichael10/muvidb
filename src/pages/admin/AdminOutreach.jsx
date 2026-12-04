@@ -5,15 +5,24 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
 import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
+import InstantOutreachPanel from '../../components/admin/InstantOutreachPanel';
 import {
   DEFAULT_OUTREACH_TEMPLATE,
   OUTREACH_STATUSES,
+  applySpotlightNoteFlag,
+  copySpotlightBlobToClipboard,
+  fetchPersonSpotlightInputs,
   fillOutreachTemplate,
   instagramDmUrl,
   instagramProfileUrl,
+  isSpotlightAttached,
   parseInstagramHandle,
-  personProfileUrl,
 } from '../../lib/outreach';
+import {
+  buildCareerPassportModel,
+  generateSpotlightShareCardJpeg,
+  spotlightShareFilename,
+} from '../../lib/careerPassport';
 
 const TEMPLATE_KEY = 'muvidb_outreach_template_v3';
 const PAGE_SIZE = 40;
@@ -49,6 +58,13 @@ export default function AdminOutreach() {
   const [activeEditPerson, setActiveEditPerson] = useState(null);
   const [editingMessage, setEditingMessage] = useState('');
   const [editingNotes, setEditingNotes] = useState('');
+  const [editingAttachSpotlight, setEditingAttachSpotlight] = useState(true);
+  const [modalCardBlob, setModalCardBlob] = useState(null);
+  const [modalCardUrl, setModalCardUrl] = useState('');
+  const [modalCardLoading, setModalCardLoading] = useState(false);
+
+  // Instant Send target passed from queue row
+  const [instantSendPerson, setInstantSendPerson] = useState(null);
 
   // Manual Search & Add Actor Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -231,7 +247,8 @@ export default function AdminOutreach() {
         queryParams.set('craft', craftFilter);
       }
 
-      const res = await fetch(`/api/data?${queryParams.toString()}`);
+      const headers = await authHeaders();
+      const res = await fetch(`/api/data?${queryParams.toString()}`, { headers });
       const data = await res.json();
 
       if (!res.ok || !data.ok) {
@@ -387,20 +404,54 @@ export default function AdminOutreach() {
     }
   };
 
-  const openEditor = (person) => {
+  const openEditor = async (person) => {
     setActiveEditPerson(person);
     const existingMsg = person.outreach?.last_message || fillOutreachTemplate(template, person);
     setEditingMessage(existingMsg);
     setEditingNotes(person.outreach?.notes || '');
+    setEditingAttachSpotlight(isSpotlightAttached(person.outreach?.notes));
+    setModalCardBlob(null);
+    setModalCardUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    setModalCardLoading(true);
+    try {
+      const inputs = await fetchPersonSpotlightInputs(supabase, person);
+      const model = buildCareerPassportModel({
+        person: inputs.person,
+        credits: inputs.credits,
+        stageCredits: inputs.stageCredits,
+        shareMessage: 'View my professional profile on MuviDB — credits, showreels & direct booking.',
+        baseUrl: 'https://muvidb.com',
+      });
+      const blob = await generateSpotlightShareCardJpeg(model, { includeMetrics: true });
+      const nextUrl = URL.createObjectURL(blob);
+      setModalCardBlob(blob);
+      setModalCardUrl(nextUrl);
+    } catch (err) {
+      console.error('Failed to render modal Spotlight card:', err);
+    } finally {
+      setModalCardLoading(false);
+    }
+  };
+
+  const closeEditor = () => {
+    setActiveEditPerson(null);
+    setModalCardBlob(null);
+    setModalCardUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
   };
 
   const saveEditedPitch = async () => {
     if (!activeEditPerson) return;
     await upsertStatus(activeEditPerson, activeEditPerson.status === 'pending' ? 'queued' : activeEditPerson.status, {
       last_message: editingMessage,
-      notes: editingNotes,
+      notes: applySpotlightNoteFlag(editingNotes, editingAttachSpotlight),
     });
-    setActiveEditPerson(null);
+    closeEditor();
   };
 
   const copyMessage = async (person, { markQueued = true } = {}) => {
@@ -588,7 +639,7 @@ export default function AdminOutreach() {
             </span>
           </div>
           <p className="text-xs text-text-muted max-w-2xl">
-            Dispatches queued pitches via <strong>{accountStatus?.outreachHandle || '@muvidb_'}</strong> at human typing speed (35–95ms/char) with 45–105s random cooldowns. Safe batch size: <strong>25 per run</strong> (cap 50; recommended <strong>20–40 DMs/day</strong> to avoid Instagram action blocks).
+            Dispatches queued pitches via <strong>{accountStatus?.outreachHandle || '@muvidb_'}</strong> with each artist&apos;s <strong>4:5 QR Spotlight Card</strong> attached at human typing speed (35–95ms/char) and 45–105s random cooldowns. Safe batch size: <strong>25 per run</strong> (cap 50; recommended <strong>20–40 DMs/day</strong>).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -600,6 +651,25 @@ export default function AdminOutreach() {
           </code>
         </div>
       </div>
+
+      {/* Instant Send Studio */}
+      <InstantOutreachPanel
+        user={user}
+        template={template}
+        outreachByPerson={outreachByPerson}
+        selectedPersonExternal={instantSendPerson}
+        onClearExternal={() => setInstantSendPerson(null)}
+        onOutreachSaved={(updatedPerson, savedRow) => {
+          setPeople((prev) => {
+            const exists = prev.some((p) => p.id === updatedPerson.id);
+            return exists ? prev.map((p) => (p.id === updatedPerson.id ? updatedPerson : p)) : [updatedPerson, ...prev];
+          });
+          setOutreachByPerson((prev) => ({
+            ...prev,
+            [updatedPerson.id]: savedRow,
+          }));
+        }}
+      />
 
       {/* Main Grid: Filters & Data Table */}
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
@@ -824,6 +894,16 @@ export default function AdminOutreach() {
                                     AI Tailored Pitch
                                   </span>
                                 )}
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                    isSpotlightAttached(person.outreach?.notes)
+                                      ? 'bg-emerald-500/10 text-emerald-500'
+                                      : 'bg-surface-2 text-text-muted'
+                                  }`}
+                                >
+                                  <Icon icon="solar:gallery-bold" />
+                                  {isSpotlightAttached(person.outreach?.notes) ? 'Spotlight 4:5 Attached' : 'Text Only'}
+                                </span>
                               </div>
                               <p className="text-xs text-text-muted mt-0.5">
                                 <a
@@ -852,6 +932,14 @@ export default function AdminOutreach() {
 
                           {/* Action Buttons */}
                           <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setInstantSendPerson({ ...person })}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/25 text-xs font-bold text-brand hover:bg-brand/20 transition-colors"
+                            >
+                              <Icon icon="solar:bolt-bold" />
+                              Instant Send
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditor(person)}
@@ -955,47 +1043,114 @@ export default function AdminOutreach() {
       {/* Pitch Editor Modal */}
       {activeEditPerson && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="card-cal w-full max-w-xl p-6 rounded-3xl border border-border shadow-2xl space-y-4 bg-surface">
+          <div className="card-cal w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 rounded-3xl border border-border shadow-2xl space-y-4 bg-surface">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-brand">Edit Direct Pitch</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-brand">Edit Direct Pitch &amp; Spotlight Graphic</span>
                 <h3 className="text-lg font-bold text-text-primary">
                   {activeEditPerson.name} (@{activeEditPerson.handle})
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setActiveEditPerson(null)}
+                onClick={closeEditor}
                 className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-2"
               >
                 <Icon icon="solar:close-circle-bold" className="text-xl" />
               </button>
             </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-text-muted">Message Copy (Sent via Instagram DM)</label>
-              <textarea
-                value={editingMessage}
-                onChange={(e) => setEditingMessage(e.target.value)}
-                rows={8}
-                className="w-full rounded-2xl border border-border bg-surface-2 px-3.5 py-3 text-xs font-sans leading-relaxed text-text-primary focus:outline-none focus:border-brand"
-              />
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              <div className="md:col-span-7 space-y-3">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-text-muted">Message Copy (Sent via Instagram DM)</label>
+                  <textarea
+                    value={editingMessage}
+                    onChange={(e) => setEditingMessage(e.target.value)}
+                    rows={9}
+                    className="w-full rounded-2xl border border-border bg-surface-2 px-3.5 py-3 text-xs font-sans leading-relaxed text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-text-muted">Internal Notes</label>
-              <input
-                value={editingNotes}
-                onChange={(e) => setEditingNotes(e.target.value)}
-                placeholder="e.g. Replied on IG asking about cast photo update"
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
-              />
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-text-primary cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={editingAttachSpotlight}
+                    onChange={(e) => setEditingAttachSpotlight(e.target.checked)}
+                    className="accent-[var(--brand)] rounded"
+                  />
+                  Attach 4:5 Spotlight Share Card when sending DM
+                </label>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-text-muted">Internal Notes</label>
+                  <input
+                    value={editingNotes}
+                    onChange={(e) => setEditingNotes(e.target.value)}
+                    placeholder="e.g. Replied on IG asking about cast photo update"
+                    className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-5 flex flex-col items-center p-3 rounded-2xl border border-border bg-bg/60 space-y-2.5">
+                <div className="w-full flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">Spotlight Card</span>
+                  {modalCardBlob && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await copySpotlightBlobToClipboard(modalCardBlob);
+                            toast.success('Copied Spotlight image to clipboard');
+                          } catch (err) {
+                            toast.error(err.message || 'Copy failed');
+                          }
+                        }}
+                        className="text-[11px] font-bold text-text-primary hover:text-brand"
+                      >
+                        Copy Image
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = URL.createObjectURL(modalCardBlob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = spotlightShareFilename(activeEditPerson);
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="text-[11px] font-bold text-brand hover:underline"
+                      >
+                        Download JPG
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="w-full max-w-[230px] aspect-[4/5] rounded-xl overflow-hidden border border-border bg-[#080a0d] flex items-center justify-center relative">
+                  {!editingAttachSpotlight && (
+                    <div className="absolute inset-0 z-10 bg-black/75 flex items-center justify-center p-3 text-center text-xs font-bold text-zinc-300">
+                      Spotlight Attachment Off
+                    </div>
+                  )}
+                  {modalCardLoading ? (
+                    <Icon icon="solar:restart-circle-linear" className="animate-spin text-2xl text-brand" />
+                  ) : modalCardUrl ? (
+                    <img src={modalCardUrl} alt={activeEditPerson.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-zinc-500">Preview unavailable</span>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
               <button
                 type="button"
-                onClick={() => setActiveEditPerson(null)}
+                onClick={closeEditor}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-text-muted hover:text-text-primary"
               >
                 Cancel

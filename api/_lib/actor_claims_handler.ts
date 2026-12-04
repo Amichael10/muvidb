@@ -581,14 +581,19 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       if (data?.email) {
         const { data: claim } = await supabase
           .from('profile_claims')
-          .select('approval_email_sent_at')
+          .select('approval_email_sent_at,people!profile_claims_person_id_fkey(slug,photo_url,known_for_department)')
           .eq('id', id)
           .single();
         if (!claim?.approval_email_sent_at) {
+          const claimPerson = Array.isArray((claim as any)?.people) ? (claim as any).people[0] : (claim as any)?.people;
           const result = await sendActorClaimApprovedEmail({
             email: data.email,
             userName: data.user_name,
             personName: data.person_name,
+            personSlug: data.person_slug || claimPerson?.slug || null,
+            personHandle: data.person_handle || null,
+            personPhotoUrl: data.person_photo_url || claimPerson?.photo_url || null,
+            personRole: claimPerson?.known_for_department || null,
             dashboardUrl: dashboardUrl(),
           });
           if (result.ok) {
@@ -605,7 +610,7 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
 
     if (action === 'retry-approval-email') {
       const { data: claim, error: claimError } = await supabase.from('profile_claims')
-        .select('id,status,verification_status,approval_email_sent_at,claimant:users!profile_claims_user_id_fkey(name,email),people!profile_claims_person_id_fkey(name)')
+        .select('id,status,verification_status,approval_email_sent_at,claimant:users!profile_claims_user_id_fkey(name,email),people!profile_claims_person_id_fkey(name,slug,photo_url,known_for_department)')
         .eq('id', id).single();
       if (claimError) throw claimError;
       if (claim.status !== 'approved' || claim.verification_status !== 'verified') {
@@ -615,7 +620,15 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       const user = Array.isArray(claim.claimant) ? claim.claimant[0] : claim.claimant;
       const person = Array.isArray(claim.people) ? claim.people[0] : claim.people;
       if (!user?.email || !person?.name) return res.status(400).json({ error: 'Claim email details are incomplete' });
-      const result = await sendActorClaimApprovedEmail({ email: user.email, userName: user.name, personName: person.name, dashboardUrl: dashboardUrl() });
+      const result = await sendActorClaimApprovedEmail({
+        email: user.email,
+        userName: user.name,
+        personName: person.name,
+        personSlug: (person as any).slug || null,
+        personPhotoUrl: (person as any).photo_url || null,
+        personRole: (person as any).known_for_department || null,
+        dashboardUrl: dashboardUrl(),
+      });
       if (!result.ok) return res.status(502).json({ error: result.error });
       await supabase.from('profile_claims').update({ approval_email_sent_at: new Date().toISOString() }).eq('id', id);
       return res.status(200).json({ success: true, email: { sent: true } });

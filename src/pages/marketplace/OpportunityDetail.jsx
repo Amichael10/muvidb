@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
+import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { useAuth } from '../../context/AuthContext';
@@ -21,6 +22,13 @@ export default function OpportunityDetail() {
   const [ownerBusy, setOwnerBusy] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [expandedMonologues, setExpandedMonologues] = useState({});
+  const [scrollLockedByClick, setScrollLockedByClick] = useState(false);
+  const [scrollOpenedIndex, setScrollOpenedIndex] = useState(0);
+  const [hoveredRoleIndex, setHoveredRoleIndex] = useState(null);
+  const lastPointerMoveAtRef = useRef(0);
+  const suppressHoverUntilRef = useRef(0);
+  const suppressScrollUntilRef = useRef(0);
+  const roleCardRefs = useRef([]);
 
   const [applyRole, setApplyRole] = useState(null);
   const [coverNote, setCoverNote] = useState('');
@@ -57,6 +65,75 @@ export default function OpportunityDetail() {
       cancelled = true;
     };
   }, [slug, user]);
+
+  useEffect(() => {
+    setScrollLockedByClick(false);
+    setScrollOpenedIndex(0);
+    setHoveredRoleIndex(null);
+    setExpandedMonologues({});
+  }, [slug]);
+
+  const parsedRoleCount = Array.isArray(opportunity?.roles) ? opportunity.roles.length : 0;
+
+  useEffect(() => {
+    if (parsedRoleCount <= 2 || scrollLockedByClick || typeof window === 'undefined') {
+      return undefined;
+    }
+    const handlePointerMove = (e) => {
+      if (e.pointerType !== 'touch') {
+        lastPointerMoveAtRef.current = performance.now();
+      }
+    };
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', handlePointerMove);
+  }, [parsedRoleCount, scrollLockedByClick]);
+
+  useEffect(() => {
+    if (parsedRoleCount <= 2 || scrollLockedByClick || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    let rafId = 0;
+    const updateFromScroll = () => {
+      rafId = 0;
+      const now = performance.now();
+      if (now < suppressScrollUntilRef.current) return;
+
+      const triggerY = window.innerHeight * 0.58;
+      setScrollOpenedIndex((prev) => {
+        // Step forward one card when the next card enters the reading zone
+        if (prev + 1 < parsedRoleCount) {
+          const nextEl = roleCardRefs.current[prev + 1];
+          if (nextEl && nextEl.getBoundingClientRect().top <= triggerY) {
+            suppressScrollUntilRef.current = now + 480;
+            return prev + 1;
+          }
+        }
+        // Step backward one card when scrolling back up past the current card
+        if (prev > 0) {
+          const curEl = roleCardRefs.current[prev];
+          if (curEl && curEl.getBoundingClientRect().top > triggerY + 90) {
+            suppressScrollUntilRef.current = now + 480;
+            return prev - 1;
+          }
+        }
+        return prev;
+      });
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateFromScroll);
+    };
+
+    updateFromScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [parsedRoleCount, scrollLockedByClick]);
 
   async function openEmailEmbedModal(role = null) {
     setApplyRole(role);
@@ -185,20 +262,31 @@ export default function OpportunityDetail() {
   }));
   const rolesWithMonologues = parsedRoles.filter((item) => Boolean(item.meta.monologue));
   const hasAnyMonologues = rolesWithMonologues.length > 0;
-  const areAllMonologuesExpanded =
-    parsedRoles.length > 0 &&
-    parsedRoles.every((item, idx) =>
-      expandedMonologues[item.role.id] !== undefined
-        ? expandedMonologues[item.role.id]
-        : parsedRoles.length <= 2 || idx === 0
-    );
-
   function isCardOpen(roleId, idx) {
+    if (parsedRoles.length <= 2) {
+      return expandedMonologues[roleId] !== undefined ? expandedMonologues[roleId] : true;
+    }
+    if (!scrollLockedByClick) {
+      const activeIdx = hoveredRoleIndex !== null ? hoveredRoleIndex : scrollOpenedIndex;
+      return idx === activeIdx;
+    }
     if (expandedMonologues[roleId] !== undefined) return expandedMonologues[roleId];
-    return parsedRoles.length <= 2 || idx === 0;
+    return idx === 0;
   }
 
   function toggleCard(roleId, currentOpen) {
+    if (parsedRoles.length > 2 && !scrollLockedByClick) {
+      const activeIdx = hoveredRoleIndex !== null ? hoveredRoleIndex : scrollOpenedIndex;
+      const snapshot = {};
+      parsedRoles.forEach((item, idx) => {
+        snapshot[item.role.id] = idx === activeIdx;
+      });
+      snapshot[roleId] = !currentOpen;
+      setExpandedMonologues(snapshot);
+      setHoveredRoleIndex(null);
+      setScrollLockedByClick(true);
+      return;
+    }
     setExpandedMonologues((prev) => ({ ...prev, [roleId]: !currentOpen }));
   }
 
@@ -208,8 +296,14 @@ export default function OpportunityDetail() {
     for (const item of parsedRoles) {
       next[item.role.id] = nextOpen;
     }
+    setHoveredRoleIndex(null);
+    setScrollLockedByClick(true);
     setExpandedMonologues(next);
   }
+
+  const areAllMonologuesExpanded =
+    parsedRoles.length > 0 &&
+    parsedRoles.every((item, idx) => isCardOpen(item.role.id, idx));
 
   async function copyMonologueText(characterTitle, text) {
     try {
@@ -528,32 +622,57 @@ export default function OpportunityDetail() {
                 </h2>
                 <p className="text-xs text-text-muted mt-0.5">
                   {hasAnyMonologues
-                    ? 'Tap any stacked character card to pull it open, read their breakdown, and practice the monologue.'
-                    : 'Tap any role card in the stack to view requirements and apply.'}
+                    ? 'Scroll or hover over any character folder to open it smoothly, or click a card to lock it open.'
+                    : 'Scroll or hover over any role folder to open it smoothly, or click a card to lock and apply.'}
                 </p>
               </div>
               {parsedRoles.length > 2 && (
-                <button
-                  type="button"
-                  onClick={toggleAllCards}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition-colors"
-                >
-                  <Icon
-                    icon={areAllMonologuesExpanded ? 'solar:layers-minimalistic-bold' : 'solar:maximize-square-linear'}
-                    width="14"
-                  />
-                  <span>
-                    {areAllMonologuesExpanded
-                      ? 'Stack Cards'
-                      : hasAnyMonologues
-                        ? 'Expand All Monologues'
-                        : 'Expand All Roles'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (scrollLockedByClick) {
+                        setScrollLockedByClick(false);
+                        setExpandedMonologues({});
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                      !scrollLockedByClick
+                        ? 'border-brand/40 bg-brand/10 text-brand'
+                        : 'border-border bg-surface text-text-muted hover:border-brand/40 hover:text-text-primary cursor-pointer'
+                    }`}
+                    title={!scrollLockedByClick ? 'Opening cards automatically as you scroll' : 'Click to resume scroll-to-open cascade'}
+                  >
+                    <Icon icon={!scrollLockedByClick ? 'solar:mouse-linear' : 'solar:lock-keyhole-minimalistic-linear'} width="13" />
+                    <span>{!scrollLockedByClick ? 'Scroll Reveal Active' : 'Resume Scroll Reveal'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleAllCards}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-bold text-text-secondary hover:border-brand/40 hover:text-text-primary transition-colors cursor-pointer"
+                  >
+                    <Icon
+                      icon={areAllMonologuesExpanded ? 'solar:layers-minimalistic-bold' : 'solar:maximize-square-linear'}
+                      width="14"
+                    />
+                    <span>
+                      {areAllMonologuesExpanded
+                        ? 'Stack Cards'
+                        : hasAnyMonologues
+                          ? 'Expand All Monologues'
+                          : 'Expand All Roles'}
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
 
-            <div className="relative pt-2">
+            <div
+              className="relative pt-2"
+              onMouseLeave={() => {
+                if (!scrollLockedByClick) setHoveredRoleIndex(null);
+              }}
+            >
               {parsedRoles.map(({ role, meta }, idx) => {
                 const cardOpen = isCardOpen(role.id, idx);
                 const prevOpen = idx > 0 ? isCardOpen(parsedRoles[idx - 1].role.id, idx - 1) : true;
@@ -580,11 +699,36 @@ export default function OpportunityDetail() {
                   : 'border-border border-t-white/15 group-hover:border-brand/45';
 
                 return (
-                  <div
+                  <motion.div
                     key={role.id}
+                    ref={(el) => {
+                      roleCardRefs.current[idx] = el;
+                    }}
+                    onMouseEnter={() => {
+                      const now = performance.now();
+                      if (
+                        parsedRoles.length > 2 &&
+                        !scrollLockedByClick &&
+                        now - lastPointerMoveAtRef.current < 160 &&
+                        now >= suppressHoverUntilRef.current
+                      ) {
+                        setHoveredRoleIndex((prev) => {
+                          if (prev !== idx && idx > (prev ?? 0)) {
+                            suppressHoverUntilRef.current = now + 460;
+                          }
+                          return idx;
+                        });
+                      }
+                    }}
                     style={{ zIndex: cardOpen ? 40 + idx : 10 + idx }}
-                    className={`group relative transition-transform duration-200 ${overlapClass} ${
-                      !cardOpen ? 'hover:-translate-y-1.5' : ''
+                    initial={false}
+                    animate={{
+                      scale: parsedRoles.length > 2 && !cardOpen ? 0.985 : 1,
+                      y: parsedRoles.length > 2 && !cardOpen ? 2 : 0,
+                    }}
+                    transition={{ duration: 0.45, ease: 'easeInOut' }}
+                    className={`group relative origin-top ${overlapClass} ${
+                      !cardOpen ? 'hover:-translate-y-1.5 transition-transform duration-200' : ''
                     }`}
                   >
                     {/* Protruding Top File Folder Tab (Die-cut filing edge) */}
@@ -699,68 +843,79 @@ export default function OpportunityDetail() {
                       </div>
 
                       {/* Expanded File Dossier Contents */}
-                      {cardOpen && (
-                        <div className="p-5 space-y-4">
-                          {meta.breakdown && (
-                            <p className="text-xs sm:text-[13px] leading-relaxed text-text-secondary max-w-3xl whitespace-pre-wrap">
-                              {meta.breakdown}
-                            </p>
-                          )}
+                      <AnimatePresence initial={false}>
+                        {cardOpen && (
+                          <motion.div
+                            key="dossier-body"
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.45, ease: 'easeInOut' }}
+                            className="overflow-hidden"
+                          >
+                            <div className="p-5 space-y-4">
+                              {meta.breakdown && (
+                                <p className="text-xs sm:text-[13px] leading-relaxed text-text-secondary max-w-3xl whitespace-pre-wrap">
+                                  {meta.breakdown}
+                                </p>
+                              )}
 
-                          {(role.languages?.length > 0 || role.skills?.length > 0) && (
-                            <div className="flex flex-wrap gap-1.5 text-[10px] text-text-secondary">
-                              {role.languages?.map((l) => (
-                                <span key={l} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
-                                  {l}
-                                </span>
-                              ))}
-                              {role.skills?.map((s) => (
-                                <span key={s} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
-                                  {s}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          {meta.monologue && (
-                            <div className="rounded-xl border border-brand/25 bg-surface-2/80 overflow-hidden">
-                              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70 bg-surface-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <Icon icon="solar:document-text-bold" width="15" className="text-brand" />
-                                  <span className="text-[11px] font-black uppercase tracking-wider text-brand">
-                                    {meta.monologueNote || 'Audition Monologue'}
-                                  </span>
-                                  {monoStats && (
-                                    <span className="text-[10px] font-semibold text-text-muted">
-                                      · {monoStats.words} words ({monoStats.readLabel})
+                              {(role.languages?.length > 0 || role.skills?.length > 0) && (
+                                <div className="flex flex-wrap gap-1.5 text-[10px] text-text-secondary">
+                                  {role.languages?.map((l) => (
+                                    <span key={l} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
+                                      {l}
                                     </span>
-                                  )}
+                                  ))}
+                                  {role.skills?.map((s) => (
+                                    <span key={s} className="rounded-md bg-surface-2 px-2 py-0.5 border border-border/60">
+                                      {s}
+                                    </span>
+                                  ))}
                                 </div>
+                              )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => copyMonologueText(role.title, meta.monologue)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-[10px] font-bold text-text-secondary hover:text-text-primary transition-colors"
-                                >
-                                  <Icon icon="solar:copy-linear" width="12" />
-                                  <span>Copy Sides</span>
-                                </button>
-                              </div>
+                              {meta.monologue && (
+                                <div className="rounded-xl border border-brand/25 bg-surface-2/80 overflow-hidden">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border/70 bg-surface-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Icon icon="solar:document-text-bold" width="15" className="text-brand" />
+                                      <span className="text-[11px] font-black uppercase tracking-wider text-brand">
+                                        {meta.monologueNote || 'Audition Monologue'}
+                                      </span>
+                                      {monoStats && (
+                                        <span className="text-[10px] font-semibold text-text-muted">
+                                          · {monoStats.words} words ({monoStats.readLabel})
+                                        </span>
+                                      )}
+                                    </div>
 
-                              <div className="p-4 sm:p-5 bg-surface-2/40">
-                                <div className="text-[10px] font-bold uppercase tracking-widest text-text-muted text-center mb-3">
-                                  {role.title} — AUDITION MONOLOGUE
+                                    <button
+                                      type="button"
+                                      onClick={() => copyMonologueText(role.title, meta.monologue)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-[10px] font-bold text-text-secondary hover:text-text-primary transition-colors"
+                                    >
+                                      <Icon icon="solar:copy-linear" width="12" />
+                                      <span>Copy Sides</span>
+                                    </button>
+                                  </div>
+
+                                  <div className="p-4 sm:p-5 bg-surface-2/40">
+                                    <div className="text-[10px] font-bold uppercase tracking-widest text-text-muted text-center mb-3">
+                                      {role.title} — AUDITION MONOLOGUE
+                                    </div>
+                                    <blockquote className="mx-auto max-w-2xl whitespace-pre-wrap font-mono text-xs sm:text-[13px] leading-relaxed text-text-primary border-l-2 border-brand/50 pl-4 py-1">
+                                      {meta.monologue}
+                                    </blockquote>
+                                  </div>
                                 </div>
-                                <blockquote className="mx-auto max-w-2xl whitespace-pre-wrap font-mono text-xs sm:text-[13px] leading-relaxed text-text-primary border-l-2 border-brand/50 pl-4 py-1">
-                                  {meta.monologue}
-                                </blockquote>
-                              </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      )}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>

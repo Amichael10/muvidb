@@ -33,6 +33,7 @@ export async function createR2UploadUrl(fileNameOrKey: string, mimeType: string,
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
     forcePathStyle: true,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
   });
   const key = fileNameOrKey.startsWith('media/') || fileNameOrKey.startsWith('social/')
     ? fileNameOrKey

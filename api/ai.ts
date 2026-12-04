@@ -51,6 +51,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'detect_duplicate_films': return await detectDuplicateFilms(data, res);
       case 'generate_social_teaser': return await generateSocialTeaser(data, res);
       case 'recommend_clip_segment': return await recommendClipSegment(data, res);
+      case 'lookup_person_social_and_bio': {
+        const { lookupPersonSocialAndBio } = await import('./_lib/actor_social_research.js');
+        return res.json({ success: true, ...(await lookupPersonSocialAndBio(data || {})) });
+      }
+      case 'generate_person_imdb_bio': {
+        const { generatePersonImdbBio } = await import('./_lib/actor_social_research.js');
+        return res.json({ success: true, ...(await generatePersonImdbBio(data || {})) });
+      }
+      case 'mirror_person_photo': {
+        const { mirrorPersonPhoto } = await import('./_lib/actor_social_research.js');
+        return res.json({ success: true, ...(await mirrorPersonPhoto(data || {})) });
+      }
+      case 'fetch_instagram_person_photos': {
+        const { fetchPersonInstagramPhotos } = await import('./_lib/actor_social_research.js');
+        return res.json({ success: true, ...(await fetchPersonInstagramPhotos(data || {})) });
+      }
       default: return res.status(400).json({ error: 'Invalid task' });
     }
   } catch (err: any) {

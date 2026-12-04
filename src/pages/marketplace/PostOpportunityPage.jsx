@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import EntitySearchSelect from '../../components/marketplace/EntitySearchSelect';
 import ConfirmModal from '../../components/admin/ConfirmModal';
 import { validateEmail, validateNumericRange, validateUrl } from '../../lib/formValidation';
+import { reencodeToWebp, validateImage } from '../../lib/imageUpload';
 import {
   estimateMonologueStats,
   formatClosingDateMeta,
@@ -76,6 +77,9 @@ export default function PostOpportunityPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [posterMode, setPosterMode] = useState('upload');
+  const [uploadingPoster, setUploadingPoster] = useState(false);
+  const [posterDragOver, setPosterDragOver] = useState(false);
 
   const [form, setForm] = useState({
     category: 'casting_call',
@@ -224,6 +228,77 @@ export default function PostOpportunityPage() {
     }));
   }
 
+  async function handlePosterUpload(file) {
+    if (!file) return;
+    if (!user) {
+      toast.error('Please sign in to upload a casting poster.');
+      return;
+    }
+    const validationError = await validateImage(file);
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+    setUploadingPoster(true);
+    try {
+      const webpBlob = await reencodeToWebp(file);
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'casting-poster';
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+      let publicUrl = '';
+
+      try {
+        const signRes = await fetch('/api/marketplace?resource=casting_upload_url', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ fileName: `${baseName}.webp`, mimeType: 'image/webp' }),
+        });
+        const signData = await signRes.json().catch(() => ({}));
+        if (signRes.ok && signData.uploadUrl) {
+          const putRes = await fetch(signData.uploadUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'image/webp' },
+            body: webpBlob,
+          });
+          if (putRes.ok && signData.publicUrl) {
+            publicUrl = signData.publicUrl;
+          }
+        }
+      } catch {
+        // Direct-to-R2 PUT can fail due to CORS on localhost/preview origins; fall through to server upload.
+      }
+
+      if (!publicUrl) {
+        const dataBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+          reader.onerror = () => reject(new Error('Could not encode image for upload'));
+          reader.readAsDataURL(webpBlob);
+        });
+        const proxyRes = await fetch('/api/marketplace?resource=casting_upload', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            fileName: `${baseName}.webp`,
+            mimeType: 'image/webp',
+            dataBase64,
+          }),
+        });
+        const proxyData = await proxyRes.json().catch(() => ({}));
+        if (!proxyRes.ok || !proxyData.publicUrl) {
+          throw new Error(proxyData.error || 'Poster upload failed. Please try again.');
+        }
+        publicUrl = proxyData.publicUrl;
+      }
+
+      setForm((prev) => ({ ...prev, poster_url: publicUrl }));
+      toast.success('Casting poster uploaded!');
+    } catch (err) {
+      toast.error(err.message || 'Could not upload casting poster');
+    } finally {
+      setUploadingPoster(false);
+    }
+  }
+
   function removeRole(idx) {
     setForm((prev) => ({
       ...prev,
@@ -237,6 +312,10 @@ export default function PostOpportunityPage() {
       toast.error('Please sign in to publish an opportunity.');
       return;
     }
+    if (uploadingPoster) {
+      toast.error('Wait for the poster upload to finish.');
+      return;
+    }
     if (String(form.title || '').trim().length < 3) {
       toast.error('Opportunity title must be at least 3 characters.');
       return;
@@ -244,6 +323,13 @@ export default function PostOpportunityPage() {
     if (String(form.description || '').trim().length < 10) {
       toast.error('Please add a description (at least 10 characters).');
       return;
+    }
+    if (form.poster_url?.trim()) {
+      const posterErr = validateUrl(form.poster_url, { label: 'Casting poster URL' });
+      if (posterErr) {
+        toast.error(posterErr);
+        return;
+      }
     }
     const compErr = validateNumericRange(form.compensation_min, form.compensation_max, {
       label: 'Compensation',
@@ -419,14 +505,107 @@ export default function PostOpportunityPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-text-secondary mb-1.5">Casting Poster / Flyer Image URL (Optional)</label>
-                <input
-                  type="url"
-                  value={form.poster_url}
-                  onChange={(e) => setForm({ ...form, poster_url: e.target.value })}
-                  placeholder="https://.../casting-poster.jpg"
-                  className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-text-primary"
-                />
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-text-secondary">
+                    Casting Poster / Flyer (Optional)
+                  </label>
+                  <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPosterMode('upload')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        posterMode === 'upload'
+                          ? 'bg-brand text-black'
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      <Icon icon="solar:upload-minimalistic-linear" className="w-3.5 h-3.5" />
+                      Upload
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPosterMode('link')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                        posterMode === 'link'
+                          ? 'bg-brand text-black'
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      <Icon icon="solar:link-minimalistic-2-linear" className="w-3.5 h-3.5" />
+                      Link
+                    </button>
+                  </div>
+                </div>
+
+                {posterMode === 'upload' ? (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setPosterDragOver(true);
+                    }}
+                    onDragLeave={() => setPosterDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setPosterDragOver(false);
+                      const file = e.dataTransfer?.files?.[0];
+                      if (file) handlePosterUpload(file);
+                    }}
+                    className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed px-4 py-4 text-center transition-colors ${
+                      posterDragOver
+                        ? 'border-brand bg-brand/10'
+                        : 'border-border bg-surface-2 hover:border-brand/50'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      disabled={uploadingPoster}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handlePosterUpload(file);
+                        e.target.value = '';
+                      }}
+                      className="sr-only"
+                    />
+                    <Icon
+                      icon={uploadingPoster ? 'solar:refresh-linear' : 'solar:gallery-add-linear'}
+                      className={`w-5 h-5 text-brand ${uploadingPoster ? 'animate-spin' : ''}`}
+                    />
+                    <span className="text-xs font-bold text-text-primary">
+                      {uploadingPoster ? 'Uploading poster...' : 'Click to upload or drag & drop flyer'}
+                    </span>
+                    <span className="text-[11px] text-text-muted">PNG, JPG, or WebP (max 40MB)</span>
+                  </label>
+                ) : (
+                  <input
+                    type="url"
+                    value={form.poster_url}
+                    onChange={(e) => setForm((prev) => ({ ...prev, poster_url: e.target.value }))}
+                    placeholder="https://.../casting-poster.jpg"
+                    className="w-full rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 text-sm text-text-primary"
+                  />
+                )}
+
+                {form.poster_url?.trim() && (
+                  <div className="mt-2.5 flex items-center gap-3 rounded-xl border border-border bg-surface-2/70 p-2.5">
+                    <img
+                      src={form.poster_url}
+                      alt="Casting poster preview"
+                      className="h-16 w-12 shrink-0 rounded-lg border border-border object-cover bg-bg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold text-text-primary">Poster attached</p>
+                      <p className="truncate text-[11px] text-text-muted">{form.poster_url}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, poster_url: '' }))}
+                      className="shrink-0 rounded-lg border border-border bg-bg px-2.5 py-1 text-[11px] font-bold text-text-secondary hover:border-red-500/40 hover:text-red-400"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -878,10 +1057,12 @@ export default function PostOpportunityPage() {
                 </Link>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingPoster}
                   className="rounded-xl bg-brand px-6 py-2.5 text-xs font-black text-black disabled:opacity-50"
                 >
-                  {submitting
+                  {uploadingPoster
+                    ? 'Uploading Poster...'
+                    : submitting
                     ? editingOpp
                       ? 'Saving...'
                       : 'Publishing...'

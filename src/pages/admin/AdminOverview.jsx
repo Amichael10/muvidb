@@ -1,236 +1,439 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Icon } from '@iconify/react';
 import { useAuth } from '../../context/AuthContext';
 import { toast } from 'react-hot-toast';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from 'recharts';
+
+function formatCompact(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 10_000) return `${(num / 1_000).toFixed(1)}K`;
+  return num.toLocaleString();
+}
+
+function pct(part, total) {
+  if (!total) return 0;
+  return Math.min(100, Math.round((part / total) * 100));
+}
+
+function formatDayLabel(date) {
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl border border-border bg-surface px-3.5 py-2.5 shadow-xl text-xs">
+      <p className="font-bold text-text-primary mb-1.5">{label}</p>
+      <div className="space-y-1">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5 text-text-secondary">
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              {entry.name}
+            </span>
+            <span className="font-bold text-text-primary tabular-nums">
+              {Number(entry.value || 0).toLocaleString()}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function AdminOverview() {
   const { user } = useAuth();
-  const [counts, setCounts] = useState({
-    films: 0, people: 0, credits: 0,
-    users: 0, reviews: 0,
-    myFilms: 0, myPeople: 0, myCredits: 0, myCompanies: 0, myUpdates: 0, myTotalActions: 0
+  const isLimitedAdmin = user?.role === 'admin_limited';
+  const [queueCounts, setQueueCounts] = useState({
+    claimCount: 0,
+    cinemaCount: 0,
+    marketplaceCount: 0,
+    actorCreditCount: 0,
+    contributionCount: 0,
+    totalCount: 0,
   });
-  const [isLoading, setIsLoading] = useState(true);
 
+  const [isLoading, setIsLoading] = useState(true);
+  const [chartSeries, setChartSeries] = useState('all'); // 'all' | 'catalog' | 'actions'
+  const [trendData, setTrendData] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
   const [apiStatus, setApiStatus] = useState({ tmdb: 'checking', youtube: 'checking' });
-  const [lastSyncs, setLastSyncs] = useState({ videos: null, showtimes: null });
+
+  const [metrics, setMetrics] = useState({
+    // Totals
+    films: 0,
+    people: 0,
+    credits: 0,
+    companies: 0,
+    filmMedia: 0,
+    reviews: 0,
+    critics: 0,
+    criticReviews: 0,
+    plays: 0,
+    cinemas: 0,
+    showtimesTotal: 0,
+    channels: 0,
+    channelVideosTotal: 0,
+    openOpportunities: 0,
+    applicationsTotal: 0,
+    socialDrafts: 0,
+    apiKeysActive: 0,
+    verifiedPeople: 0,
+
+    // Countries
+    ngFilms: 0,
+    ghFilms: 0,
+    keFilms: 0,
+    zaFilms: 0,
+
+    // Completeness
+    filmsWithPoster: 0,
+    filmsWithBackdrop: 0,
+    filmsWithSynopsis: 0,
+    peopleWithPhoto: 0,
+    peopleWithBio: 0,
+
+    // Daily (24h) & Weekly (7d) pulse
+    films24h: 0,
+    films7d: 0,
+    people24h: 0,
+    people7d: 0,
+    reviews24h: 0,
+    reviews7d: 0,
+    actions24h: 0,
+    videos24h: 0,
+    showtimes24h: 0,
+    lastVideoSync: null,
+    lastShowtimeSync: null,
+
+    // Sub-admin stats
+    myFilms: 0,
+    myPeople: 0,
+    myCredits: 0,
+    myCompanies: 0,
+    myUpdates: 0,
+    myTotalActions: 0,
+  });
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
 
-    const fetchCounts = async () => {
+    const loadLimitedAdmin = async () => {
       try {
-        if (user.role === 'admin_limited') {
-          // Fetch sub-admin stats from admin_actions
-          const { data: userStats, error: statsError } = await supabase
-            .from('admin_actions')
-            .select('action_type, entity_type')
-            .eq('user_id', user.id);
+        const [{ data: userStats }, { data: actions }] = await Promise.all([
+          supabase.from('admin_actions').select('action_type, entity_type').eq('user_id', user.id),
+          supabase.from('admin_actions').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(12),
+        ]);
+        if (!active) return;
 
-          if (statsError) throw statsError;
+        const stats = userStats || [];
+        setMetrics((prev) => ({
+          ...prev,
+          myFilms: stats.filter((s) => s.action_type === 'create' && s.entity_type === 'film').length,
+          myPeople: stats.filter((s) => s.action_type === 'create' && s.entity_type === 'person').length,
+          myCredits: stats.filter((s) => s.action_type === 'create' && s.entity_type === 'credit').length,
+          myCompanies: stats.filter((s) => s.action_type === 'create' && s.entity_type === 'company').length,
+          myUpdates: stats.filter((s) => s.action_type === 'update').length,
+          myTotalActions: stats.length,
+        }));
 
-          const stats = userStats || [];
-          setCounts(prev => ({
-            ...prev,
-            myFilms: stats.filter(s => s.action_type === 'create' && s.entity_type === 'film').length,
-            myPeople: stats.filter(s => s.action_type === 'create' && s.entity_type === 'person').length,
-            myCredits: stats.filter(s => s.action_type === 'create' && s.entity_type === 'credit').length,
-            myCompanies: stats.filter(s => s.action_type === 'create' && s.entity_type === 'company').length,
-            myUpdates: stats.filter(s => s.action_type === 'update').length,
-            myTotalActions: stats.length
-          }));
-        } else {
-          // Fetch global counts for full admin
-          const [films, people, credits, reviews, critics, plays] = 
-            await Promise.all([
-              supabase.from('films').select('*', { count: 'exact', head: true }),
-              supabase.from('people').select('*', { count: 'exact', head: true }),
-              supabase.from('credits').select('*', { count: 'exact', head: true }),
-              supabase.from('reviews').select('*', { count: 'exact', head: true }),
-              supabase.from('critics').select('*', { count: 'exact', head: true }),
-              supabase.from('plays').select('*', { count: 'exact', head: true })
-            ]);
-          setCounts(prev => ({
-            ...prev,
-            films: films.count || 0,
-            people: people.count || 0,
-            credits: credits.count || 0,
-            critics: critics.count || 0,
-            plays: plays.count || 0,
-            users: 1,
-            reviews: reviews.count || 0
-          }));
-        }
-      } catch (error) {
-        console.error('Error fetching counts:', error);
+        setRecentActivity(
+          (actions || []).map((a) => ({
+            type: a.entity_type,
+            action: a.action_type,
+            text: `${a.action_type === 'create' ? 'Created' : a.action_type === 'delete' ? 'Deleted' : 'Updated'} ${
+              a.entity_type === 'film' ? 'movie' : a.entity_type
+            }: ${a.entity_name || 'Record'}`,
+            time: new Date(a.created_at).toLocaleString(),
+          }))
+        );
+      } catch (err) {
+        console.error('Limited overview error:', err);
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
-    const fetchActivity = async () => {
+    const loadSuperAdmin = async () => {
       try {
-        if (user.role === 'admin_limited') {
-          // Fetch limited admin actions only
-          const { data: actions, error: actionsError } = await supabase
-            .from('admin_actions')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(10);
+        const now = Date.now();
+        const iso24h = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+        const iso7d = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-          if (actionsError) throw actionsError;
+        // Build 7 daily buckets (6 days ago -> today UTC/local)
+        const days = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date();
+          d.setHours(0, 0, 0, 0);
+          d.setDate(d.getDate() - (6 - i));
+          const next = new Date(d);
+          next.setDate(next.getDate() + 1);
+          return {
+            label: formatDayLabel(d).split(',')[0] + ' ' + d.getDate(),
+            fullDate: formatDayLabel(d),
+            start: d.toISOString(),
+            end: next.toISOString(),
+          };
+        });
 
-          const activities = (actions || []).map(a => {
-            let verb = 'Performed action on';
-            if (a.action_type === 'create') verb = 'Created';
-            if (a.action_type === 'update') verb = 'Updated';
-            if (a.action_type === 'delete') verb = 'Deleted';
+        const safeHead = (promise) => promise.then((r) => (r.error ? 0 : r.count || 0)).catch(() => 0);
 
-            let entityLabel = a.entity_type;
-            if (a.entity_type === 'film') entityLabel = 'movie';
-
-            return {
-              type: a.entity_type,
-              text: `${verb} ${entityLabel}: ${a.entity_name}`,
-              time: new Date(a.created_at).toLocaleString()
-            };
-          });
-
-          setRecentActivity(activities);
-        } else {
-          // Fetch global actions from admin_actions
-          const { data: actions, error: actionsError } = await supabase
-            .from('admin_actions')
-            .select('*')
-            .order('created_at', { ascending: false })
-            .limit(10);
-
-          if (!actionsError && actions && actions.length > 0) {
-            const activities = actions.map(a => {
-              let verb = 'Modified';
-              if (a.action_type === 'create') verb = 'Created';
-              if (a.action_type === 'update') verb = 'Updated';
-              if (a.action_type === 'delete') verb = 'Deleted';
-
-              let entityLabel = a.entity_type;
-              if (a.entity_type === 'film') entityLabel = 'movie';
-
-              return {
-                type: a.entity_type,
-                text: `${verb} ${entityLabel}: ${a.entity_name}`,
-                time: new Date(a.created_at).toLocaleString()
-              };
-            });
-            setRecentActivity(activities);
-          } else {
-            // Fallback to public lists if admin_actions is completely empty
-            const [films, reviews, cinemas, channels] = await Promise.all([
-              supabase.from('films').select('title, created_at').order('created_at', { ascending: false }).limit(5),
-              supabase.from('reviews').select('body, rating, created_at').order('created_at', { ascending: false }).limit(5),
-              supabase.from('cinemas').select('name, showtimes_last_fetched_at').order('showtimes_last_fetched_at', { ascending: false }).limit(3),
-              supabase.from('channels').select('name, videos_last_fetched_at').order('videos_last_fetched_at', { ascending: false }).limit(3)
-            ]);
-
-            const activities = [
-              ...(films.data || []).map(f => ({ 
-                type: 'film', 
-                text: `New film added: ${f.title}`, 
-                time: new Date(f.created_at).toLocaleString() 
-              })),
-              ...(reviews.data || []).map(r => ({ 
-                type: 'review', 
-                text: `New ${r.rating}★ review: "${r.body?.substring(0, 30)}..."`, 
-                time: new Date(r.created_at).toLocaleString() 
-              })),
-              ...(cinemas.data || []).filter(c => c.showtimes_last_fetched_at).map(c => ({
-                type: 'sync',
-                text: `Cinema synced: ${c.name}`,
-                time: new Date(c.showtimes_last_fetched_at).toLocaleString()
-              })),
-              ...(channels.data || []).filter(c => c.videos_last_fetched_at).map(c => ({
-                type: 'sync',
-                text: `YouTube sync: ${c.name}`,
-                time: new Date(c.videos_last_fetched_at).toLocaleString()
-              }))
-            ].sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 10);
-
-            setRecentActivity(activities);
-          }
-        }
-      } catch (error) {
-        console.error('Error fetching activity:', error);
-      }
-    };
-
-    const checkSyncs = async () => {
-      try {
-        const last24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-        
-        const [channels, cinemas, videoCount, showtimeCount] = await Promise.all([
+        const [
+          films,
+          people,
+          credits,
+          companies,
+          filmMedia,
+          reviews,
+          critics,
+          criticReviews,
+          plays,
+          cinemas,
+          showtimesTotal,
+          channels,
+          channelVideosTotal,
+          openOpportunities,
+          applicationsTotal,
+          socialDrafts,
+          apiKeysActive,
+          verifiedPeople,
+          ngFilms,
+          ghFilms,
+          keFilms,
+          zaFilms,
+          filmsWithPoster,
+          filmsWithBackdrop,
+          filmsWithSynopsis,
+          peopleWithPhoto,
+          peopleWithBio,
+          films24h,
+          films7d,
+          people24h,
+          people7d,
+          reviews24h,
+          reviews7d,
+          actions24h,
+          videos24h,
+          showtimes24h,
+          lastChRes,
+          lastCinRes,
+          recentActionsRes,
+          qCinema,
+          qActorClaims,
+          qCriticClaims,
+          qActorCredits,
+          qContribs,
+          qMedia,
+          qMarketOpps,
+        ] = await Promise.all([
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('credits').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('companies').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('film_media').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('reviews').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('critics').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('critic_reviews').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('plays').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('cinemas').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('showtimes').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('channels').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('channel_videos').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('marketplace_opportunities').select('id', { count: 'exact', head: true }).eq('status', 'published')),
+          safeHead(supabase.from('marketplace_applications').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('social_drafts').select('id', { count: 'exact', head: true })),
+          safeHead(supabase.from('api_keys').select('id', { count: 'exact', head: true }).eq('is_active', true)),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).eq('is_verified', true)),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).contains('countries', ['Nigeria'])),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).contains('countries', ['Ghana'])),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).contains('countries', ['Kenya'])),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).contains('countries', ['South Africa'])),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).not('poster_url', 'is', null)),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).not('backdrop_url', 'is', null)),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).not('synopsis', 'is', null)),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).not('photo_url', 'is', null)),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).not('bio', 'is', null)),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
+          safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).gte('created_at', iso7d)),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
+          safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).gte('created_at', iso7d)),
+          safeHead(supabase.from('reviews').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
+          safeHead(supabase.from('reviews').select('id', { count: 'exact', head: true }).gte('created_at', iso7d)),
+          safeHead(supabase.from('admin_actions').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
+          safeHead(supabase.from('channel_videos').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
+          safeHead(supabase.from('showtimes').select('id', { count: 'exact', head: true }).gte('created_at', iso24h)),
           supabase.from('channels').select('videos_last_fetched_at').order('videos_last_fetched_at', { ascending: false }).limit(1).maybeSingle(),
           supabase.from('cinemas').select('showtimes_last_fetched_at').order('showtimes_last_fetched_at', { ascending: false }).limit(1).maybeSingle(),
-          supabase.from('channel_videos').select('*', { count: 'exact', head: true }).gt('created_at', last24h),
-          supabase.from('showtimes').select('*', { count: 'exact', head: true }).gt('created_at', last24h)
+          supabase.from('admin_actions').select('*').order('created_at', { ascending: false }).limit(10),
+          safeHead(supabase.from('pending_cinema_films').select('id', { count: 'exact', head: true }).is('admin_decision', null)),
+          safeHead(supabase.from('profile_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
+          safeHead(supabase.from('critic_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
+          safeHead(supabase.from('actor_credit_requests').select('id', { count: 'exact', head: true }).in('status', ['submitted', 'in_review', 'needs_information'])),
+          safeHead(supabase.from('contributions').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
+          safeHead(supabase.from('person_media').select('id', { count: 'exact', head: true }).eq('status', 'pending')),
+          safeHead(supabase.from('marketplace_opportunities').select('id', { count: 'exact', head: true }).eq('moderation_status', 'pending_review')),
         ]);
 
-        setLastSyncs({
-          videos: channels.data?.videos_last_fetched_at,
-          showtimes: cinemas.data?.showtimes_last_fetched_at,
-          videosCount: videoCount.count || 0,
-          showtimesCount: showtimeCount.count || 0
+        // 7-day trend buckets using lightweight HEAD count queries
+        const daySeries = await Promise.all(
+          days.map(async (b) => {
+            const [dFilms, dPeople, dActions, dReviews] = await Promise.all([
+              safeHead(supabase.from('films').select('id', { count: 'exact', head: true }).gte('created_at', b.start).lt('created_at', b.end)),
+              safeHead(supabase.from('people').select('id', { count: 'exact', head: true }).gte('created_at', b.start).lt('created_at', b.end)),
+              safeHead(supabase.from('admin_actions').select('id', { count: 'exact', head: true }).gte('created_at', b.start).lt('created_at', b.end)),
+              safeHead(supabase.from('reviews').select('id', { count: 'exact', head: true }).gte('created_at', b.start).lt('created_at', b.end)),
+            ]);
+            return {
+              day: b.label,
+              fullDate: b.fullDate,
+              films: dFilms,
+              people: dPeople,
+              actions: dActions,
+              reviews: dReviews,
+            };
+          })
+        );
+
+        if (!active) return;
+
+        setMetrics((prev) => ({
+          ...prev,
+          films,
+          people,
+          credits,
+          companies,
+          filmMedia,
+          reviews,
+          critics,
+          criticReviews,
+          plays,
+          cinemas,
+          showtimesTotal,
+          channels,
+          channelVideosTotal,
+          openOpportunities,
+          applicationsTotal,
+          socialDrafts,
+          apiKeysActive,
+          verifiedPeople,
+          ngFilms,
+          ghFilms,
+          keFilms,
+          zaFilms,
+          filmsWithPoster,
+          filmsWithBackdrop,
+          filmsWithSynopsis,
+          peopleWithPhoto,
+          peopleWithBio,
+          films24h,
+          films7d,
+          people24h,
+          people7d,
+          reviews24h,
+          reviews7d,
+          actions24h,
+          videos24h,
+          showtimes24h,
+          lastVideoSync: lastChRes?.data?.videos_last_fetched_at || null,
+          lastShowtimeSync: lastCinRes?.data?.showtimes_last_fetched_at || null,
+        }));
+
+        setTrendData(daySeries);
+        const claimCount = qActorClaims + qCriticClaims;
+        const contributionCount = qContribs + qMedia;
+        setQueueCounts({
+          claimCount,
+          cinemaCount: qCinema,
+          marketplaceCount: qMarketOpps,
+          actorCreditCount: qActorCredits,
+          contributionCount,
+          totalCount: claimCount + qCinema + qMarketOpps + qActorCredits + contributionCount,
         });
-      } catch (e) {
-        console.error('Error fetching sync times:', e);
+
+        const actions = recentActionsRes?.data || [];
+        if (actions.length > 0) {
+          setRecentActivity(
+            actions.map((a) => ({
+              type: a.entity_type,
+              action: a.action_type,
+              text: `${a.action_type === 'create' ? 'Created' : a.action_type === 'delete' ? 'Deleted' : 'Updated'} ${
+                a.entity_type === 'film' ? 'movie' : a.entity_type
+              }: ${a.entity_name || 'Record'}`,
+              time: new Date(a.created_at).toLocaleString(),
+            }))
+          );
+        } else {
+          const [fRes, rRes] = await Promise.all([
+            supabase.from('films').select('title, created_at').order('created_at', { ascending: false }).limit(5),
+            supabase.from('reviews').select('body, rating, created_at').order('created_at', { ascending: false }).limit(5),
+          ]);
+          if (!active) return;
+          setRecentActivity(
+            [
+              ...(fRes.data || []).map((f) => ({
+                type: 'film',
+                text: `New film indexed: ${f.title}`,
+                time: new Date(f.created_at).toLocaleString(),
+                ts: new Date(f.created_at).getTime(),
+              })),
+              ...(rRes.data || []).map((r) => ({
+                type: 'review',
+                text: `New ${r.rating}★ review: "${(r.body || '').slice(0, 42)}..."`,
+                time: new Date(r.created_at).toLocaleString(),
+                ts: new Date(r.created_at).getTime(),
+              })),
+            ]
+              .sort((a, b) => b.ts - a.ts)
+              .slice(0, 8)
+          );
+        }
+      } catch (err) {
+        console.error('Overview load error:', err);
+      } finally {
+        if (active) setIsLoading(false);
       }
     };
 
-    const checkApiHealth = async () => {
+    const checkApiHealth = () => {
       ['tmdb', 'youtube'].forEach(async (provider) => {
         try {
           const res = await fetch(`/api/health?service=${provider}`);
-          setApiStatus(prev => ({ ...prev, [provider]: res.ok ? 'active' : 'error' }));
-        } catch (e) {
-          setApiStatus(prev => ({ ...prev, [provider]: 'error' }));
+          if (active) setApiStatus((prev) => ({ ...prev, [provider]: res.ok ? 'active' : 'error' }));
+        } catch {
+          if (active) setApiStatus((prev) => ({ ...prev, [provider]: 'error' }));
         }
       });
     };
 
-    fetchCounts();
-    fetchActivity();
-
-    if (user.role !== 'admin_limited') {
+    if (isLimitedAdmin) {
+      loadLimitedAdmin();
+    } else {
+      loadSuperAdmin();
       checkApiHealth();
-      checkSyncs();
     }
-  }, [user]);
 
-  const getActivityIcon = (type) => {
-    switch (type) {
-      case 'film': return 'solar:clapperboard-play-linear';
-      case 'person': return 'solar:user-linear';
-      case 'credit': return 'solar:document-text-linear';
-      case 'company': return 'solar:buildings-linear';
-      case 'user': return 'solar:user-linear';
-      case 'review': return 'solar:star-linear';
-      case 'sync': return 'solar:refresh-linear';
-      default: return 'solar:info-circle-linear';
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [user, isLimitedAdmin]);
 
   const handleRunScript = async (scriptName) => {
     const promise = (async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      
-      const headers = {
-        'Authorization': `Bearer ${session?.access_token || ''}`
-      };
-
+      const headers = { Authorization: `Bearer ${session?.access_token || ''}` };
       return fetch(`/api/cron/${scriptName}`, { headers });
-    })().then(async res => {
+    })().then(async (res) => {
       const text = await res.text();
       if (text.includes('import ') || text.includes('export ')) {
         throw new Error('Local dev detected: Vite cannot execute .ts scripts. Use vercel dev.');
@@ -238,161 +441,554 @@ export default function AdminOverview() {
       if (!res.ok) throw new Error(`Status ${res.status}`);
       return text;
     });
-    
+
     toast.promise(promise, {
       loading: `Executing ${scriptName}...`,
-      success: `${scriptName} executed (Check Production for real data)!`,
-      error: (err) => err.message
+      success: `${scriptName} executed successfully!`,
+      error: (err) => err.message,
     });
   };
 
-  const isLimitedAdmin = user?.role === 'admin_limited';
+  const getActivityIcon = (type) => {
+    switch (type) {
+      case 'film': return 'solar:clapperboard-play-linear';
+      case 'person': return 'solar:user-linear';
+      case 'credit': return 'solar:document-text-linear';
+      case 'company': return 'solar:buildings-linear';
+      case 'review': return 'solar:star-linear';
+      case 'sync': return 'solar:refresh-linear';
+      default: return 'solar:bolt-linear';
+    }
+  };
 
-  const stats = isLimitedAdmin ? [
-    { label: 'My Movies Added', value: counts.myFilms, icon: 'solar:clapperboard-play-linear' },
-    { label: 'My People Added', value: counts.myPeople, icon: 'solar:user-linear' },
-    { label: 'My Credits Added', value: counts.myCredits, icon: 'solar:document-text-linear' },
-    { label: 'My Companies Added', value: counts.myCompanies, icon: 'solar:buildings-linear' },
-    { label: 'Updates Performed', value: counts.myUpdates, icon: 'solar:pen-linear' },
-    { label: 'Total Contributions', value: counts.myTotalActions, icon: 'solar:ranking-linear' }
-  ] : [
-    { label: 'Movies', value: counts.films, icon: 'solar:clapperboard-play-linear' },
-    { label: 'People', value: counts.people, icon: 'solar:user-linear' },
-    { label: 'Credits', value: counts.credits, icon: 'solar:document-text-linear' },
-    { label: 'Film Critics', value: counts.critics, icon: 'solar:chat-round-bold-linear' },
-    { label: 'Stage Plays', value: counts.plays, icon: 'solar:mask-hamsa-linear' },
-    { label: 'Reviews', value: counts.reviews, icon: 'solar:star-linear' }
-  ];
+  const pendingQueueItems = useMemo(() => ([
+    { label: 'Identity Claims', count: queueCounts.claimCount || 0, to: '/admin/claims', icon: 'solar:user-check-rounded-linear' },
+    { label: 'Cinema Matches', count: queueCounts.cinemaCount || 0, to: '/admin/cinema-films', icon: 'solar:ticket-linear' },
+    { label: 'Casting & Market', count: queueCounts.marketplaceCount || 0, to: '/admin/marketplace', icon: 'solar:case-minimalistic-linear' },
+    { label: 'Actor Credits', count: queueCounts.actorCreditCount || 0, to: '/admin/actor-credits', icon: 'solar:clapperboard-edit-linear' },
+    { label: 'Contributions', count: queueCounts.contributionCount || 0, to: '/admin/contributions', icon: 'solar:users-group-rounded-linear' },
+  ]), [queueCounts]);
 
-  const quickActions = isLimitedAdmin ? [
-    { label: 'Add movie record', icon: 'solar:clapperboard-play-linear', path: '/admin/films' },
-    { label: 'Manage people profiles', icon: 'solar:user-linear', path: '/admin/people' },
-    { label: 'Manage cast & crew credits', icon: 'solar:document-text-linear', path: '/admin/credits' },
-    { label: 'Manage corporate partners', icon: 'solar:buildings-linear', path: '/admin/companies' },
-    { label: 'Manage film critics', icon: 'solar:chat-round-bold-linear', path: '/admin/critics' },
-    { label: 'Manage theatre plays', icon: 'solar:mask-hamsa-linear', path: '/admin/plays' }
-  ] : [
-    { label: 'Add movie record', icon: 'solar:clapperboard-play-linear', path: '/admin/films' },
-    { label: 'Manage film critics', icon: 'solar:chat-round-bold-linear', path: '/admin/critics' },
-    { label: 'Manage theatre plays', icon: 'solar:mask-hamsa-linear', path: '/admin/plays' },
-    { label: 'AI review center', icon: 'solar:magic-stick-linear', path: '/admin/ai' },
-    { label: 'Sync cinema data', icon: 'solar:refresh-linear', path: '/admin/cinema-scraping' },
-    { label: 'Review identity claims', icon: 'solar:clipboard-list-linear', path: '/admin/claims' }
-  ];
+  const totalPendingQueue = queueCounts.totalCount ?? pendingQueueItems.reduce((s, x) => s + x.count, 0);
+
+  if (isLimitedAdmin) {
+    const myStats = [
+      { label: 'My Movies Added', value: metrics.myFilms, icon: 'solar:clapperboard-play-linear', to: '/admin/films' },
+      { label: 'My People Added', value: metrics.myPeople, icon: 'solar:user-linear', to: '/admin/people' },
+      { label: 'My Credits Added', value: metrics.myCredits, icon: 'solar:document-text-linear', to: '/admin/credits' },
+      { label: 'My Companies Added', value: metrics.myCompanies, icon: 'solar:buildings-linear', to: '/admin/companies' },
+      { label: 'Updates Performed', value: metrics.myUpdates, icon: 'solar:pen-linear', to: '/admin/films' },
+      { label: 'Total Contributions', value: metrics.myTotalActions, icon: 'solar:ranking-linear', to: '/admin/people' },
+    ];
+
+    return (
+      <div className="space-y-6">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <p className="text-brand text-xs font-bold uppercase tracking-wider mb-1">Sub-Admin Workspace</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight">My Overview</h1>
+            <p className="text-text-muted text-sm mt-1">Your contribution stats, permissions, and recent edits.</p>
+          </div>
+          <span className="inline-flex items-center gap-2 self-start px-3 py-1.5 bg-brand/10 rounded-xl border border-brand/20 text-[11px] font-bold text-brand uppercase">
+            <Icon icon="solar:shield-check-bold" />
+            Role: Sub-Admin
+          </span>
+        </header>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {myStats.map((stat) => (
+            <Link key={stat.label} to={stat.to} className="card-cal p-5 border border-border hover:border-brand/40 transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-bold text-text-muted uppercase tracking-wider">{stat.label}</span>
+                <Icon icon={stat.icon} className="text-xl text-brand" />
+              </div>
+              <div className="text-2xl font-bold text-text-primary tabular-nums">
+                {isLoading ? <div className="h-8 w-16 bg-surface-2 rounded animate-pulse" /> : stat.value.toLocaleString()}
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 card-cal border border-border overflow-hidden">
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-surface-2/40">
+              <h2 className="text-base font-bold text-text-primary">My Recent Contributions</h2>
+              <span className="text-[11px] font-bold text-brand">{recentActivity.length} events</span>
+            </div>
+            <div className="divide-y divide-border">
+              {recentActivity.length === 0 ? (
+                <div className="p-10 text-center text-xs text-text-muted">No edits logged yet.</div>
+              ) : (
+                recentActivity.map((act, i) => (
+                  <div key={i} className="px-5 py-3.5 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center shrink-0">
+                      <Icon icon={getActivityIcon(act.type)} className="text-brand" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-semibold text-text-primary truncate">{act.text}</p>
+                      <p className="text-[11px] text-text-muted mt-0.5">{act.time}</p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-5">
+            <div className="card-cal border border-border p-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-4">Workspace Shortcuts</h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  { label: 'Films', to: '/admin/films', icon: 'solar:clapperboard-play-linear' },
+                  { label: 'People', to: '/admin/people', icon: 'solar:user-linear' },
+                  { label: 'Credits', to: '/admin/credits', icon: 'solar:document-text-linear' },
+                  { label: 'Companies', to: '/admin/companies', icon: 'solar:buildings-linear' },
+                  { label: 'Critics', to: '/admin/critics', icon: 'solar:chat-round-bold-linear' },
+                  { label: 'Plays', to: '/admin/plays', icon: 'solar:mask-hamsa-linear' },
+                ].map((q) => (
+                  <Link key={q.to} to={q.to} className="flex items-center gap-2.5 p-3 rounded-xl border border-border bg-surface-2/50 hover:border-brand/40 text-xs font-bold text-text-primary">
+                    <Icon icon={q.icon} className="text-brand text-base shrink-0" />
+                    <span className="truncate">{q.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const todayFormatted = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   return (
-    <div className="space-y-10">
-      {/* Welcome Header */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <p className="text-brand text-xs font-bold mb-1">
-            {isLimitedAdmin ? 'Sub-Admin Workspace' : 'Administration'}
-          </p>
-          <h1 className="text-3xl font-bold text-text-primary tracking-tight">
-            {isLimitedAdmin ? 'My Overview' : 'Overview'}
-          </h1>
-          <p className="text-text-muted text-sm mt-1 max-w-xl font-medium">
-            {isLimitedAdmin 
-              ? 'Your personal contribution metrics, updates, and content editing dashboard.' 
-              : 'System metrics and administrative control center.'}
-          </p>
+    <div className="space-y-6">
+      {/* ── Top Command Header ── */}
+      <header className="rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-brand/10 border border-brand/20 text-[10px] font-black uppercase tracking-wider text-brand">
+                <Icon icon="solar:shield-up-bold" width="12" />
+                Command Center
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-bold text-emerald-500">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live · {todayFormatted}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-text-primary tracking-tight">
+              Platform Daily Overview
+            </h1>
+            <p className="text-xs sm:text-sm text-text-muted mt-1 max-w-2xl">
+              Real-time African cinema catalog, enrichment health, cinema &amp; YouTube feeds, casting marketplace, and moderation queues.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              to="/admin/films"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:brightness-110 transition shadow-sm"
+            >
+              <Icon icon="solar:add-circle-linear" width="15" />
+              <span>Films</span>
+            </Link>
+            <Link
+              to="/admin/credits/harvest"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface-2 text-text-primary text-xs font-bold hover:border-brand/40 transition"
+            >
+              <Icon icon="solar:magnifer-zoom-in-linear" width="15" className="text-brand" />
+              <span>Harvest</span>
+            </Link>
+            <Link
+              to="/admin/social"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface-2 text-text-primary text-xs font-bold hover:border-brand/40 transition"
+            >
+              <Icon icon="solar:magic-stick-3-linear" width="15" className="text-brand" />
+              <span>Social Studio</span>
+            </Link>
+            <Link
+              to="/admin/marketplace"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-surface-2 text-text-primary text-xs font-bold hover:border-brand/40 transition"
+            >
+              <Icon icon="solar:case-minimalistic-linear" width="15" className="text-brand" />
+              <span>Casting</span>
+            </Link>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-brand/10 rounded-xl border border-brand/20">
-            <Icon icon={isLimitedAdmin ? "solar:shield-check-bold" : "solar:shield-up-bold"} className="text-brand text-xs" />
-            <span className="text-[10px] font-bold text-brand uppercase">
-              {isLimitedAdmin ? 'Role: Sub-Admin' : 'Role: Super-Admin'}
+
+        {/* Pending Moderation Queue Strip */}
+        <div className="mt-5 pt-4 border-t border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-text-secondary shrink-0">
+            <Icon
+              icon={totalPendingQueue > 0 ? 'solar:bell-bing-bold' : 'solar:check-circle-bold'}
+              className={totalPendingQueue > 0 ? 'text-amber-400 text-base' : 'text-emerald-500 text-base'}
+            />
+            <span>
+              {totalPendingQueue > 0
+                ? `${totalPendingQueue} Pending Moderation Item${totalPendingQueue === 1 ? '' : 's'}`
+                : 'Moderation Queue Clear'}
             </span>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-green-500/10 rounded-xl border border-green-500/20">
-            <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
-            <span className="text-[10px] font-bold text-green-600 dark:text-green-400">System online</span>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {pendingQueueItems.map((q) => (
+              <Link
+                key={q.to}
+                to={q.to}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition ${
+                  q.count > 0
+                    ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                    : 'border-border bg-surface-2/60 text-text-muted hover:text-text-primary'
+                }`}
+              >
+                <Icon icon={q.icon} width="13" />
+                <span>{q.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] tabular-nums ${
+                    q.count > 0 ? 'bg-amber-500 text-black font-black' : 'bg-surface text-text-muted'
+                  }`}
+                >
+                  {q.count}
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
       </header>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
-        {stats.map((stat, i) => (
-          <div key={i} className="card-cal p-6 group transition-all hover:border-brand/30 relative overflow-hidden">
-            <div className="flex items-center justify-between mb-4 relative z-10">
-              <Icon icon={stat.icon} className="text-2xl text-text-muted group-hover:text-brand transition-colors" />
-              {stat.warning && (
-                <span className="flex h-2 w-2 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                </span>
-              )}
+      {/* ── Row 1: Daily 24h & 7d Pulse KPIs ── */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[
+          {
+            title: 'Catalog Films & Series',
+            value: metrics.films,
+            delta24h: metrics.films24h,
+            delta7d: metrics.films7d,
+            icon: 'solar:clapperboard-play-bold',
+            sub: `${formatCompact(metrics.credits)} credits · ${formatCompact(metrics.companies)} companies`,
+            to: '/admin/films',
+          },
+          {
+            title: 'Talent & Crew Profiles',
+            value: metrics.people,
+            delta24h: metrics.people24h,
+            delta7d: metrics.people7d,
+            icon: 'solar:users-group-rounded-bold',
+            sub: `${metrics.verifiedPeople.toLocaleString()} verified profiles`,
+            to: '/admin/people',
+          },
+          {
+            title: 'Cinemas & YouTube Syncs',
+            value: metrics.showtimes24h + metrics.videos24h,
+            valueLabel: 'In 24h',
+            delta24h: metrics.actions24h,
+            delta24hLabel: 'admin edits',
+            icon: 'solar:refresh-circle-bold',
+            sub: `${metrics.showtimes24h} showtimes · ${metrics.videos24h} videos (24h)`,
+            to: '/admin/cinema-scraping',
+          },
+          {
+            title: 'Reviews & Casting Calls',
+            value: metrics.reviews,
+            delta24h: metrics.reviews24h,
+            delta7d: metrics.reviews7d,
+            icon: 'solar:case-minimalistic-bold',
+            sub: `${metrics.openOpportunities} open casting calls · ${metrics.applicationsTotal} apps`,
+            to: '/admin/marketplace',
+          },
+        ].map((kpi) => (
+          <Link
+            key={kpi.title}
+            to={kpi.to}
+            className="rounded-2xl border border-border bg-surface p-5 hover:border-brand/40 transition-all group flex flex-col justify-between min-w-0"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-text-muted truncate">{kpi.title}</p>
+                <div className="mt-2 flex items-baseline gap-2">
+                  {isLoading ? (
+                    <div className="h-8 w-24 bg-surface-2 rounded-lg animate-pulse" />
+                  ) : (
+                    <>
+                      <span className="text-2xl sm:text-3xl font-extrabold text-text-primary tabular-nums tracking-tight">
+                        {kpi.value.toLocaleString()}
+                      </span>
+                      {kpi.valueLabel && (
+                        <span className="text-[10px] font-bold uppercase text-text-muted">{kpi.valueLabel}</span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand shrink-0 group-hover:scale-105 transition-transform">
+                <Icon icon={kpi.icon} width="20" />
+              </div>
             </div>
-            <div className="text-xl font-bold text-text-primary tabular-nums relative z-10 truncate">
-              {isLoading ? (
-                <div className="h-8 w-16 bg-surface-2 rounded-lg animate-pulse" />
-              ) : stat.isStatic ? stat.value : (stat.value || 0).toLocaleString()}
-            </div>
-            <p className="text-[10px] font-bold text-text-muted mt-1.5 opacity-60 uppercase tracking-wider">{stat.label}</p>
-            
-            <div className="absolute -right-4 -bottom-4 w-12 h-12 bg-brand/5 rounded-full blur-2xl group-hover:bg-brand/10 transition-colors" />
-          </div>
-        ))}
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {/* Recent Activity */}
-        <div className="lg:col-span-2 xl:col-span-2 card-cal p-0 overflow-hidden">
-          <div className="px-6 py-5 border-b border-border flex items-center justify-between bg-surface-2/30">
+            <div className="mt-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-text-muted truncate">{kpi.sub}</span>
+              <span className="shrink-0 font-bold text-emerald-500 tabular-nums">
+                +{kpi.delta24h.toLocaleString()} {kpi.delta24hLabel || '24h'}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </section>
+
+      {/* ── Row 2: 7-Day Activity Chart + Data Quality Health ── */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* 7-Day Activity Chart */}
+        <div className="xl:col-span-7 rounded-2xl border border-border bg-surface p-5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-lg font-bold text-text-primary">
-                {isLimitedAdmin ? 'My Recent Contributions' : 'Recent activity'}
-              </h2>
+              <h2 className="text-base font-bold text-text-primary">7-Day Platform Growth &amp; Activity</h2>
               <p className="text-xs text-text-muted mt-0.5">
-                {isLimitedAdmin 
-                  ? 'Your personal activity log and change history' 
-                  : 'Platform logs and event history'}
+                Daily ingested films, newly created people, and admin editorial actions
               </p>
             </div>
-            {recentActivity.length > 0 && (
-              <span className="text-[10px] font-bold text-brand bg-brand/10 px-2.5 py-1 rounded-md">
-                {recentActivity.length} Events
-              </span>
+            <div className="inline-flex rounded-xl border border-border bg-surface-2 p-1 text-[11px] font-bold">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'catalog', label: 'Films & People' },
+                { id: 'actions', label: 'Actions & Reviews' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setChartSeries(tab.id)}
+                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                    chartSeries === tab.id ? 'bg-brand text-white' : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-[260px] w-full">
+            {isLoading ? (
+              <div className="h-full w-full rounded-xl bg-surface-2 animate-pulse" />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="gradFilms" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#FF5A1F" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#FF5A1F" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="gradPeople" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#38BDF8" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="gradActions" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" vertical={false} />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#9CA3AF' }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip content={<ChartTooltip />} />
+                  {(chartSeries === 'all' || chartSeries === 'catalog') && (
+                    <>
+                      <Area type="monotone" dataKey="films" name="New Films" stroke="#FF5A1F" strokeWidth={2} fillOpacity={1} fill="url(#gradFilms)" />
+                      <Area type="monotone" dataKey="people" name="New People" stroke="#38BDF8" strokeWidth={2} fillOpacity={1} fill="url(#gradPeople)" />
+                    </>
+                  )}
+                  {(chartSeries === 'all' || chartSeries === 'actions') && (
+                    <>
+                      <Area type="monotone" dataKey="actions" name="Admin Actions" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#gradActions)" />
+                      <Area type="monotone" dataKey="reviews" name="Reviews" stroke="#A855F7" strokeWidth={2} fillOpacity={0} />
+                    </>
+                  )}
+                </AreaChart>
+              </ResponsiveContainer>
             )}
+          </div>
+        </div>
+
+        {/* Catalog Enrichment & Quality Completeness */}
+        <div className="xl:col-span-5 rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between min-w-0">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-base font-bold text-text-primary">Catalog Enrichment Health</h2>
+                <p className="text-xs text-text-muted mt-0.5">Live asset &amp; metadata coverage across MuviDB</p>
+              </div>
+              <Link to="/admin/people-enrichment" className="text-xs font-bold text-brand hover:underline shrink-0">
+                Enrich →
+              </Link>
+            </div>
+
+            <div className="space-y-3.5">
+              {[
+                { label: 'Films with Posters', count: metrics.filmsWithPoster, total: metrics.films, color: 'bg-brand' },
+                { label: 'Films with Backdrops', count: metrics.filmsWithBackdrop, total: metrics.films, color: 'bg-sky-400' },
+                { label: 'Films with Synopses', count: metrics.filmsWithSynopsis, total: metrics.films, color: 'bg-emerald-400' },
+                { label: 'People with Headshots', count: metrics.peopleWithPhoto, total: metrics.people, color: 'bg-amber-400' },
+                { label: 'People with Biographies', count: metrics.peopleWithBio, total: metrics.people, color: 'bg-violet-400' },
+              ].map((bar) => {
+                const percent = pct(bar.count, bar.total);
+                return (
+                  <div key={bar.label} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-text-secondary">{bar.label}</span>
+                      <span className="font-bold text-text-primary tabular-nums">
+                        {percent}% <span className="text-text-muted font-normal">({formatCompact(bar.count)})</span>
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-surface-2 overflow-hidden">
+                      <div className={`h-full rounded-full ${bar.color} transition-all duration-500`} style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-5 pt-4 border-t border-border/70 grid grid-cols-4 gap-2 text-center">
+            {[
+              { label: 'Nigeria', val: metrics.ngFilms },
+              { label: 'S. Africa', val: metrics.zaFilms },
+              { label: 'Kenya', val: metrics.keFilms },
+              { label: 'Ghana', val: metrics.ghFilms },
+            ].map((c) => (
+              <Link
+                key={c.label}
+                to="/admin/countries"
+                className="rounded-xl bg-surface-2/70 border border-border/70 py-2 px-1 hover:border-brand/40 transition"
+              >
+                <div className="text-xs font-extrabold text-text-primary tabular-nums">{formatCompact(c.val)}</div>
+                <div className="text-[10px] text-text-muted font-semibold">{c.label}</div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Row 3: 4 Core Domain Pillars ("What MuviDB Runs") ── */}
+      <section className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4">
+        {[
+          {
+            title: 'Catalog & Studios',
+            icon: 'solar:database-bold',
+            rows: [
+              ['Total Films & Series', metrics.films.toLocaleString()],
+              ['Companies (Prod/Dist)', metrics.companies.toLocaleString()],
+              ['Media & Trailers', metrics.filmMedia.toLocaleString()],
+            ],
+            links: [
+              { label: 'Companies', to: '/admin/companies' },
+              { label: 'Deduplicator', to: '/admin/deduplicator' },
+            ],
+          },
+          {
+            title: 'Editorial, Critics & Stage',
+            icon: 'solar:pen-new-square-bold',
+            rows: [
+              ['Verified Film Critics', metrics.critics.toLocaleString()],
+              ['Critic Reviews', metrics.criticReviews.toLocaleString()],
+              ['Theatre Plays', metrics.plays.toLocaleString()],
+            ],
+            links: [
+              { label: 'Social Studio', to: '/admin/social' },
+              { label: 'Awards', to: '/admin/awards' },
+            ],
+          },
+          {
+            title: 'Cinemas & Channels',
+            icon: 'solar:videocamera-record-bold',
+            rows: [
+              ['Active Cinemas', metrics.cinemas.toLocaleString()],
+              ['Total Showtimes', metrics.showtimesTotal.toLocaleString()],
+              ['YouTube Channels / Videos', `${metrics.channels} / ${formatCompact(metrics.channelVideosTotal)}`],
+            ],
+            links: [
+              { label: 'Cinema Films', to: '/admin/cinema-films' },
+              { label: 'Channels', to: '/admin/channels' },
+            ],
+          },
+          {
+            title: 'Marketplace & Dev API',
+            icon: 'solar:case-round-bold',
+            rows: [
+              ['Live Casting Calls', metrics.openOpportunities.toLocaleString()],
+              ['Applications Submitted', metrics.applicationsTotal.toLocaleString()],
+              ['Active API Keys / Drafts', `${metrics.apiKeysActive} / ${metrics.socialDrafts}`],
+            ],
+            links: [
+              { label: 'Marketplace', to: '/admin/marketplace' },
+              { label: 'API Keys', to: '/admin/api-keys' },
+            ],
+          },
+        ].map((pillar) => (
+          <div key={pillar.title} className="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between min-w-0">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h3 className="text-sm font-bold text-text-primary">{pillar.title}</h3>
+                <Icon icon={pillar.icon} className="text-brand text-lg shrink-0" />
+              </div>
+              <div className="space-y-2.5">
+                {pillar.rows.map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-text-muted truncate">{k}</span>
+                    <span className="font-bold text-text-primary tabular-nums shrink-0">{isLoading ? '—' : v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4 pt-3 border-t border-border/60 flex items-center gap-2">
+              {pillar.links.map((l) => (
+                <Link
+                  key={l.to}
+                  to={l.to}
+                  className="flex-1 text-center py-1.5 px-2.5 rounded-lg bg-surface-2 border border-border text-[11px] font-bold text-text-secondary hover:text-brand hover:border-brand/40 transition"
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* ── Row 4: Live Activity Stream + Sync & System Controls ── */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* Recent Platform Activity */}
+        <div className="xl:col-span-7 rounded-2xl border border-border bg-surface overflow-hidden min-w-0">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-surface-2/30">
+            <div>
+              <h2 className="text-base font-bold text-text-primary">Recent Platform Activity</h2>
+              <p className="text-xs text-text-muted mt-0.5">Latest editorial, ingestion, and moderation events</p>
+            </div>
+            <Link to="/admin/logs" className="text-xs font-bold text-brand hover:underline">
+              Full Logs →
+            </Link>
           </div>
           <div className="divide-y divide-border">
             {recentActivity.length === 0 ? (
-              <div className="p-12 text-center">
-                <div className="w-12 h-12 rounded-full bg-brand/10 flex items-center justify-center mx-auto mb-4">
-                  <Icon icon="solar:history-linear" className="text-brand text-2xl animate-spin-slow" />
-                </div>
-                <h3 className="text-sm font-bold text-text-primary">No actions logged yet</h3>
-                <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
-                  {isLimitedAdmin 
-                    ? 'Start managing films, credits, people, or companies to see your activity stream here!' 
-                    : 'No administrative actions have been captured in the system log.'}
-                </p>
-              </div>
+              <div className="p-10 text-center text-xs text-text-muted">No recent events captured yet.</div>
             ) : (
-              recentActivity.map((activity, index) => (
-                <div 
-                  key={index}
-                  className="flex items-center justify-between px-6 py-4 hover:bg-surface-2/50 transition-colors group"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-md bg-surface-2 flex items-center justify-center text-lg border border-border group-hover:border-brand/30 transition-colors">
-                      <Icon icon={getActivityIcon(activity.type)} className="text-xl text-text-muted group-hover:text-brand transition-colors" />
+              recentActivity.map((act, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-surface-2/40 transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center shrink-0">
+                      <Icon icon={getActivityIcon(act.type)} className="text-lg text-brand" />
                     </div>
-                    <div>
-                      <p className="text-sm font-bold text-text-primary leading-tight">{activity.text}</p>
-                      <div className="flex items-center gap-3 mt-1.5">
-                        <span className="text-[9px] font-bold text-brand px-2 py-0.5 bg-brand/5 rounded-md border border-brand/10 uppercase">
-                          {activity.type}
-                        </span>
-                        <span className="text-[10px] font-medium text-text-muted opacity-60">
-                          {activity.time}
-                        </span>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-text-primary truncate">{act.text}</p>
+                      <div className="flex items-center gap-2 mt-0.5 text-[10px] text-text-muted">
+                        <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand font-bold uppercase">{act.type}</span>
+                        <span>{act.time}</span>
                       </div>
                     </div>
-                  </div>
-                  <div className="text-text-muted opacity-0 group-hover:opacity-100 transition-all translate-x-2 group-hover:translate-x-0">
-                    <Icon icon="solar:alt-arrow-right-linear" className="w-5 h-5" />
                   </div>
                 </div>
               ))
@@ -400,215 +996,96 @@ export default function AdminOverview() {
           </div>
         </div>
 
-        {/* Quick Actions & Status */}
-        <div className="lg:col-span-1 xl:col-span-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-6">
-          <div className="card-cal p-6">
-            <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-5 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand" />
-              Quick actions
-            </h3>
-            <div className="space-y-3">
-              {quickActions.map((action, i) => (
-                <a 
-                  key={i} 
-                  href={action.path}
-                  className="w-full flex items-center gap-3 p-3 bg-surface-2/50 border border-border rounded-md hover:border-brand/40 hover:bg-surface-2 transition-all text-left group"
-                >
-                  <Icon icon={action.icon} className="text-xl text-text-muted group-hover:text-brand transition-transform" />
-                  <span className="text-sm font-bold text-text-primary group-hover:text-brand transition-colors">{action.label}</span>
-                </a>
+        {/* Operations, API Health & Manual Sync Triggers */}
+        <div className="xl:col-span-5 space-y-4 min-w-0">
+          <div className="rounded-2xl border border-border bg-surface p-5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-4">API Services &amp; Sync Jobs</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-2.5 mb-4">
+              {[
+                { name: 'Metadata Engine', status: 'active', icon: 'solar:cpu-linear' },
+                { name: 'TMDB Catalog API', status: apiStatus.tmdb, icon: 'solar:clapperboard-linear' },
+                { name: 'YouTube Feed API', status: apiStatus.youtube, icon: 'solar:videocamera-record-linear' },
+              ].map((svc) => (
+                <div key={svc.name} className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-surface-2 border border-border">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon icon={svc.icon} className="text-text-muted shrink-0" width="16" />
+                    <span className="text-xs font-bold text-text-primary truncate">{svc.name}</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold capitalize text-text-muted shrink-0">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        svc.status === 'active' ? 'bg-emerald-500' : svc.status === 'checking' ? 'bg-amber-400 animate-pulse' : 'bg-red-500'
+                      }`}
+                    />
+                    {svc.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2.5 pt-3 border-t border-border/70">
+              {[
+                { name: 'Fetch YouTube records', script: 'refresh-videos', last: metrics.lastVideoSync, count: metrics.videos24h },
+                { name: 'Update cinema showtimes', script: 'refresh-showtimes', last: metrics.lastShowtimeSync, count: metrics.showtimes24h },
+              ].map((job) => (
+                <div key={job.script} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-2/60 border border-border">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-bold text-text-primary truncate">{job.name}</p>
+                      {job.count > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-brand/15 text-brand text-[10px] font-bold">
+                          +{job.count} 24h
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-0.5">
+                      {job.last ? `Last run: ${new Date(job.last).toLocaleString()}` : 'Manual cron trigger'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRunScript(job.script)}
+                    className="w-9 h-9 rounded-xl bg-brand/10 border border-brand/25 text-brand flex items-center justify-center hover:bg-brand hover:text-white transition shrink-0 cursor-pointer"
+                    title={`Run ${job.name}`}
+                  >
+                    <Icon icon="solar:play-bold" width="12" />
+                  </button>
+                </div>
               ))}
             </div>
           </div>
 
-          {/* Contextual Side Panel */}
-          {isLimitedAdmin ? (
-            /* Sub-Admin Permissions Summary */
-            <div className="card-cal p-6">
-              <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-5 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                Your Permissions
+          <div className="rounded-2xl border border-brand/25 bg-gradient-to-br from-brand/5 via-surface to-surface-2 p-5">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-brand flex items-center gap-1.5">
+                <Icon icon="solar:key-minimalistic-square-bold" />
+                Developer API
               </h3>
-              <div className="space-y-3.5">
-                {[
-                  { name: 'Movies Tab', icon: 'solar:clapperboard-play-linear', allowed: true },
-                  { name: 'People Profiles', icon: 'solar:user-linear', allowed: true },
-                  { name: 'Credits Tab', icon: 'solar:document-text-linear', allowed: true },
-                  { name: 'Companies Tab', icon: 'solar:buildings-linear', allowed: true },
-                  { name: 'System Settings', icon: 'solar:settings-linear', allowed: false },
-                  { name: 'User Management', icon: 'solar:users-group-two-rounded-linear', allowed: false }
-                ].map((perm, i) => (
-                  <div key={i} className="flex items-center justify-between text-xs font-semibold text-text-primary">
-                    <div className="flex items-center gap-2">
-                      <Icon icon={perm.icon} className="text-text-muted text-base" />
-                      <span>{perm.name}</span>
-                    </div>
-                    <span className={`px-2 py-0.5 text-[9px] font-bold rounded-md ${
-                      perm.allowed 
-                        ? 'bg-green-500/10 text-green-500 border border-green-500/20' 
-                        : 'bg-red-500/10 text-red-500 border border-red-500/20'
-                    }`}>
-                      {perm.allowed ? 'READ/WRITE' : 'RESTRICTED'}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <span className="text-[11px] font-bold text-text-primary">{metrics.apiKeysActive} active keys</span>
             </div>
-          ) : (
-            /* System Health & APIs for Super Admin */
-            <div className="card-cal p-6">
-              <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-5 flex items-center justify-between">
-                <span>System status</span>
-                <div className="flex gap-1">
-                  <div className="w-1 h-1 rounded-full bg-green-500" />
-                  <div className="w-1 h-1 rounded-full bg-green-500" />
-                </div>
-              </h3>
-              <div className="space-y-4">
-                {[
-                  { name: 'Metadata processing', status: 'active', icon: 'solar:cpu-linear' },
-                  { name: 'Movie data (TMDB)', status: apiStatus.tmdb, icon: 'solar:clapperboard-linear' },
-                  { name: 'YouTube sync service', status: apiStatus.youtube, icon: 'solar:videocamera-record-linear' }
-                ].map((api, i) => (
-                  <div key={i} className="flex items-center justify-between p-3 bg-surface-2 rounded-md border border-border">
-                    <div className="flex items-center gap-3">
-                      <Icon icon={api.icon} className="text-lg text-text-muted" />
-                      <span className="text-xs font-bold text-text-primary">{api.name}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`w-1.5 h-1.5 rounded-full ${
-                        api.status === 'active' ? 'bg-green-500' : api.status === 'checking' ? 'bg-amber-500 animate-pulse' : 'bg-red-500'
-                      }`} />
-                      <span className="text-[10px] font-bold opacity-60">
-                        {api.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <p className="text-xs text-text-muted mb-3">
+              Manage REST API keys, Free/Pro rate limits, and endpoint permissions.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/admin/api-keys"
+                className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-brand text-white text-xs font-bold text-center hover:brightness-110 transition"
+              >
+                Manage API Keys
+              </Link>
+              <Link
+                to="/developers"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2 px-3 rounded-xl bg-surface border border-border text-text-primary text-xs font-bold hover:border-brand/40 transition inline-flex items-center gap-1"
+              >
+                <span>Docs</span>
+                <Icon icon="solar:arrow-right-up-linear" />
+              </Link>
             </div>
-          )}
-
-          {/* Contextual Bottom Side Panel */}
-          {isLimitedAdmin ? (
-            /* Editing guidelines for limited admin */
-            <div className="card-cal p-6 md:col-span-2 lg:col-span-1 xl:col-span-2 bg-gradient-to-br from-brand/5 to-transparent border-brand/20">
-              <h3 className="text-[10px] font-bold text-brand uppercase tracking-wider mb-3.5 flex items-center gap-2">
-                <Icon icon="solar:magic-stick-bold" />
-                Contributor Guidelines
-              </h3>
-              <ul className="space-y-2.5 text-xs text-text-muted font-medium">
-                <li className="flex items-start gap-2">
-                  <span className="text-brand font-bold mt-0.5">•</span>
-                  <span><strong>Spelling:</strong> Ensure names match official records or spelling on IMDb/Wikipedia.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-brand font-bold mt-0.5">•</span>
-                  <span><strong>Images:</strong> Always upload clear, high-quality portraits and official posters.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-brand font-bold mt-0.5">•</span>
-                  <span><strong>Credits:</strong> Connect correct profiles instead of typing plain names when possible.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-brand font-bold mt-0.5">•</span>
-                  <span><strong>Audit Logs:</strong> All updates/deletions are tracked for system safety.</span>
-                </li>
-              </ul>
-            </div>
-          ) : (
-            <>
-              {/* Developer API & Access Quick Access */}
-              <div className="card-cal p-6 md:col-span-2 lg:col-span-1 xl:col-span-2 bg-gradient-to-br from-brand/5 via-surface to-surface-2 border-brand/20">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-[10px] font-bold text-brand uppercase tracking-wider flex items-center gap-2">
-                    <Icon icon="solar:key-minimalistic-square-bold" />
-                    Developer API & Access Control
-                  </h3>
-                  <Link
-                    to="/admin/api-keys"
-                    className="text-[10px] font-bold text-brand hover:underline flex items-center gap-1"
-                  >
-                    <span>Manage Keys</span>
-                    <Icon icon="solar:arrow-right-linear" />
-                  </Link>
-                </div>
-                <p className="text-xs text-text-muted mb-4">
-                  Configure REST API keys, assign tiers (Free vs Pro vs Enterprise), adjust rate limits, and manage endpoint permissions.
-                </p>
-                <div className="grid grid-cols-2 gap-2 mb-4 text-xs">
-                  <div className="p-2.5 rounded-lg bg-surface border border-border">
-                    <div className="text-[10px] font-bold text-emerald-400 uppercase">Free Tier</div>
-                    <div className="text-text-primary font-bold text-xs mt-0.5">60 req/min</div>
-                    <div className="text-[10px] text-text-muted">Max 500 Records Preview</div>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-surface border border-brand/30">
-                    <div className="text-[10px] font-bold text-amber-400 uppercase">Pro Tier</div>
-                    <div className="text-text-primary font-bold text-xs mt-0.5">600 req/min</div>
-                    <div className="text-[10px] text-text-muted">Full Catalog + Box Office</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <Link
-                    to="/admin/api-keys"
-                    className="flex-1 py-2 px-3 rounded-lg bg-brand text-white text-xs font-bold text-center hover:bg-brand/90 transition shadow-sm"
-                  >
-                    Issue / Edit API Keys
-                  </Link>
-                  <Link
-                    to="/developers"
-                    target="_blank"
-                    className="py-2 px-3 rounded-lg bg-surface border border-border text-text-primary text-xs font-semibold hover:bg-surface-2 transition flex items-center gap-1"
-                  >
-                    <span>API Docs</span>
-                    <Icon icon="solar:arrow-right-up-linear" />
-                  </Link>
-                </div>
-              </div>
-
-              {/* Automation Hub for Super Admin */}
-              <div className="card-cal p-6 md:col-span-2 lg:col-span-1 xl:col-span-2">
-                <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-5">
-                  Maintenance
-                </h3>
-              <div className="space-y-4">
-                {[
-                  { name: 'Fetch YouTube records', script: 'refresh-videos', desc: 'Sync latest external content', last: lastSyncs.videos, count: lastSyncs.videosCount },
-                  { name: 'Update cinema listings', script: 'refresh-showtimes', desc: 'Sync local theater data', last: lastSyncs.showtimes, count: lastSyncs.showtimesCount }
-                ].map((job, i) => (
-                  <div key={i} className="group">
-                    <div className="flex items-center justify-between mb-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-bold text-text-primary line-clamp-1">{job.name}</p>
-                          {job.count > 0 && (
-                            <span className="text-[8px] font-bold bg-brand/10 text-brand px-1.5 py-0.5 rounded-xl">
-                              +{job.count} recently
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-text-muted font-medium">
-                          {job.last ? `Last run: ${new Date(job.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : job.desc}
-                        </p>
-                      </div>
-                      <button 
-                        onClick={() => handleRunScript(job.script)}
-                        className="w-8 h-8 flex items-center justify-center bg-brand/5 border border-brand/20 text-brand rounded-lg hover:bg-brand hover:text-white transition-all shadow-sm"
-                        title="Run task"
-                      >
-                        <Icon icon="solar:play-bold" className="text-[10px]" />
-                      </button>
-                    </div>
-                    {i < 1 && <div className="h-[1px] w-full bg-border mt-3 opacity-50" />}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
-

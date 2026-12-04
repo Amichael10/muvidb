@@ -124,8 +124,9 @@ export function useAdminNotifications(enabled) {
     refresh();
     if (!enabled || !supabase) return undefined;
 
+    const channelName = `admin-dashboard-notifications-${Math.random().toString(36).slice(2, 8)}`;
     const channel = supabase
-      .channel('admin-dashboard-notifications')
+      .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pending_cinema_films' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profile_claims' }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'critic_claims' }, refresh)

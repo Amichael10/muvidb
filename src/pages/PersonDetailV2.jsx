@@ -188,6 +188,7 @@ export default function PersonDetailV2() {
   const [activeStageRole, setActiveStageRole] = useState('all')
   const [visibleStageCount, setVisibleStageCount] = useState(24)
   const [passportOpen, setPassportOpen] = useState(false)
+  const [passportInitialTab, setPassportInitialTab] = useState('spotlight')
   const [whatsappOptInOpen, setWhatsappOptInOpen] = useState(false)
   const [showAddMedia, setShowAddMedia] = useState(false)
   const [addMediaInitialType, setAddMediaInitialType] = useState('video')
@@ -1234,14 +1235,34 @@ export default function PersonDetailV2() {
                   ) : <span>Nationality: {label}</span>
                 })()}
 
-                {representations?.length > 0 && representations[0]?.companies?.name && (
-                  <span>
-                    Agency:{' '}
-                    <Link to={`/companies/${representations[0].companies.slug || representations[0].companies.id}`} className="text-brand font-medium hover:underline">
-                      {representations[0].companies.name}
-                    </Link>
-                  </span>
-                )}
+                {representations?.length > 0 &&
+                  representations
+                    .filter((r) => r?.companies?.name)
+                    .map((rep, idx) => {
+                      const compType = String(rep.companies?.company_type || '').toLowerCase();
+                      const repType = String(rep.representation_type || '').toLowerCase();
+                      const label =
+                        compType.includes('academy') ||
+                        compType.includes('institut') ||
+                        compType.includes('school')
+                          ? 'Institution'
+                          : repType.includes('founder') || repType.includes('co-host')
+                          ? rep.representation_type
+                          : compType.includes('agency') || compType.includes('management')
+                          ? 'Agency'
+                          : 'Studio / Affiliation';
+                      return (
+                        <span key={rep.id || `${rep.companies.id}-${idx}`}>
+                          {label}:{' '}
+                          <Link
+                            to={`/companies/${rep.companies.slug || rep.companies.id}`}
+                            className="text-brand font-medium hover:underline"
+                          >
+                            {rep.companies.name}
+                          </Link>
+                        </span>
+                      );
+                    })}
 
                 {person.date_of_birth && (
                   <span>Born: {formatDateOfBirth(person.date_of_birth)}</span>
@@ -1385,13 +1406,28 @@ export default function PersonDetailV2() {
                           <Icon icon="solar:letter-bold" width="16" className="text-amber-400" />
                           <span>Contact Rep / Book</span>
                         </button>
+                        <button
+                          onClick={() => {
+                            setPassportInitialTab('spotlight');
+                            setPassportOpen(true);
+                            setMoreActionsOpen(false);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-text-primary hover:bg-surface-2 hover:text-brand transition font-medium text-left"
+                        >
+                          <Icon icon="solar:qr-code-bold" width="16" className="text-brand" />
+                          <span>Share Spotlight Card</span>
+                        </button>
                         {person.claimed_by && (
                           <button
-                            onClick={() => { setPassportOpen(true); setMoreActionsOpen(false); }}
+                            onClick={() => {
+                              setPassportInitialTab('pdf');
+                              setPassportOpen(true);
+                              setMoreActionsOpen(false);
+                            }}
                             className="w-full flex items-center gap-2.5 px-4 py-2.5 text-text-primary hover:bg-surface-2 hover:text-brand transition font-medium text-left"
                           >
                             <Icon icon="solar:passport-linear" width="16" className="text-brand" />
-                            <span>Career Passport</span>
+                            <span>Career Passport / CV</span>
                           </button>
                         )}
                         <button
@@ -2698,6 +2734,11 @@ export default function PersonDetailV2() {
           person={person}
           credits={person.credits || []}
           stageCredits={stageCredits}
+          channelVideos={channelVideos}
+          audienceViewsOverride={totalYoutubeViews}
+          boxOfficeOverride={displayBoxOffice}
+          initialTab={passportInitialTab}
+          personalized={Boolean(user && person?.claimed_by === user.id)}
           onClose={() => setPassportOpen(false)}
         />
       )}

@@ -218,7 +218,19 @@ export default function ProDashboard() {
 
   const [theaterVideo, setTheaterVideo] = useState(null);
   const [passportOpen, setPassportOpen] = useState(false);
+  const [passportInitialTab, setPassportInitialTab] = useState('spotlight');
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+
+  const openShareStudio = (tab = 'spotlight') => {
+    setPassportInitialTab(tab);
+    setPassportOpen(true);
+  };
+
+  useEffect(() => {
+    if (searchParams.get('share') === 'spotlight' && access?.people) {
+      openShareStudio('spotlight');
+    }
+  }, [searchParams, access]);
   const [exporting, setExporting] = useState(null);
 
   // Quick YouTube Channel Connect (Overview)
@@ -1287,7 +1299,7 @@ export default function ProDashboard() {
                         </label>
                       </>
                     )}
-                    <div className="mt-3.5 grid grid-cols-2 gap-2">
+                    <div className="mt-3.5 grid grid-cols-3 gap-2">
                       <button
                         onClick={() => setEditingProfile(true)}
                         className="rounded-xl border border-border bg-surface-2 py-2 text-xs font-semibold text-text-primary transition hover:border-brand/40"
@@ -1295,7 +1307,13 @@ export default function ProDashboard() {
                         Edit Bio
                       </button>
                       <button
-                        onClick={() => setPassportOpen(true)}
+                        onClick={() => openShareStudio('spotlight')}
+                        className="rounded-xl border border-brand/40 bg-brand/15 py-2 text-xs font-bold text-brand transition hover:bg-brand hover:text-black"
+                      >
+                        Share Card
+                      </button>
+                      <button
+                        onClick={() => openShareStudio('pdf')}
                         className="rounded-xl bg-brand py-2 text-xs font-bold text-black transition hover:brightness-110"
                       >
                         Export EPK
@@ -2803,11 +2821,11 @@ export default function ProDashboard() {
       {/* Mobile Sticky Quick Action Dock (< lg) */}
       <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden p-3 bg-black/85 backdrop-blur-xl border-t border-border flex items-center justify-between gap-3">
         <button
-          onClick={() => setPassportOpen(true)}
+          onClick={() => openShareStudio('spotlight')}
           className="flex-1 flex items-center justify-center gap-2 py-3 px-3 rounded-xl border border-border bg-surface-2 text-xs font-black text-text-primary hover:border-brand/40 transition active:scale-95"
         >
-          <Icon icon="solar:document-text-bold" className="text-brand" width="16" />
-          <span>Export CV / EPK</span>
+          <Icon icon="solar:qr-code-bold" className="text-brand" width="16" />
+          <span>Share Card</span>
         </button>
         <button
           onClick={() => setAddingCredit(true)}
@@ -2824,8 +2842,19 @@ export default function ProDashboard() {
       {uploadingPhoto && <PhotoUploadModal person={person} onClose={() => setUploadingPhoto(false)} onSaved={load} />}
       {uploadingVideo && <VideoUploadModal person={person} credits={credits} onClose={() => setUploadingVideo(false)} onSaved={load} />}
       {theaterVideo && <ProVideoTheaterModal video={theaterVideo} onClose={() => setTheaterVideo(null)} />}
-      {welcomeOpen && <CareerPassportWelcome firstName={person.name?.split(' ')[0]} onDismiss={() => setWelcomeOpen(false)} onCreate={() => { setWelcomeOpen(false); setPassportOpen(true); }} />}
-      {passportOpen && <CareerPassportModal person={{ ...person, claimed: true }} credits={credits} stageCredits={stageCredits} personalized onClose={() => setPassportOpen(false)} />}
+      {welcomeOpen && <CareerPassportWelcome firstName={person.name?.split(' ')[0]} onDismiss={() => setWelcomeOpen(false)} onCreate={() => { setWelcomeOpen(false); openShareStudio('spotlight'); }} />}
+      {passportOpen && (
+        <CareerPassportModal
+          person={{ ...person, claimed: true }}
+          credits={credits}
+          stageCredits={stageCredits}
+          audienceViewsOverride={youtubeViews}
+          boxOfficeOverride={reportedBoxOffice}
+          initialTab={passportInitialTab}
+          personalized
+          onClose={() => setPassportOpen(false)}
+        />
+      )}
       {showWalkthrough && <DashboardWalkthroughModal isOpen={showWalkthrough} onClose={() => setShowWalkthrough(false)} />}
     </main>
   );
