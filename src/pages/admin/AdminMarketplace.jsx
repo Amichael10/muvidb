@@ -13,6 +13,9 @@ export default function AdminMarketplace() {
   const [loading, setLoading] = useState(true);
   const [editingItem, setEditingItem] = useState(null); // { type: 'opportunities' | 'equipment', item }
   const [savingEdit, setSavingEdit] = useState(false);
+  const [exaQuery, setExaQuery] = useState('');
+  const [scoutingExa, setScoutingExa] = useState(false);
+  const [exaReport, setExaReport] = useState(null);
 
   async function loadAll() {
     setLoading(true);
@@ -36,6 +39,34 @@ export default function AdminMarketplace() {
   useEffect(() => {
     loadAll();
   }, []);
+
+  async function runExaCastingScout(e) {
+    if (e) e.preventDefault();
+    setScoutingExa(true);
+    try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch('/api/marketplace?resource=exa_scout', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: exaQuery.trim() || undefined,
+          limit: 8,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Exa scout failed');
+      setExaReport(data);
+      setStatusFilter('pending_review');
+      toast.success(
+        `Staged ${data.insertedCount || 0} Exa draft(s) into Pending Review (${data.skippedDuplicates || 0} duplicates skipped).`,
+      );
+      await loadAll();
+    } catch (err) {
+      toast.error(err.message || 'Exa scout failed');
+    } finally {
+      setScoutingExa(false);
+    }
+  }
 
   async function moderateOpportunity(id, patch) {
     try {
@@ -216,6 +247,45 @@ export default function AdminMarketplace() {
         )}
       </div>
 
+      {tab === 'opportunities' && (
+        <form
+          onSubmit={runExaCastingScout}
+          className="flex flex-col md:flex-row md:items-center gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5"
+        >
+          <div className="flex items-center gap-2 shrink-0">
+            <Icon icon="solar:radar-2-bold" className="text-emerald-400" width="18" />
+            <div>
+              <p className="text-xs font-black text-text-primary">Scout Opportunities with Exa</p>
+              <p className="text-[11px] text-text-muted">Stages results strictly as unpublished drafts (pending review).</p>
+            </div>
+          </div>
+          <input
+            type="text"
+            value={exaQuery}
+            onChange={(e) => setExaQuery(e.target.value)}
+            placeholder="Optional custom query (e.g. Nollywood Lagos casting call OR film grant 2026)"
+            className="flex-1 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs text-text-primary outline-none focus:border-emerald-500"
+          />
+          <button
+            type="submit"
+            disabled={scoutingExa}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-black hover:bg-emerald-400 disabled:opacity-50 shrink-0"
+          >
+            <Icon
+              icon={scoutingExa ? 'solar:refresh-linear' : 'solar:magnifer-zoom-in-bold'}
+              className={scoutingExa ? 'animate-spin' : ''}
+              width="15"
+            />
+            <span>{scoutingExa ? 'Scouting Exa...' : 'Scout Pending Drafts'}</span>
+          </button>
+          {exaReport && (
+            <span className="text-[11px] font-semibold text-emerald-400 shrink-0">
+              +{exaReport.insertedCount} staged ({exaReport.skippedDuplicates} skipped)
+            </span>
+          )}
+        </form>
+      )}
+
       {loading ? (
         <div className="h-44 rounded-2xl bg-surface animate-pulse" />
       ) : tab === 'opportunities' ? (
@@ -243,6 +313,11 @@ export default function AdminMarketplace() {
                     >
                       {opp.moderation_status}
                     </span>
+                    {opp.source_platform === 'exa' && (
+                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-400">
+                        Exa Draft · Review Before Publish
+                      </span>
+                    )}
                     {opp.is_verified && (
                       <span className="inline-flex items-center gap-1 text-emerald-500">
                         <Icon icon="solar:verified-check-bold" width="13" /> Verified
@@ -259,7 +334,25 @@ export default function AdminMarketplace() {
                   <p className="text-xs text-text-muted">
                     {opp.company_name || opp.recruiter_name || 'Independent'} · {opp.city}, {opp.country} ·{' '}
                     {opp.application_method === 'walk_in' ? 'Walk-in Audition' : opp.application_method}
+                    {opp.source_url && (
+                      <>
+                        {' · '}
+                        <a
+                          href={opp.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-semibold text-emerald-400 hover:underline"
+                        >
+                          Inspect Source ↗
+                        </a>
+                      </>
+                    )}
                   </p>
+                  {opp.original_text && (
+                    <div className="mt-2 rounded-xl border border-border/70 bg-surface-2/60 p-2.5 text-[11px] text-text-secondary whitespace-pre-line max-w-2xl">
+                      {opp.original_text}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2 shrink-0">

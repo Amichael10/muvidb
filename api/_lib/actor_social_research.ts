@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js';
 import { generateAIContent } from './ai_service.js';
+import { exaSearch, formatExaExcerpt, hasExaKey, type ExaSearchResult } from './exa.js';
 import {
   discoverInstagramProfile,
   fetchInstagramAccountMedia,
@@ -449,8 +450,33 @@ export async function lookupPersonSocialAndBio(input: {
   const quickSearchLinks = buildQuickSearchLinks(ctx.name, topFilm);
   const searchEnginesUsed: string[] = [];
 
-  // Run Firecrawl (socials + bio/images), Wikipedia, and TMDB in parallel!
-  const [fcSocialsRes, fcBioRes, wikiRes, tmdbRes] = await Promise.all([
+  // Run Exa (neural web search), Firecrawl (socials + bio/images), Wikipedia, and TMDB in parallel!
+  const exaEnabled = hasExaKey();
+  const [exaSocialRes, exaBioRes, fcSocialsRes, fcBioRes, wikiRes, tmdbRes] = await Promise.all([
+    exaEnabled
+      ? exaSearch({
+          query: `"${ctx.name}" Nollywood instagram OR facebook profile interview`,
+          numResults: 6,
+          includeText: true,
+          includeHighlights: true,
+          maxCharacters: 1200,
+        }).catch((err: any) => {
+          console.warn('[actor_social_research] Exa social search failed:', err?.message);
+          return null;
+        })
+      : Promise.resolve(null),
+    exaEnabled
+      ? exaSearch({
+          query: `"${ctx.name}" Nigerian Nollywood actor filmmaker biography career awards${topFilm ? ` "${topFilm}"` : ''}`,
+          numResults: 5,
+          includeText: true,
+          includeHighlights: true,
+          maxCharacters: 2000,
+        }).catch((err: any) => {
+          console.warn('[actor_social_research] Exa bio search failed:', err?.message);
+          return null;
+        })
+      : Promise.resolve(null),
     firecrawlSearchRaw({
       query: `"${ctx.name}" instagram OR facebook Nollywood`,
       limit: 8,
@@ -465,19 +491,41 @@ export async function lookupPersonSocialAndBio(input: {
     fetchTmdbResearch(ctx.name, ctx.tmdbId),
   ]);
 
+  const exaCombined: ExaSearchResult[] = [
+    ...(exaSocialRes?.results || []),
+    ...(exaBioRes?.results || []),
+  ];
+  const exaUniqueMap = new Map<string, ExaSearchResult>();
+  for (const item of exaCombined) {
+    if (item?.url && !exaUniqueMap.has(item.url)) exaUniqueMap.set(item.url, item);
+  }
+  const exaUnique = [...exaUniqueMap.values()];
+
+  if (exaUnique.length > 0) searchEnginesUsed.push('Exa Neural Search');
   if (fcSocialsRes?.success || fcBioRes?.success) searchEnginesUsed.push('Firecrawl Web & Images');
   if (wikiRes) searchEnginesUsed.push('Wikipedia');
   if (tmdbRes) searchEnginesUsed.push('TMDB');
 
-  // Collect web results, snippets, and images from Firecrawl
+  // Collect web results, snippets, and images from Exa + Firecrawl
   const fcSocialWeb: any[] = fcSocialsRes?.data?.web || [];
   const fcBioWeb: any[] = fcBioRes?.data?.web || [];
   const fcImages: any[] = fcBioRes?.data?.images || [];
-  const combinedWeb = [...fcSocialWeb, ...fcBioWeb];
+  const exaAsWeb = exaUnique.map((item) => ({
+    url: item.url,
+    title: item.title,
+    description: formatExaExcerpt(item, 420),
+    markdown: item.text || '',
+    publishedDate: item.publishedDate,
+    _engine: 'Exa',
+  }));
+  const combinedWeb = [...exaAsWeb, ...fcSocialWeb, ...fcBioWeb];
 
   const firecrawlSnippets: string[] = combinedWeb
-    .slice(0, 8)
-    .map((item) => `[${item.title || item.url}] (${item.url}): ${item.description || item.markdown?.slice(0, 400) || ''}`)
+    .slice(0, 10)
+    .map((item) => {
+      const tag = item?._engine === 'Exa' ? '[Exa] ' : '';
+      return `${tag}[${item.title || item.url}] (${item.url}): ${item.description || item.markdown?.slice(0, 400) || ''}`;
+    })
     .filter(Boolean);
 
   // Also optionally run Gemini Google Search Grounding (bonus social/bio if free quota is available)
@@ -548,8 +596,9 @@ Return STRICT JSON:
   for (const item of combinedWeb) {
     const urlStr = String(item?.url || '');
     const blob = `${item?.title || ''} ${item?.description || ''}`;
+    const engineLabel = item?._engine === 'Exa' ? 'Exa web search' : 'Firecrawl web search';
     if (/instagram\.com\//i.test(urlStr)) {
-      registerHandle(urlStr, `Firecrawl web search: ${item?.title || urlStr}`);
+      registerHandle(urlStr, `${engineLabel}: ${item?.title || urlStr}`);
     }
     for (const h of extractHandlesFromText(blob)) {
       registerHandle(h, `Mentioned in search result: ${item?.title || urlStr}`);
@@ -625,7 +674,11 @@ Return STRICT JSON:
   registerFb(ctx.facebookUrl, 'Saved Facebook URL', 'Saved on MuviDB profile');
   for (const item of combinedWeb) {
     if (/facebook\.com\/|fb\.com\//i.test(String(item?.url || ''))) {
-      registerFb(item.url, String(item.title || ctx.name), 'Firecrawl web search');
+      registerFb(
+        item.url,
+        String(item.title || ctx.name),
+        item?._engine === 'Exa' ? 'Exa web search' : 'Firecrawl web search',
+      );
     }
   }
   if (Array.isArray(geminiParsed.facebook_candidates)) {
@@ -727,10 +780,11 @@ Return STRICT JSON:
   const allSources: Array<{ title: string; url: string }> = [
     ...(wikiRes ? [{ title: `Wikipedia: ${wikiRes.title}`, url: wikiRes.url }] : []),
     ...(tmdbRes ? [{ title: `TMDB: ${tmdbRes.name}`, url: tmdbRes.url }] : []),
+    ...exaUnique.slice(0, 5).map((e) => ({ title: `[Exa] ${e.title}`, url: e.url })),
     ...combinedWeb.slice(0, 6).map((w) => ({ title: String(w.title || w.url), url: String(w.url) })),
     ...geminiSources,
   ];
-  const uniqueSources = [...new Map(allSources.map((s) => [s.url, s])).values()].slice(0, 8);
+  const uniqueSources = [...new Map(allSources.map((s) => [s.url, s])).values()].slice(0, 10);
 
   return {
     person: {
@@ -758,6 +812,12 @@ Return STRICT JSON:
     imdbBio,
     searchEnginesUsed,
     sources: uniqueSources,
+    exaSources: exaUnique.slice(0, 6).map((item) => ({
+      title: item.title,
+      url: item.url,
+      publishedDate: item.publishedDate,
+      excerpt: formatExaExcerpt(item, 320),
+    })),
     quickSearchLinks,
     groundingWarning: groundingError,
   };
@@ -774,8 +834,20 @@ export async function generatePersonImdbBio(input: {
 }) {
   const ctx = await fetchActorContext(input);
 
-  // Pull real web biography facts before asking AI to write IMDb prose
-  const [fcBioRes, wikiRes, tmdbRes] = await Promise.all([
+  // Pull real web biography facts (Exa + Firecrawl + Wikipedia + TMDB) before asking AI to write IMDb prose
+  const [exaBioRes, fcBioRes, wikiRes, tmdbRes] = await Promise.all([
+    hasExaKey()
+      ? exaSearch({
+          query: `"${ctx.name}" Nigerian Nollywood actor biography early life career awards`,
+          numResults: 5,
+          includeText: true,
+          includeHighlights: true,
+          maxCharacters: 2000,
+        }).catch((err: any) => {
+          console.warn('[actor_social_research] Exa bio lookup failed:', err?.message);
+          return null;
+        })
+      : Promise.resolve(null),
     firecrawlSearchRaw({
       query: `"${ctx.name}" Nollywood actor biography early life career imdb wikipedia`,
       limit: 5,
@@ -785,11 +857,14 @@ export async function generatePersonImdbBio(input: {
     fetchTmdbResearch(ctx.name, ctx.tmdbId),
   ]);
 
+  const exaResults = exaBioRes?.results || [];
   const fcWeb: any[] = fcBioRes?.data?.web || [];
-  const firecrawlSnippets = fcWeb
-    .slice(0, 5)
-    .map((item) => `[${item.title || item.url}] (${item.url}): ${item.description || item.markdown?.slice(0, 450) || ''}`)
-    .filter(Boolean);
+  const firecrawlSnippets = [
+    ...exaResults.slice(0, 4).map((item) => `[Exa: ${item.title}] (${item.url}): ${formatExaExcerpt(item, 500)}`),
+    ...fcWeb
+      .slice(0, 5)
+      .map((item) => `[${item.title || item.url}] (${item.url}): ${item.description || item.markdown?.slice(0, 450) || ''}`),
+  ].filter(Boolean);
 
   const prompt = buildWebGroundedBioPrompt(ctx, {
     wikiExtract: wikiRes?.extract,
@@ -807,6 +882,7 @@ export async function generatePersonImdbBio(input: {
   const sources = [
     ...(wikiRes ? [{ title: `Wikipedia: ${wikiRes.title}`, url: wikiRes.url }] : []),
     ...(tmdbRes ? [{ title: `TMDB: ${tmdbRes.name}`, url: tmdbRes.url }] : []),
+    ...exaResults.slice(0, 4).map((e) => ({ title: `[Exa] ${e.title}`, url: e.url })),
     ...fcWeb.slice(0, 4).map((w) => ({ title: String(w.title || w.url), url: String(w.url) })),
   ];
 

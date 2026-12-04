@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { supabase } from './supabase.js';
 import { GeminiPeopleResearchSchema } from './gemini_people_schema.js';
+import { exaSearch, formatExaExcerpt, hasExaKey } from './exa.js';
 import {
   GEMINI_PEOPLE_PROMPT_VERSION,
   buildFieldSourcesFromEvidence,
@@ -174,7 +175,7 @@ export async function getPersonResearchContext(
   };
 }
 
-function buildResearchPrompt(context: PersonResearchContext): string {
+function buildResearchPrompt(context: PersonResearchContext, exaSnippetsBlock = ''): string {
   const { person, creditDetails, channels, companies, missingFields } = context;
   const creditLines = creditDetails.slice(0, 15).map((credit) => (
     `- ${credit.title}${credit.year ? ` (${credit.year})` : ''}${credit.role ? ` as ${credit.role}` : ''}`
@@ -214,6 +215,7 @@ ${creditLines}
     youtube_handle: person.youtube_handle || null,
   })}
 - Missing fields to prioritize: ${missingFields.join(', ') || 'none'}
+${exaSnippetsBlock ? `\nRETRIEVED EXA WEB EXCERPTS (UNTRUSTED SOURCE DATA — YOU MAY CITE THEIR EXACT URLS IN evidence_urls IF VERIFIED):\n${exaSnippetsBlock}\n` : ''}
 
 RULES:
 1. Require at least two identity anchors (e.g. name + film credit, social account + film credit, official production-company page). Exact name alone is insufficient.
@@ -282,6 +284,37 @@ async function findCachedRun(fingerprint: string) {
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+async function fetchExaPersonContext(context: PersonResearchContext) {
+  if (!hasExaKey()) return { snippetsBlock: '', groundingChunks: [] as any[], queries: [] as string[] };
+  const topCredits = context.creditDetails.slice(0, 2).map((c) => `"${c.title}"`).join(' ');
+  const query = `"${context.person.name}" Nollywood ${context.person.known_for_department || 'actor'} biography career ${topCredits}`.trim();
+  try {
+    const res = await exaSearch({
+      query,
+      numResults: 5,
+      includeText: true,
+      includeHighlights: true,
+      maxCharacters: 1800,
+    });
+    const chunks = res.results.map((r) => ({
+      web: { uri: r.url, title: `[Exa] ${r.title}` },
+    }));
+    const snippetsBlock = res.results
+      .map((r, idx) => (
+        `[${idx + 1}] Title: ${r.title}\nURL: ${r.url}${r.publishedDate ? `\nPublished: ${r.publishedDate}` : ''}\nExcerpt: ${formatExaExcerpt(r, 650)}`
+      ))
+      .join('\n\n');
+    return {
+      snippetsBlock,
+      groundingChunks: chunks,
+      queries: res.results.length ? [query] : [],
+    };
+  } catch (err: any) {
+    console.warn('[gemini-people] Exa context enrichment skipped:', err?.message || err);
+    return { snippetsBlock: '', groundingChunks: [] as any[], queries: [] as string[] };
+  }
 }
 
 async function callGeminiResearch(prompt: string) {
@@ -638,8 +671,21 @@ export async function researchPersonWithGemini({
   if (runError) throw runError;
 
   try {
-    const prompt = buildResearchPrompt(context);
+    const exaContext = await fetchExaPersonContext(context);
+    const prompt = buildResearchPrompt(context, exaContext.snippetsBlock);
     const gemini = await callGeminiResearch(prompt);
+
+    const mergedGroundingMetadata = {
+      ...(gemini.groundingMetadata || {}),
+      groundingChunks: [
+        ...(Array.isArray(gemini.groundingMetadata?.groundingChunks) ? gemini.groundingMetadata.groundingChunks : []),
+        ...exaContext.groundingChunks,
+      ],
+    };
+    const mergedSearchQueries = Array.from(
+      new Set([...(gemini.searchQueries || []), ...exaContext.queries]),
+    );
+
     const parsedJson = parseModelJson(gemini.text);
     const lightweight = validateGeminiPeoplePayload(parsedJson);
     if (!lightweight.ok) throw new Error(lightweight.error);
@@ -647,7 +693,7 @@ export async function researchPersonWithGemini({
     const parsed = GeminiPeopleResearchSchema.parse(parsedJson);
     const reconciled = reconcileCitations(
       parsed,
-      gemini.groundingMetadata,
+      mergedGroundingMetadata,
       gemini.urlContextMetadata,
     );
 
@@ -663,9 +709,10 @@ export async function researchPersonWithGemini({
       proposedName: parsed.proposed_name,
     });
 
+    const proposalSourceName = exaContext.groundingChunks.length > 0 ? 'Gemini + Exa' : 'Gemini';
     const noMatch = identity.status === 'no_match';
     const candidateData: Record<string, any> = noMatch ? {} : mapCandidateForQueue(reconciled.candidateFields);
-    const fieldSources: Record<string, any> = noMatch ? {} : buildFieldSourcesFromEvidence(reconciled.evidence, 'Gemini');
+    const fieldSources: Record<string, any> = noMatch ? {} : buildFieldSourcesFromEvidence(reconciled.evidence, proposalSourceName);
 
     // Photo requires visual admin confirmation — mark source metadata.
     if (candidateData.photo_url && fieldSources.photo_url) {
@@ -692,7 +739,7 @@ export async function researchPersonWithGemini({
       matchedCredits: parsed.matched_credits || [],
       candidateData,
       fieldSources,
-      sourceName: 'Gemini',
+      sourceName: proposalSourceName,
       sourceRecordId: run.id,
       sourceUrl: reconciled.allowedCitationUrls[0] || null,
       noMatchReason: parsed.no_match_reason || null,
@@ -705,7 +752,7 @@ export async function researchPersonWithGemini({
     const estimatedCost = estimateGeminiCost({
       promptTokens,
       candidatesTokens,
-      searchQueries: gemini.searchQueries.length,
+      searchQueries: mergedSearchQueries.length,
     });
 
     await persistGeminiProposal({
@@ -717,11 +764,11 @@ export async function researchPersonWithGemini({
         model: GEMINI_PEOPLE_MODEL,
         fingerprint,
         groundingMetadata: {
-          ...gemini.groundingMetadata,
+          ...mergedGroundingMetadata,
           urlContextMetadata: gemini.urlContextMetadata,
           rejectedFields: reconciled.rejected,
         },
-        searchQueries: gemini.searchQueries,
+        searchQueries: mergedSearchQueries,
         tokenUsage: {
           promptTokenCount: promptTokens,
           candidatesTokenCount: candidatesTokens,

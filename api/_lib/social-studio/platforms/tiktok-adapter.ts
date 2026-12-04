@@ -270,6 +270,39 @@ export class TikTokPlatformAdapter implements SocialPlatformAdapter {
           return await initVideoPublish(useFileUpload, videoBytes);
         } catch (initErr: any) {
           if (initErr?.details?.provider_code === 'unaudited_client_can_only_post_to_private_accounts') {
+            // Try private DIRECT_POST (SELF_ONLY) first if possible so the caption stays attached on TikTok;
+            // if TikTok still blocks direct post on a public creator account, fall back to MEDIA_UPLOAD inbox draft.
+            if (effectivePostMode === 'DIRECT_POST' && privacyLevel !== 'SELF_ONLY') {
+              try {
+                console.log('[TikTok Adapter] Public Direct Post blocked for unaudited app — retrying as SELF_ONLY Direct Post to preserve caption...');
+                const prevPrivacy = settings.privacy_level;
+                settings.privacy_level = 'SELF_ONLY';
+                const privateEndpoint = '/post/publish/video/init/';
+                const sourceInfo = useFileUpload && videoBytes
+                  ? {
+                      source: 'FILE_UPLOAD',
+                      video_size: videoBytes.length,
+                      chunk_size: getChunkPlan(videoBytes.length).chunkSize,
+                      total_chunk_count: getChunkPlan(videoBytes.length).totalChunks,
+                    }
+                  : { source: 'PULL_FROM_URL', video_url: targetAssetUrl };
+                return await this.postJson(privateEndpoint, {
+                  post_info: {
+                    title: String(request.caption || request.title || '').slice(0, 2200),
+                    privacy_level: 'SELF_ONLY',
+                    disable_duet: Boolean(settings.disable_duet || creatorInfo.duet_disabled),
+                    disable_stitch: Boolean(settings.disable_stitch || creatorInfo.stitch_disabled),
+                    disable_comment: Boolean(settings.disable_comment || creatorInfo.comment_disabled),
+                    video_cover_timestamp_ms: Math.max(0, Math.floor(Number(settings.video_cover_timestamp_ms) || 0)),
+                    ...commonDisclosure,
+                    is_aigc: Boolean(settings.is_aigc),
+                  },
+                  source_info: sourceInfo,
+                });
+              } catch {
+                // Account itself is public/unaudited — fall back to Creator Inbox Draft below
+              }
+            }
             console.log('[TikTok Adapter] TikTok app is in unaudited developer mode. Falling back to creator Inbox Draft (MEDIA_UPLOAD)...');
             effectivePostMode = 'MEDIA_UPLOAD';
             return await initVideoPublish(useFileUpload, videoBytes, 'MEDIA_UPLOAD');

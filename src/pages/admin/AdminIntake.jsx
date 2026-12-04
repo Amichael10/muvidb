@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import SEO from '../../components/SEO';
 import PersonSearchInput from '../../components/admin/PersonSearchInput';
+import ExaDiscoveryPanel from '../../components/admin/ExaDiscoveryPanel';
 import { authHeaders } from '../../lib/apiAuth';
 import { supabase } from '../../lib/supabase';
 import { uploadAdminImage } from '../../lib/imageUpload';
@@ -2534,6 +2535,55 @@ export default function AdminIntake() {
           </div>
         </div>
       )}
+
+      {/* ── EXA WEB SCOUT (REVIEW-ONLY STAGING) ── */}
+      <ExaDiscoveryPanel
+        defaultFocus="plays"
+        allowedFocuses={['plays', 'box_office', 'editorial']}
+        title="Exa Web Scout (Stage Plays, Box Office & Editorial Review)"
+        selectButtonLabel="Load into Intake Form"
+        onSelectCandidate={(candidate) => {
+          if (candidate.focus === 'plays') {
+            setActiveTab('play');
+            setPlayMode('new');
+            setLinkedPlay(null);
+            setPlayForm((prev) => ({
+              ...prev,
+              id: null,
+              title: candidate.title || prev.title,
+              year: candidate.year || prev.year,
+              venue: candidate.venue || prev.venue,
+              city: candidate.city || prev.city,
+              playwright: candidate.playwright || prev.playwright,
+              director: candidate.director || prev.director,
+              producer: candidate.company || prev.producer,
+              synopsis: candidate.synopsis || prev.synopsis,
+              source_url: candidate.sourceUrl || prev.source_url,
+              status: 'upcoming',
+            }));
+            toast.success('Loaded play lead from Exa — review details before publishing.');
+          } else if (candidate.focus === 'editorial') {
+            setActiveTab('critic_review');
+            setReviewForm((prev) => ({
+              ...prev,
+              film_title: candidate.filmTitle || candidate.title || prev.film_title,
+              publication: candidate.sourceTitle || prev.publication,
+              quote: candidate.evidenceQuote || candidate.synopsis || prev.quote,
+              review_url: candidate.sourceUrl || prev.review_url,
+            }));
+            toast.success('Loaded editorial quote from Exa — verify source before saving.');
+          } else {
+            setActiveTab('film');
+            setFilmForm((prev) => ({
+              ...prev,
+              title: candidate.filmTitle || candidate.title || prev.title,
+              year: candidate.year || prev.year,
+              synopsis: candidate.synopsis || prev.synopsis,
+            }));
+            toast.success('Loaded box office / film lead from Exa — verify figures before saving.');
+          }
+        }}
+      />
 
       {/* ── STEP 5: Destination Selector Tabs ── */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">

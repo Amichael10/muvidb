@@ -62,6 +62,10 @@ What would you like to create or explore today?`,
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [activeToolStatus, setActiveToolStatus] = useState(null);
+  const [showExaBar, setShowExaBar] = useState(false);
+  const [exaTopic, setExaTopic] = useState('');
+  const [exaLoading, setExaLoading] = useState(false);
+  const [exaFacts, setExaFacts] = useState([]);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -184,6 +188,33 @@ What would you like to create or explore today?`,
     toast.success('Copied to clipboard!');
   };
 
+  const runExaFactCheck = async (e) => {
+    e.preventDefault();
+    const topic = exaTopic.trim();
+    if (!topic || exaLoading) return;
+    setExaLoading(true);
+    try {
+      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          task: 'exa_editorial_research',
+          data: { topic, numResults: 5 },
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Exa research failed');
+      const facts = Array.isArray(data.facts) ? data.facts : [];
+      setExaFacts(facts);
+      if (facts.length === 0) toast('No verified Exa highlights found for that topic.');
+    } catch (err) {
+      toast.error(err.message || 'Could not fetch Exa facts');
+    } finally {
+      setExaLoading(false);
+    }
+  };
+
   return (
     <div className="flex h-[750px] flex-col rounded-3xl border border-white/10 bg-surface shadow-2xl overflow-hidden backdrop-blur-xl">
       {/* Header */}
@@ -209,6 +240,18 @@ What would you like to create or explore today?`,
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowExaBar((v) => !v)}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+              showExaBar
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                : 'border-white/10 bg-surface text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Icon icon="solar:radar-2-bold" width="14" />
+            <span>Exa Fact Check</span>
+          </button>
+          <button
+            type="button"
             onClick={clearChat}
             title="Clear Chat History"
             className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-surface px-3 py-1.5 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-surface-3 transition-all"
@@ -218,6 +261,61 @@ What would you like to create or explore today?`,
           </button>
         </div>
       </div>
+
+      {showExaBar && (
+        <div className="border-b border-white/10 bg-emerald-500/[0.04] px-6 py-3 space-y-2.5">
+          <form onSubmit={runExaFactCheck} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={exaTopic}
+              onChange={(e) => setExaTopic(e.target.value)}
+              placeholder="Verify film/actor/box office facts via Exa before drafting (e.g. Funke Akindele 2026 box office)..."
+              className="flex-1 rounded-xl border border-white/10 bg-surface px-3 py-1.5 text-xs text-text-primary outline-none focus:border-emerald-500"
+            />
+            <button
+              type="submit"
+              disabled={exaLoading || !exaTopic.trim()}
+              className="rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-black text-black hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {exaLoading ? 'Checking...' : 'Check Exa Sources'}
+            </button>
+          </form>
+          {exaFacts.length > 0 && (
+            <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+              {exaFacts.map((fact, idx) => (
+                <div
+                  key={`${fact.sourceUrl}-${idx}`}
+                  className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-surface p-2 text-[11px]"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-text-primary font-medium">{fact.claim}</p>
+                    <a
+                      href={fact.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-400 hover:underline block truncate"
+                    >
+                      Source: {fact.sourceTitle || fact.sourceUrl}
+                    </a>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInput((prev) =>
+                        `${prev ? `${prev}\n` : ''}Verified Exa fact (${fact.sourceUrl}): ${fact.claim}`,
+                      );
+                      toast.success('Added verified fact to prompt input');
+                    }}
+                    className="shrink-0 rounded-lg bg-brand px-2 py-1 text-[10px] font-bold text-on-brand"
+                  >
+                    Use in Prompt
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Messages Feed */}
       <div className="flex-1 overflow-y-auto p-6 space-y-6">

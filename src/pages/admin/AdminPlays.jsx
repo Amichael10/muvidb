@@ -9,6 +9,7 @@ import ImageField from '../../components/admin/ImageField';
 import Drawer from '../../components/admin/Drawer';
 import CriticReviewsEditor from '../../components/admin/CriticReviewsEditor';
 import PlayImagesEditor from '../../components/admin/PlayImagesEditor';
+import ExaDiscoveryPanel from '../../components/admin/ExaDiscoveryPanel';
 import SEO from '../../components/SEO';
 
 const BLANK_INSTAGRAM_IMPORT = {
@@ -185,6 +186,42 @@ export default function AdminPlays() {
       setFormData(BLANK_FORM);
       setSavedCredits([]);
     }
+    setIsDrawerOpen(true);
+  };
+
+  const handleLoadExaPlay = (candidate) => {
+    setEditingPlay(null);
+    setFormData({
+      ...BLANK_FORM,
+      title: candidate.title || '',
+      slug: '',
+      playwright: candidate.playwright || '',
+      director: candidate.director || '',
+      producer: candidate.company || '',
+      venue: candidate.venue || '',
+      city: candidate.city || 'Lagos',
+      country: 'Nigeria',
+      synopsis: candidate.synopsis || '',
+      year: candidate.year || new Date().getFullYear(),
+      source_url: candidate.sourceUrl || '',
+      status: 'upcoming',
+    });
+    setSavedCredits([]);
+    setCredits(
+      Array.isArray(candidate.castNames)
+        ? candidate.castNames.slice(0, 12).map((name) => ({
+            person_id: null,
+            name,
+            role: 'cast',
+            character_name: '',
+            department: 'Acting',
+          }))
+        : [],
+    );
+    setFormMsg({
+      type: 'success',
+      text: 'Loaded from Exa staging. Review & verify every field before clicking Save Play.',
+    });
     setIsDrawerOpen(true);
   };
 
@@ -608,6 +645,15 @@ export default function AdminPlays() {
           <p className="text-[10px] text-text-muted font-bold mt-0.5">{totalAdmissions.toLocaleString()} admissions</p>
         </div>
       </div>
+
+      {/* Exa Stage Play Scout (Review-Only Staging) */}
+      <ExaDiscoveryPanel
+        defaultFocus="plays"
+        allowedFocuses={['plays']}
+        title="Exa Stage Play Scout (Review Before Saving)"
+        selectButtonLabel="Load into Play Drawer"
+        onSelectCandidate={handleLoadExaPlay}
+      />
 
       {/* Search & Status Filter */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 bg-surface border border-border p-4 rounded-xl">

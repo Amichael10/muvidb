@@ -3094,6 +3094,29 @@ export default function AdminSocialStudio() {
                               );
                             })}
                           </div>
+                          {(() => {
+                            const tiktokDraftVideo = variants.find(v =>
+                              v.platform === 'tiktok'
+                              && v.status === 'uploaded_as_draft'
+                              && /\.(mp4|mov|webm)(?:$|\?)/i.test(v.platform_options?.asset_url || v.platform_options?.video_url || '')
+                            );
+                            if (!tiktokDraftVideo) return null;
+                            return (
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-1.5 text-[10px] text-amber-200">
+                                <span>TikTok Video Inbox Drafts do not support API captions (unlike photo carousels). Copy caption before posting in TikTok:</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(String(tiktokDraftVideo.caption || ''));
+                                    toast.success('Copied TikTok caption!');
+                                  }}
+                                  className="rounded bg-amber-500/20 px-2 py-0.5 font-bold text-amber-200 hover:bg-amber-500/30 shrink-0"
+                                >
+                                  Copy TikTok Caption
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
 

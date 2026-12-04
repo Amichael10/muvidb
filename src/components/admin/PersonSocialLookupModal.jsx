@@ -857,7 +857,7 @@ export default function PersonSocialLookupModal({
                 {data?.sources?.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-[10px] text-text-muted">
                     <span className="font-bold">Sources:</span>
-                    {data.sources.slice(0, 4).map((s) => (
+                    {data.sources.slice(0, 6).map((s) => (
                       <a
                         key={s.url}
                         href={s.url}
@@ -868,6 +868,29 @@ export default function PersonSocialLookupModal({
                         {s.title}
                       </a>
                     ))}
+                  </div>
+                )}
+
+                {data?.exaSources?.length > 0 && (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-2.5 space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
+                      Exa Evidence Excerpts (Verify Before Saving)
+                    </span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar">
+                      {data.exaSources.map((src) => (
+                        <div key={src.url} className="rounded-lg border border-border/60 bg-surface p-2 text-[11px]">
+                          <a
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-emerald-400 hover:underline block truncate"
+                          >
+                            {src.title}
+                          </a>
+                          {src.excerpt && <p className="text-text-muted mt-0.5 leading-snug">{src.excerpt}</p>}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

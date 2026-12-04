@@ -205,6 +205,9 @@ async function handleHouseholdBlock(page) {
 async function handleProfileSelection(page) {
   try {
     const profileSelectors = [
+      'button[data-uia^="profile-selector+tile-"]:has-text("MuviDB")',
+      'button[data-uia^="profile-selector+tile-"]',
+      '[data-uia^="profile-selector+tile-"]',
       'a[data-uia="profile-link"]',
       'ul.choose-profile a.profile-link',
       '.profile-link',
@@ -226,14 +229,15 @@ async function handleProfileSelection(page) {
 
     if (foundSelector) {
       console.log(`✅ Found profile with selector: ${foundSelector}`);
-      const profileEl = await page.$(foundSelector);
+      const muvidbEl = await page.$('button[data-uia^="profile-selector+tile-"]:has-text("MuviDB")').catch(() => null);
+      const profileEl = muvidbEl || await page.$(foundSelector);
       if (profileEl) {
         console.log(`🖱️ Clicking profile...`);
         await profileEl.click({ force: true });
         
         // Wait for navigation or the browse page to load
         console.log('⌛ Waiting for redirect to /browse...');
-        await page.waitForURL(url => url.href.includes('/browse'), { timeout: 45000 }).catch(() => {
+        await page.waitForURL(url => url.href.includes('/browse'), { timeout: 12000 }).catch(() => {
           console.log('⚠️ Navigation to /browse timed out after profile selection. Checking if we are already there.');
         });
         
@@ -868,11 +872,19 @@ async function syncToDatabase(scrapedMovies) {
       // 1. Try to find existing film with multi-tier matching
       let existing = null;
       
-      // Tier 1: Exact cleaned title match
-      const { data: exactResults } = await supabase
+      // Tier 1: Exact raw Netflix title match first (avoids stripping "2" or subtitle into Part 1), then cleaned title
+      let { data: exactResults } = await supabase
         .from('films')
-        .select('id, title, year, streaming_links, release_type, youtube_watch_url, synopsis, poster_url, runtime_minutes, countries')
-        .ilike('title', cleanedTitle);
+        .select('id, title, year, status, streaming_links, release_type, youtube_watch_url, synopsis, poster_url, runtime_minutes, countries')
+        .ilike('title', movie.title);
+
+      if ((!exactResults || exactResults.length === 0) && cleanedTitle && cleanedTitle.toLowerCase() !== movie.title.toLowerCase()) {
+        const cleanedRes = await supabase
+          .from('films')
+          .select('id, title, year, status, streaming_links, release_type, youtube_watch_url, synopsis, poster_url, runtime_minutes, countries')
+          .ilike('title', cleanedTitle);
+        exactResults = cleanedRes.data;
+      }
       
       if (exactResults && exactResults.length > 0) {
         if (movieYear) {
@@ -930,7 +942,7 @@ async function syncToDatabase(scrapedMovies) {
           ...(movie.episodeCount != null && { episode_count: movie.episodeCount }),
         };
 
-        if (['announced', 'coming_soon'].includes(existing.status)) {
+        if (['announced', 'coming_soon', 'upcoming'].includes(existing.status)) {
           updatePayload.status = 'released';
         }
 

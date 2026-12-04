@@ -67,6 +67,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { fetchPersonInstagramPhotos } = await import('./_lib/actor_social_research.js');
         return res.json({ success: true, ...(await fetchPersonInstagramPhotos(data || {})) });
       }
+      case 'exa_scout_discover': {
+        const { scoutMediaWithExa } = await import('./_lib/exa_scouts.js');
+        return res.json({ success: true, ...(await scoutMediaWithExa(data || {})) });
+      }
+      case 'exa_editorial_research': {
+        const { researchEditorialFactsWithExa } = await import('./_lib/exa_scouts.js');
+        return res.json({ success: true, ...(await researchEditorialFactsWithExa(data || {})) });
+      }
       default: return res.status(400).json({ error: 'Invalid task' });
     }
   } catch (err: any) {

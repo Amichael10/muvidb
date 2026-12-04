@@ -94,7 +94,7 @@ async function listOpportunities(req: VercelRequest, auth: AuthContext | null) {
     .select(
       `
       id, slug, title, discipline, category, source_type, source_url, source_platform,
-      description, production_title, production_type, company_id, company_name, poster_url,
+      original_text, description, production_title, production_type, company_id, company_name, poster_url,
       created_by, recruiter_name, country, city, work_arrangement,
       compensation_type, compensation_min, compensation_max, currency, compensation_unit,
       application_deadline, audition_dates, production_dates, application_method,
@@ -108,8 +108,11 @@ async function listOpportunities(req: VercelRequest, auth: AuthContext | null) {
       )
       `
     )
-    .order('published_at', { ascending: false, nullsFirst: false })
     .limit(limit);
+
+  query = adminAll
+    ? query.order('created_at', { ascending: false })
+    : query.order('published_at', { ascending: false, nullsFirst: false });
 
   if (mine && auth) {
     query = query.eq('created_by', auth.userId);
@@ -126,7 +129,12 @@ async function listOpportunities(req: VercelRequest, auth: AuthContext | null) {
 
   const { data, error } = await query;
   if (error) throw error;
-  return { opportunities: data || [] };
+  const rows = (data || []).map((row: any) => {
+    if (adminAll) return row;
+    const { original_text: _omitted, ...publicRow } = row;
+    return publicRow;
+  });
+  return { opportunities: rows };
 }
 
 async function searchEntities(req: VercelRequest) {
@@ -472,7 +480,10 @@ async function updateOpportunity(body: Record<string, any>, auth: AuthContext) {
   if (body.application_method !== undefined && ['muvidb', 'external_url', 'email', 'whatsapp'].includes(body.application_method)) {
     patch.application_method = body.application_method;
   }
-  if (body.status !== undefined && ['published', 'draft', 'closed'].includes(body.status)) {
+  const allowedStatuses = auth.isAdmin
+    ? ['published', 'draft', 'closed', 'archived']
+    : ['published', 'draft', 'closed'];
+  if (body.status !== undefined && allowedStatuses.includes(body.status)) {
     patch.status = body.status;
     if (body.status === 'published' && !existing.published_at) {
       patch.published_at = new Date().toISOString();
@@ -1317,6 +1328,18 @@ export async function handleMarketplace(req: VercelRequest, res: VercelResponse)
           const publicUrl = supabase.storage.from('film-images').getPublicUrl(storagePath).data.publicUrl;
           return res.status(200).json({ ok: true, publicUrl, key: storagePath });
         }
+      }
+      if (resource === 'exa_scout') {
+        if (!auth.isAdmin) {
+          return res.status(403).json({ error: 'Admin access required for Exa scout' });
+        }
+        const { scoutCastingCallsWithExa } = await import('./exa_scouts.js');
+        const result = await scoutCastingCallsWithExa({
+          query: body.query ? String(body.query) : undefined,
+          limit: body.limit ? Number(body.limit) : undefined,
+          userId: auth.userId,
+        });
+        return res.status(200).json({ ok: true, ...result });
       }
       return res.status(400).json({ error: `Unknown POST resource: ${resource}` });
     }

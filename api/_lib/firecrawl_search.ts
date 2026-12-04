@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 dotenv.config();
+import { exaSearch, formatExaExcerpt, hasExaKey } from './exa.js';
 
 // Collect every configured Firecrawl key. Supports the primary FIRECRAWL_API_KEY
 // plus numbered fallbacks (FIRECRAWL_API_KEY_2 … _5). Each key carries its own
@@ -68,38 +69,83 @@ async function firecrawlSearch(body: Record<string, unknown>): Promise<any | nul
 }
 
 export async function searchActorBio(actorName: string): Promise<string> {
-  const data = await firecrawlSearch({
-    query: `${actorName} Nollywood biography Instagram Facebook`,
-    limit: 3, // Get top 3 results for context
-    scrapeOptions: { formats: ['markdown'] },
-  });
+  const blocks: string[] = [];
 
-  const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
-  if (!data?.success || !results.length) return '';
-
-  // Combine the markdown results into a single context block
-  let context = `Search Results for "${actorName}":\n\n`;
-  for (const result of results) {
-    context += `Source: ${result.url}\n`;
-    context += `Content:\n${result.markdown?.substring(0, 2000) || result.description || ''}\n\n`;
+  if (hasExaKey()) {
+    try {
+      const exa = await exaSearch({
+        query: `"${actorName}" Nollywood actor filmmaker biography Instagram Facebook`,
+        numResults: 4,
+        includeText: true,
+        includeHighlights: true,
+        maxCharacters: 2000,
+      });
+      for (const result of exa.results) {
+        const excerpt = result.text?.slice(0, 2000) || formatExaExcerpt(result, 1200);
+        if (!excerpt) continue;
+        blocks.push(`Source (Exa): ${result.url}\nTitle: ${result.title}\nContent:\n${excerpt}`);
+      }
+    } catch (err: any) {
+      console.warn('[firecrawl_search] Exa actor bio search fallback:', err?.message || err);
+    }
   }
-  return context;
+
+  if (blocks.length < 2) {
+    const data = await firecrawlSearch({
+      query: `${actorName} Nollywood biography Instagram Facebook`,
+      limit: 3, // Get top 3 results for context
+      scrapeOptions: { formats: ['markdown'] },
+    });
+
+    const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
+    if (data?.success && results.length) {
+      for (const result of results) {
+        blocks.push(`Source (Firecrawl): ${result.url}\nContent:\n${result.markdown?.substring(0, 2000) || result.description || ''}`);
+      }
+    }
+  }
+
+  if (!blocks.length) return '';
+  return `Search Results for "${actorName}":\n\n${blocks.join('\n\n')}\n\n`;
 }
 
 export async function searchDiscoverList(region: string): Promise<string> {
-  const data = await firecrawlSearch({
-    query: `upcoming ${region} nollywood actors listicle 2024 2025`,
-    limit: 3,
-    scrapeOptions: { formats: ['markdown'] },
-  });
+  const blocks: string[] = [];
 
-  const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
-  if (!data?.success || !results.length) return '';
-
-  let context = `Search Results for Discovery:\n\n`;
-  for (const result of results) {
-    context += `Source: ${result.url}\n`;
-    context += `Content:\n${result.markdown?.substring(0, 3000) || result.description || ''}\n\n`;
+  if (hasExaKey()) {
+    try {
+      const exa = await exaSearch({
+        query: `upcoming rising ${region} Nollywood actors filmmakers spotlight 2025 2026`,
+        numResults: 4,
+        includeText: true,
+        includeHighlights: true,
+        maxCharacters: 2800,
+      });
+      for (const result of exa.results) {
+        const excerpt = result.text?.slice(0, 2800) || formatExaExcerpt(result, 1600);
+        if (!excerpt) continue;
+        blocks.push(`Source (Exa): ${result.url}\nTitle: ${result.title}\nContent:\n${excerpt}`);
+      }
+    } catch (err: any) {
+      console.warn('[firecrawl_search] Exa discover list search fallback:', err?.message || err);
+    }
   }
-  return context;
+
+  if (blocks.length < 2) {
+    const data = await firecrawlSearch({
+      query: `upcoming ${region} nollywood actors listicle 2024 2025 2026`,
+      limit: 3,
+      scrapeOptions: { formats: ['markdown'] },
+    });
+
+    const results = Array.isArray(data?.data) ? data.data : data?.data?.web || [];
+    if (data?.success && results.length) {
+      for (const result of results) {
+        blocks.push(`Source (Firecrawl): ${result.url}\nContent:\n${result.markdown?.substring(0, 3000) || result.description || ''}`);
+      }
+    }
+  }
+
+  if (!blocks.length) return '';
+  return `Search Results for Discovery:\n\n${blocks.join('\n\n')}\n\n`;
 }

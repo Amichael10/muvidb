@@ -30,6 +30,8 @@ import EducationTrainingDisplay from '../components/person/EducationTrainingDisp
 import AwardLogo from '../components/awards/AwardLogo'
 import { normOrg, dedupeAwards } from '../lib/awards'
 import { fetchCastingProfile } from '../lib/castingProfile'
+import { isPortraitPoster } from '../lib/deduplicator'
+import { sortPersonCreditsByRole } from '../lib/filmographySort'
 
 const PLATFORM_STYLES = {
   cinema:      { label: 'Cinema',   bg: 'bg-yellow-500/20', text: 'text-yellow-400', dot: 'bg-yellow-400' },
@@ -174,6 +176,7 @@ export default function PersonDetailV2() {
   const [stageCredits, setStageCredits] = useState([])
   const [awardFilms, setAwardFilms] = useState({})
   const [castingProfile, setCastingProfile] = useState(null)
+  const [customFilmographyOrder, setCustomFilmographyOrder] = useState([])
   const [personId, setPersonId] = useState(seededPerson?.id ?? null)
   const [channel, setChannel] = useState(null)
   const [channelVideos, setChannelVideos] = useState([])
@@ -380,6 +383,17 @@ export default function PersonDetailV2() {
 
     fetchPersonStageCredits(data.id).then(sc => setStageCredits(sc || []))
     fetchCastingProfile(data.id).then(cp => setCastingProfile(cp))
+    supabase
+      .from('talent_portfolios')
+      .select('custom_links, featured_film_ids')
+      .eq('person_id', data.id)
+      .maybeSingle()
+      .then(({ data: portfolioRow }) => {
+        const links = Array.isArray(portfolioRow?.custom_links) ? portfolioRow.custom_links : []
+        const meta = links.find((l) => l && l._meta === 'layout')
+        setCustomFilmographyOrder(Array.isArray(meta?.filmography_order) ? meta.filmography_order : [])
+      })
+      .catch(() => setCustomFilmographyOrder([]))
 
     const awardFilmIds = [...new Set(
       (Array.isArray(basePerson.awards) ? basePerson.awards : [])
@@ -495,14 +509,7 @@ export default function PersonDetailV2() {
   const secondaryRoles = sortedRoles.slice(4)
 
   const creditsByRole = (role) => {
-    return (person?.credits || [])
-      .filter((credit) => canonicalizeRole(credit.role) === role)
-      .sort((a, b) => {
-        const yearA = a.films?.year || 0
-        const yearB = b.films?.year || 0
-        if (yearA !== yearB) return yearB - yearA
-        return (a.billing_order ?? 99) - (b.billing_order ?? 99)
-      })
+    return sortPersonCreditsByRole(person?.credits || [], role, customFilmographyOrder)
   }
 
   const primaryRoleOrder = ['actor', 'director', 'producer', 'writer']
@@ -611,7 +618,9 @@ export default function PersonDetailV2() {
   const scoreCreditForKnownFor = (credit) => {
     const film = credit.films || {}
     let score = 0
-    if (film.poster_url && !film.poster_url.includes('placeholder')) score += 10000
+    if (film.poster_url && !film.poster_url.includes('placeholder')) {
+      score += isPortraitPoster(film.poster_url) ? 10000 : 1500
+    }
     const boxOffice = getCreditBoxOffice(credit)
     if (boxOffice >= 1_000_000_000) score += 8000
     else if (boxOffice >= 100_000_000) score += 4500

@@ -95,6 +95,8 @@ function asEvidenceList(fieldSources, fieldKey, evidenceRows = []) {
 
 function sourceBadgeClass(source) {
   const value = String(source || '').toLowerCase();
+  if (value.includes('exa') && value.includes('gemini')) return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+  if (value.includes('exa')) return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
   if (value.includes('gemini')) return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
   if (value.includes('tmdb')) return 'border-violet-500/30 bg-violet-500/10 text-violet-300';
   return 'border-border bg-surface-2 text-text-muted';
