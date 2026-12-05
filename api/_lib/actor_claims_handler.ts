@@ -648,6 +648,104 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
       return res.status(200).json({ success: true, data });
     }
 
+    if (action === 'admin-link-profile') {
+      const targetUserId = id.trim();
+      const personId = String(req.body?.personId || '').trim();
+      if (!targetUserId || !personId) {
+        return res.status(400).json({ error: 'User id and person id are required' });
+      }
+
+      const [{ data: targetUser, error: userFetchErr }, { data: targetPerson, error: personFetchErr }] = await Promise.all([
+        supabase.from('users').select('id, role, professional_roles').eq('id', targetUserId).maybeSingle(),
+        supabase.from('people').select('id, name, slug, claimed_by').eq('id', personId).maybeSingle(),
+      ]);
+      if (userFetchErr) throw userFetchErr;
+      if (personFetchErr) throw personFetchErr;
+      if (!targetUser || !targetPerson) {
+        return res.status(404).json({ error: 'User or person profile not found' });
+      }
+      if (targetPerson.claimed_by && targetPerson.claimed_by !== targetUserId) {
+        return res.status(409).json({ error: 'This profile is already claimed by another account.' });
+      }
+
+      const { data: activeOwner } = await supabase
+        .from('actor_profile_access')
+        .select('user_id')
+        .eq('person_id', personId)
+        .eq('status', 'active')
+        .neq('user_id', targetUserId)
+        .limit(1)
+        .maybeSingle();
+      if (activeOwner?.user_id) {
+        return res.status(409).json({ error: 'This profile already has another active owner.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const { error: accessErr } = await supabase
+        .from('actor_profile_access')
+        .upsert(
+          {
+            user_id: targetUserId,
+            person_id: personId,
+            claim_id: null,
+            access_role: 'owner',
+            status: 'active',
+            granted_by: admin.id,
+            granted_at: nowIso,
+            revoked_by: null,
+            revoked_at: null,
+            updated_at: nowIso,
+          },
+          { onConflict: 'user_id,person_id' },
+        );
+      if (accessErr) throw accessErr;
+
+      const { error: personUpErr } = await supabase
+        .from('people')
+        .update({
+          claimed_by: targetUserId,
+          is_verified: true,
+          show_in_talents: true,
+          updated_at: nowIso,
+        })
+        .eq('id', personId);
+      if (personUpErr) throw personUpErr;
+
+      const nextRoles = Array.isArray(targetUser.professional_roles) && targetUser.professional_roles.length > 0
+        ? targetUser.professional_roles
+        : ['actor'];
+      const nextRole = targetUser.role === 'admin' ? 'admin' : 'professional';
+
+      const { error: userUpErr } = await supabase
+        .from('users')
+        .update({
+          role: nextRole,
+          account_intent: 'professional',
+          linked_profile_id: personId,
+          professional_roles: nextRoles,
+          professional_onboarding_status: 'verified',
+          updated_at: nowIso,
+        })
+        .eq('id', targetUserId);
+      if (userUpErr) throw userUpErr;
+
+      const { data: authRes } = await supabase.auth.admin.getUserById(targetUserId).catch(() => ({ data: null }));
+      if (authRes?.user) {
+        await supabase.auth.admin
+          .updateUserById(targetUserId, {
+            user_metadata: {
+              ...(authRes.user.user_metadata || {}),
+              role: nextRole,
+              account_intent: 'professional',
+              onboarded: true,
+            },
+          })
+          .catch(() => {});
+      }
+
+      return res.status(200).json({ success: true, person: targetPerson });
+    }
+
     return res.status(400).json({ error: 'Unknown action' });
   } catch (error: any) {
     const reference = crypto.randomUUID().slice(0, 8).toUpperCase();

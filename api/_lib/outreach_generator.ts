@@ -89,46 +89,30 @@ export async function generatePersonalizedPitch(params: {
     ? highlightFilms.map(f => f.trim()).join(' and ')
     : 'Nollywood projects';
 
-  const prompt = `You are writing a formal, warm outreach invitation message to an African cinema creator on behalf of the MuviDB team (always speak as "we", never "I").
+  const prompt = `You are writing a short, warm, trustworthy Instagram DM to an African cinema actor/filmmaker on behalf of the MuviDB team (always speak as "we", never "I").
 
 Recipient Full Name: ${name}
 Highlighted Films: ${filmMention}
-Profile Link: ${profileUrl}
-Profile Claim Link: ${claimUrl}
+Public Profile Link: ${profileUrl}
 
-Write the message following this exact structure and wording (you may optionally work a natural nod to ${filmMention} only if helpful, otherwise keep the exact copy clean):
-"Good day, ${name},
+Important trust rules:
+- NEVER include a "/claim" link — actors distrust claim/verification links in cold DMs.
+- Keep it short and natural (5-7 sentences max).
+- Mention 1-2 of their real films (${filmMention}) and the Spotlight Share Card attached above/below.
+- Tell them they do NOT need to click any link from this DM if they prefer — they can simply search "${name} MuviDB" on Google or open ${profileUrl} directly in their browser to view their portfolio.
+- Let them know if they'd like to manage or update their credits without a claim form, they can simply sign in on muvidb.com themselves and reply here with their email so we link their page from our side.
 
-Warm greetings from MuviDB.
+Reference tone:
+"Good day ${firstName},
 
-We are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.
+Greetings from Team MuviDB! We created a Spotlight card and filmography portfolio for you featuring credits like ${filmMention} (see card attached).
 
-As part of our ongoing effort to properly document the contributions of African filmmakers and performers, we have created a professional profile for you on MuviDB, bringing together your filmography and acting credits.
+No need to click any unknown links — you can search '${name} MuviDB' on Google or visit ${profileUrl} in your browser anytime.
 
-We would love to invite you to claim and review your profile.
-
-With your claimed profile, you can:
-
-• Manage and showcase your filmography and acting credits.
-• Review your movie, television and stage appearances.
-• Showcase your box office achievements and award recognitions.
-• Build a professional casting portfolio highlighting your skills, playing age, height and availability.
-• Share your dedicated profile link with producers, casting directors, talent managers and audiences.
-• Discover casting opportunities listed on MuviDB.
-
-You can access and claim your profile here:
-
-${claimUrl}
-
-We would also appreciate your help reviewing the credits currently listed. If there are productions missing from your filmography, incorrect role descriptions or other details that need updating, please let us know. We want to ensure your profile accurately reflects your career and contributions to African cinema.
-
-Our goal is to build a reliable and comprehensive record of African cinema, ensuring that the people behind the stories receive the recognition and documentation they deserve.
-
-Thank you for your time. We look forward to welcoming you to MuviDB.
+If you'd like full control of your page without going through a claim form, just sign in directly at muvidb.com and reply here with your email so we connect it for you.
 
 Warm regards,
-Team MuviDB
-https://muvidb.com"
+Team MuviDB"
 
 Output ONLY the final message text. Do not wrap in extra quotes.`;
 
@@ -141,7 +125,7 @@ Output ONLY the final message text. Do not wrap in extra quotes.`;
     }
     return message;
   } catch (err) {
-    return `Good day, ${name},\n\nWarm greetings from MuviDB.\n\nWe are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.\n\nAs part of our ongoing effort to properly document the contributions of African filmmakers and performers, we have created a professional profile for you on MuviDB, bringing together your filmography and acting credits.\n\nWe would love to invite you to claim and review your profile.\n\nWith your claimed profile, you can:\n\n• Manage and showcase your filmography and acting credits.\n• Review your movie, television and stage appearances.\n• Showcase your box office achievements and award recognitions.\n• Build a professional casting portfolio highlighting your skills, playing age, height and availability.\n• Share your dedicated profile link with producers, casting directors, talent managers and audiences.\n• Discover casting opportunities listed on MuviDB.\n\nYou can access and claim your profile here:\n\n${claimUrl}\n\nWe would also appreciate your help reviewing the credits currently listed. If there are productions missing from your filmography, incorrect role descriptions or other details that need updating, please let us know. We want to ensure your profile accurately reflects your career and contributions to African cinema.\n\nOur goal is to build a reliable and comprehensive record of African cinema, ensuring that the people behind the stories receive the recognition and documentation they deserve.\n\nThank you for your time. We look forward to welcoming you to MuviDB.\n\nWarm regards,\nTeam MuviDB\nhttps://muvidb.com`;
+    return `Good day ${name},\n\nWarm greetings from Team MuviDB!\n\nWe put together your filmography portfolio and Spotlight Share Card on MuviDB featuring credits like ${filmMention} (attached here).\n\nYou don't need to click any link if you prefer — simply search "${name} MuviDB" on Google or visit ${profileUrl} in your browser to see your page.\n\nIf you'd like us to connect your account for you (no claim form needed), just sign in directly on muvidb.com and reply here with the email you used.\n\nWarm regards,\nTeam MuviDB`;
   }
 }
 

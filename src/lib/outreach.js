@@ -7,36 +7,17 @@ export const SPOTLIGHT_OPT_OUT_TAG = '[no_spotlight]';
 
 export const DEFAULT_OUTREACH_TEMPLATE = `Good day, {name},
 
-Warm greetings from MuviDB.
+Warm greetings from Team MuviDB!
 
-We are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.
+We put together your filmography profile and attached your Spotlight Share Card on MuviDB — Africa's film database dedicated to documenting filmmakers and actors.
 
-As part of our ongoing effort to properly document the contributions of African filmmakers and performers, we have created a professional profile for you on MuviDB, bringing together your filmography and acting credits.
+You don't need to click any unknown links if you prefer — simply search "{name} MuviDB" on Google or view your portfolio directly at:
+{profile_url}
 
-We would love to invite you to claim and review your profile.
-
-With your claimed profile, you can:
-
-• Manage and showcase your filmography and acting credits.
-• Review your movie, television and stage appearances.
-• Showcase your box office achievements and award recognitions.
-• Build a professional casting portfolio highlighting your skills, playing age, height and availability.
-• Share your dedicated profile link with producers, casting directors, talent managers and audiences.
-• Discover casting opportunities listed on MuviDB.
-
-You can access and claim your profile here:
-
-{claim_url}
-
-We would also appreciate your help reviewing the credits currently listed. If there are productions missing from your filmography, incorrect role descriptions or other details that need updating, please let us know. We want to ensure your profile accurately reflects your career and contributions to African cinema.
-
-Our goal is to build a reliable and comprehensive record of African cinema, ensuring that the people behind the stories receive the recognition and documentation they deserve.
-
-Thank you for your time. We look forward to welcoming you to MuviDB.
+If you'd like to manage your credits, photos, or casting portfolio without going through a claim form, just sign in directly at muvidb.com and reply here with the email you used — we'll connect your page for you.
 
 Warm regards,
-Team MuviDB
-https://muvidb.com`;
+Team MuviDB`;
 
 export const OUTREACH_STATUSES = [
   { id: 'pending', label: 'Not contacted', tone: 'muted' },

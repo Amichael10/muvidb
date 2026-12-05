@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { authHeaders } from '../../lib/apiAuth';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Icon } from '@iconify/react';
@@ -18,6 +19,10 @@ export default function AdminUsers() {
   const [roleChangeData, setRoleChangeData] = useState(null);
   const [banData, setBanData] = useState(null);
   const [deleteData, setDeleteData] = useState(null);
+  const [linkTargetUser, setLinkTargetUser] = useState(null);
+  const [personQuery, setPersonQuery] = useState('');
+  const [personMatches, setPersonMatches] = useState([]);
+  const [searchingPeople, setSearchingPeople] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const fetchUsers = async () => {
@@ -28,7 +33,7 @@ export default function AdminUsers() {
         .from('users')
         .select(`
           *,
-          people:linked_profile_id(name)
+          people:linked_profile_id(id, name, slug)
         `)
         .order('created_at', { ascending: false });
 
@@ -50,6 +55,76 @@ export default function AdminUsers() {
   useEffect(() => {
     fetchUsers();
   }, []);
+
+  useEffect(() => {
+    if (!linkTargetUser) return;
+    const trimmed = personQuery.trim();
+    if (trimmed.length < 2) {
+      setPersonMatches([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearchingPeople(true);
+      try {
+        const { data, error } = await supabase
+          .from('people')
+          .select('id, name, slug, photo_url, film_count, claimed_by, known_for_department, instagram_url')
+          .or(`name.ilike.%${trimmed}%,slug.ilike.%${trimmed}%`)
+          .order('film_count', { ascending: false, nullsFirst: false })
+          .limit(10);
+        if (!error) setPersonMatches(data || []);
+      } finally {
+        setSearchingPeople(false);
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [personQuery, linkTargetUser]);
+
+  const openLinkModal = (targetUser) => {
+    setLinkTargetUser(targetUser);
+    setPersonQuery(targetUser?.name || '');
+    setPersonMatches([]);
+  };
+
+  const handleLinkProfileToUser = async (person) => {
+    if (!linkTargetUser || !person?.id) return;
+    setIsProcessing(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({
+          action: 'admin-link-profile',
+          id: linkTargetUser.id,
+          personId: person.id,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not link profile');
+
+      toast.success(`Linked ${linkTargetUser.name || linkTargetUser.email} to ${person.name}`);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === linkTargetUser.id
+            ? {
+                ...u,
+                role: u.role === 'admin' ? 'admin' : 'professional',
+                linked_profile_id: person.id,
+                people: { id: person.id, name: person.name, slug: person.slug },
+              }
+            : u,
+        ),
+      );
+      setLinkTargetUser(null);
+      setPersonQuery('');
+      setPersonMatches([]);
+    } catch (err) {
+      toast.error(err.message || 'Failed to link profile');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const handleRoleChangeSelect = (targetUser, newRole) => {
     if (targetUser.role === newRole) return;
@@ -319,19 +394,33 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-6 py-6">
                       {u.linked_profile_id ? (
-                        <Link 
-                          to={`/people/${u.linked_profile_id}`} 
-                          className="flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-md text-brand text-[10px] font-bold hover:border-brand/40 transition-all shadow-sm w-fit"
-                          target="_blank"
-                        >
-                          <Icon icon="solar:user-linear" className="text-xs" />
-                          {u.people?.name || 'Linked Profile'}
-                        </Link>
-                      ) : (
-                        <div className="flex items-center gap-1.5 opacity-30">
-                          <div className="w-1 h-1 rounded-full bg-text-muted" />
-                          <span className="text-[10px] text-text-muted font-bold uppercase tracking-wider">Standalone</span>
+                        <div className="flex items-center gap-2">
+                          <Link 
+                            to={`/people/${u.people?.slug || u.linked_profile_id}`} 
+                            className="flex items-center gap-2 px-3 py-1.5 bg-surface-2 border border-border rounded-md text-brand text-[10px] font-bold hover:border-brand/40 transition-all shadow-sm w-fit"
+                            target="_blank"
+                          >
+                            <Icon icon="solar:user-linear" className="text-xs" />
+                            {u.people?.name || 'Linked Profile'}
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openLinkModal(u)}
+                            className="p-1.5 rounded-md border border-border bg-surface-2 text-text-muted hover:text-brand hover:border-brand/40 transition-all"
+                            title="Relink profile"
+                          >
+                            <Icon icon="solar:link-minimalistic-2-linear" className="w-3.5 h-3.5" />
+                          </button>
                         </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openLinkModal(u)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-brand/30 bg-brand/10 text-brand text-[10px] font-bold uppercase tracking-wider hover:bg-brand hover:text-white transition-all cursor-pointer"
+                        >
+                          <Icon icon="solar:link-bold" className="w-3.5 h-3.5" />
+                          <span>Link Profile</span>
+                        </button>
                       )}
                     </td>
                     <td className="px-8 py-6 text-right">
@@ -417,6 +506,86 @@ export default function AdminUsers() {
           onCancel={() => setDeleteData(null)}
           isProcessing={isProcessing}
         />
+      )}
+
+      {linkTargetUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[.2em] text-brand">Direct Account Link</p>
+                <h3 className="mt-1 text-lg font-black text-text-primary">
+                  Link {linkTargetUser.name || linkTargetUser.email}
+                </h3>
+                <p className="mt-1 text-xs text-text-muted">
+                  Skips the claim form and grants active owner access immediately.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkTargetUser(null)}
+                className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-2"
+              >
+                <Icon icon="solar:close-circle-linear" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="relative">
+              <input
+                type="text"
+                autoFocus
+                value={personQuery}
+                onChange={(e) => setPersonQuery(e.target.value)}
+                placeholder="Search actor/filmmaker name in MuviDB..."
+                className="w-full rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-text-primary outline-none focus:border-brand"
+              />
+              {searchingPeople && (
+                <Icon icon="solar:spinner-linear" className="w-4 h-4 animate-spin text-brand absolute right-3.5 top-1/2 -translate-y-1/2" />
+              )}
+            </div>
+
+            <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+              {personMatches.length === 0 && !searchingPeople ? (
+                <p className="py-6 text-center text-xs text-text-muted">
+                  {personQuery.trim().length < 2 ? 'Type at least 2 characters to search.' : 'No matching profiles found.'}
+                </p>
+              ) : (
+                personMatches.map((p) => {
+                  const claimedByOther = Boolean(p.claimed_by && p.claimed_by !== linkTargetUser.id);
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-2/60 p-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={p.photo_url || '/images/person-placeholder.png'}
+                          alt=""
+                          className="w-10 h-10 rounded-lg object-cover border border-border shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-text-primary truncate">{p.name}</div>
+                          <div className="text-[11px] text-text-muted truncate">
+                            {p.known_for_department || 'Talent'} · {p.film_count || 0} credits
+                            {claimedByOther ? ' · Already claimed' : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isProcessing || claimedByOther}
+                        onClick={() => handleLinkProfileToUser(p)}
+                        className="shrink-0 rounded-lg bg-brand px-3.5 py-2 text-xs font-black text-white hover:brightness-110 disabled:opacity-40 cursor-pointer"
+                      >
+                        {claimedByOther ? 'Claimed' : 'Link'}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

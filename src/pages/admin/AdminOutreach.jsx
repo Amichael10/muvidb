@@ -24,7 +24,7 @@ import {
   spotlightShareFilename,
 } from '../../lib/careerPassport';
 
-const TEMPLATE_KEY = 'muvidb_outreach_template_v3';
+const TEMPLATE_KEY = 'muvidb_outreach_template_v4';
 const PAGE_SIZE = 40;
 
 function statusMeta(id) {

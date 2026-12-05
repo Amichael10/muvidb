@@ -90,8 +90,8 @@ function randomBetween(min: number, max: number): number {
 function defaultOutreachPitch(person: { name?: string | null; slug?: string | null; id: string }): string {
   const name = person.name || 'there';
   const slug = person.slug || person.id;
-  const claimUrl = `https://muvidb.com/claim?person=${encodeURIComponent(slug)}`;
-  return `Good day, ${name},\n\nWarm greetings from MuviDB.\n\nWe are reaching out to you from MuviDB, an African film database and industry platform dedicated to documenting, preserving and celebrating the people and productions shaping African cinema.\n\nWe have created a professional profile for you on MuviDB, bringing together your filmography and credits — along with the Spotlight Share Card attached here.\n\nYou can access and claim your profile here:\n\n${claimUrl}\n\nThank you for your time. We look forward to welcoming you to MuviDB.\n\nWarm regards,\nTeam MuviDB\nhttps://muvidb.com`;
+  const profileUrl = `https://muvidb.com/people/${encodeURIComponent(slug)}`;
+  return `Good day, ${name},\n\nWarm greetings from Team MuviDB!\n\nWe put together your filmography portfolio and attached your Spotlight Share Card on MuviDB.\n\nNo need to click any unknown links — you can search "${name} MuviDB" on Google or view your page directly in your browser:\n${profileUrl}\n\nIf you'd like to manage your credits or portfolio without going through a claim form, simply sign in directly on muvidb.com and reply here with the email you used — we'll connect your page for you.\n\nWarm regards,\nTeam MuviDB`;
 }
 
 async function resolveTargetQueue(args: WorkerArgs) {
@@ -255,33 +255,90 @@ async function findMessageInput(page: any) {
   return input;
 }
 
-async function attachAndSendSpotlightCard(page: any, cardPath: string): Promise<boolean> {
+async function waitForBlobPreviewCount(page: any, minCount: number, timeoutMs = 10000): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const count = await page.locator('img[src^="blob:"]').count().catch(() => 0);
+    if (count >= minCount) return count;
+    await page.waitForTimeout(350);
+  }
+  return await page.locator('img[src^="blob:"]').count().catch(() => 0);
+}
+
+async function attachAndSendSpotlightCard(page: any, cardPath: string, inputElem: any): Promise<boolean> {
   if (!cardPath || !fs.existsSync(cardPath)) return false;
 
-  const fileInput = page.locator('input[type="file"][accept*="image"], input[type="file"]').last();
+  const beforeBlobs = await page.locator('img[src^="blob:"]').count().catch(() => 0);
+  const composerFileSelector = 'input[type="file"][accept*=".jpg"], input[type="file"][accept*="image"], input[type="file"]';
+
+  // Wait up to 8s for Instagram DM's file uploader input to mount inside the active thread
+  await page.locator(composerFileSelector).first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => {});
+
+  const fileInput = page.locator(composerFileSelector).last();
   const count = await fileInput.count().catch(() => 0);
-  if (!count) {
-    console.warn('⚠️ Instagram DM file input not found; continuing with text pitch only.');
+
+  let attachedCount = beforeBlobs;
+  if (count > 0) {
+    console.log(`🖼️ Attaching 4:5 Spotlight Share Card (${cardPath})...`);
+    await fileInput.setInputFiles(cardPath);
+    attachedCount = await waitForBlobPreviewCount(page, beforeBlobs + 1, 9000);
+  }
+
+  // Fallback: trigger Instagram's native "Add Photo or Video" button via Playwright filechooser
+  if (attachedCount <= beforeBlobs) {
+    const photoBtn = page.locator('[aria-label="Add Photo or Video"], div[role="button"]:has(svg[aria-label="Add Photo or Video"])').filter({ visible: true }).first();
+    if (await photoBtn.isVisible().catch(() => false)) {
+      console.log('📎 Retrying image attach via Add Photo or Video file chooser...');
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser', { timeout: 6000 }).catch(() => null),
+        photoBtn.click().catch(() => {}),
+      ]);
+      if (chooser) {
+        await chooser.setFiles(cardPath);
+        attachedCount = await waitForBlobPreviewCount(page, beforeBlobs + 1, 9000);
+      }
+    }
+  }
+
+  if (attachedCount <= beforeBlobs) {
+    console.warn('⚠️ Spotlight image preview did not appear in DM composer; continuing with text pitch only.');
     return false;
   }
 
-  console.log(`🖼️ Attaching 4:5 Spotlight Share Card (${cardPath})...`);
-  await fileInput.setInputFiles(cardPath);
-  await page.waitForTimeout(randomBetween(2200, 3200));
+  // Allow thumbnail/upload prep before clicking Send
+  await page.waitForTimeout(randomBetween(1500, 2300));
 
-  const sendBtn = page
-    .locator('div[role="button"]:has-text("Send"), button:has-text("Send")')
+  const exactSendBtn = page
+    .locator('div[role="button"][aria-label="Send"], button[aria-label="Send"]')
+    .filter({ visible: true })
+    .last();
+  const roleSendBtn = page
+    .getByRole('button', { name: 'Send', exact: true })
     .filter({ visible: true })
     .last();
 
-  if (await sendBtn.isVisible().catch(() => false)) {
-    await sendBtn.click();
+  if (await exactSendBtn.isVisible().catch(() => false)) {
+    await exactSendBtn.click();
+  } else if (await roleSendBtn.isVisible().catch(() => false)) {
+    await roleSendBtn.click();
   } else {
+    if (inputElem) await inputElem.focus().catch(() => {});
     await page.keyboard.press('Enter');
   }
 
-  await page.waitForTimeout(randomBetween(2200, 3200));
-  return true;
+  // Verify attachment preview actually cleared from the composer after clicking Send
+  const clearDeadline = Date.now() + 12000;
+  while (Date.now() < clearDeadline) {
+    const remainingBlobs = await page.locator('img[src^="blob:"]').count().catch(() => 0);
+    if (remainingBlobs <= beforeBlobs) {
+      await page.waitForTimeout(randomBetween(1200, 1800));
+      return true;
+    }
+    await page.waitForTimeout(400);
+  }
+
+  console.warn('⚠️ Spotlight image preview remained stuck in composer after Send; marking imageSent=false.');
+  return false;
 }
 
 async function runWorker() {
@@ -463,22 +520,23 @@ async function runWorker() {
           await page.waitForTimeout(1000);
         }
 
-        // Send Spotlight 4:5 Graphic first so it sits cleanly above the text pitch
-        let imageSent = false;
-        if (spotlightPath) {
-          imageSent = await attachAndSendSpotlightCard(page, spotlightPath).catch((err) => {
-            console.warn('⚠️ Spotlight image send failed, continuing with text:', err?.message || err);
-            return false;
-          });
-        }
-
         const inputElem = await findMessageInput(page).catch(() => null);
         if (!inputElem) {
           throw new Error(`Message button did not open a DM composer (URL: ${page.url()})`);
         }
 
+        // Send Spotlight 4:5 Graphic first so it sits cleanly above the text pitch
+        let imageSent = false;
+        if (spotlightPath) {
+          imageSent = await attachAndSendSpotlightCard(page, spotlightPath, inputElem).catch((err) => {
+            console.warn('⚠️ Spotlight image send failed, continuing with text:', err?.message || err);
+            return false;
+          });
+        }
+
+        const activeInput = await findMessageInput(page).catch(() => inputElem);
         console.log(`✍️ Typing personalized pitch (${messageText.length} chars)...`);
-        await typeHumanLike(page, inputElem, messageText);
+        await typeHumanLike(page, activeInput, messageText);
         await page.waitForTimeout(randomBetween(1000, 2000));
 
         console.log('📤 Sending DM...');
