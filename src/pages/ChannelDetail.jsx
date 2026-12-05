@@ -245,14 +245,38 @@ export default function ChannelDetail() {
         .limit(3);
       setRelatedChannels(related || []);
 
-      // 4. Query DB channel_videos table directly
-      const { data: dbVideos } = await supabase
-        .from('channel_videos')
-        .select('id, video_id, title, thumbnail_url, published_at, duration_seconds, film_id')
-        .eq('channel_id', ch.id)
-        .order('published_at', { ascending: false });
+      // 4. Query DB channel_videos (prioritizing linked films so high-volume channels don't hide manual links past 1000 rows)
+      //    AND query films whose streaming_links.youtube_channel_id points directly to this channel.
+      const [{ data: dbVideos }, { data: linkedFilmVideos }, { data: directChannelFilms }] = await Promise.all([
+        supabase
+          .from('channel_videos')
+          .select('id, video_id, title, thumbnail_url, published_at, duration_seconds, film_id, is_hidden')
+          .eq('channel_id', ch.id)
+          .neq('is_hidden', true)
+          .order('published_at', { ascending: false })
+          .limit(1000),
+        supabase
+          .from('channel_videos')
+          .select('id, video_id, title, thumbnail_url, published_at, duration_seconds, film_id, is_hidden')
+          .eq('channel_id', ch.id)
+          .not('film_id', 'is', null)
+          .neq('is_hidden', true)
+          .limit(500),
+        supabase
+          .from('films')
+          .select('id, title, poster_url, source_video_id, runtime_minutes, release_date, year, view_count')
+          .eq('streaming_links->>youtube_channel_id', ch.id)
+          .limit(500),
+      ]);
 
-      const formattedDbVideos = (dbVideos || []).map(v => {
+      const mergedDbVideosMap = new Map();
+      for (const v of [...(linkedFilmVideos || []), ...(dbVideos || [])]) {
+        if (v?.video_id && !mergedDbVideosMap.has(v.video_id)) {
+          mergedDbVideosMap.set(v.video_id, v);
+        }
+      }
+
+      const formattedDbVideos = Array.from(mergedDbVideosMap.values()).map(v => {
         const totalSecs = v.duration_seconds || 0;
         const mins = Math.floor(totalSecs / 60);
         const secs = totalSecs % 60;
@@ -268,6 +292,33 @@ export default function ChannelDetail() {
           film_id: v.film_id
         };
       });
+
+      // Ensure any film manually assigned via streaming_links.youtube_channel_id appears even without a channel_videos row
+      for (const f of directChannelFilms || []) {
+        const key = f.source_video_id || `film-${f.id}`;
+        const existingIdx = formattedDbVideos.findIndex(v => v.film_id === f.id || (f.source_video_id && v.videoId === f.source_video_id));
+        const totalSecs = (f.runtime_minutes || 0) * 60;
+        const mins = Math.floor(totalSecs / 60);
+        const durationStr = totalSecs ? `${mins}:00` : '';
+        if (existingIdx >= 0) {
+          formattedDbVideos[existingIdx] = {
+            ...formattedDbVideos[existingIdx],
+            film_id: formattedDbVideos[existingIdx].film_id || f.id,
+            viewCount: f.view_count || formattedDbVideos[existingIdx].viewCount,
+          };
+        } else {
+          formattedDbVideos.push({
+            videoId: key,
+            title: f.title || 'Untitled Film',
+            thumbnail: f.poster_url || (f.source_video_id ? `https://i.ytimg.com/vi/${f.source_video_id}/hqdefault.jpg` : null),
+            publishedAt: f.release_date || (f.year ? `${f.year}-01-01` : null),
+            duration: durationStr,
+            totalSeconds: totalSecs,
+            viewCount: f.view_count || 0,
+            film_id: f.id,
+          });
+        }
+      }
 
       // 5. Fetch live YouTube Stats & Videos if possible
       let liveYtVideos = [];

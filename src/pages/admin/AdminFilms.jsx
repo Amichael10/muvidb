@@ -1653,9 +1653,10 @@ export default function AdminFilms() {
 
       // 1. Call server-side API (service-role client) to guarantee persistence and bypass client RLS restrictions
       try {
-        await fetch('/api/data?_r=channels&action=link_video', {
+        const linkHeaders = await authHeaders({ 'Content-Type': 'application/json' });
+        const linkRes = await fetch('/api/data?_r=channels&action=link_video', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: linkHeaders,
           body: JSON.stringify({
             film_id: filmId,
             channel_id: selectedChannel ? selectedChannel.id : null,
@@ -1664,11 +1665,14 @@ export default function AdminFilms() {
             thumbnail_url: cleanFilmPayload.poster_url || null
           })
         });
+        if (!linkRes.ok) {
+          console.warn('API link_video returned status:', linkRes.status);
+        }
       } catch (linkApiErr) {
         console.warn('API link_video call notice:', linkApiErr);
       }
 
-      // 2. Direct client fallback update if applicable
+      // 2. Direct client fallback upsert/update if applicable
       if (selectedChannel && targetVideoId) {
         try {
           const { data: existingCv } = await supabase
@@ -1681,14 +1685,25 @@ export default function AdminFilms() {
             await supabase.from('channel_videos').update({
               channel_id: selectedChannel.id,
               film_id: filmId,
-              match_status: 'manual'
+              match_status: 'manual',
+              is_hidden: false
             }).eq('id', existingCv[0].id);
+          } else {
+            await supabase.from('channel_videos').insert([{
+              channel_id: selectedChannel.id,
+              video_id: targetVideoId,
+              film_id: filmId,
+              title: cleanFilmPayload.title || 'Untitled',
+              thumbnail_url: cleanFilmPayload.poster_url || `https://i.ytimg.com/vi/${targetVideoId}/hqdefault.jpg`,
+              match_status: 'manual',
+              is_hidden: false
+            }]);
           }
         } catch (cvErr) {
           console.warn('Direct channel_videos client update fallback notice:', cvErr);
         }
       } else if (channel_video_id) {
-        await supabase.from('channel_videos').update({ film_id: filmId }).eq('id', channel_video_id);
+        await supabase.from('channel_videos').update({ film_id: filmId, is_hidden: false }).eq('id', channel_video_id);
       } else if (cleanFilmPayload.source_video_id) {
         await supabase.from('channel_videos').update({ film_id: filmId }).eq('video_id', cleanFilmPayload.source_video_id);
       }
