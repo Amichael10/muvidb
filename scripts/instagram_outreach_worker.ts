@@ -113,6 +113,7 @@ async function resolveTargetQueue(args: WorkerArgs) {
         )
       `)
       .eq('status', 'queued')
+      .order('created_at', { ascending: true })
       .limit(args.limit);
 
     if (error) throw error;

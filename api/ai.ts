@@ -75,6 +75,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { researchEditorialFactsWithExa } = await import('./_lib/exa_scouts.js');
         return res.json({ success: true, ...(await researchEditorialFactsWithExa(data || {})) });
       }
+      case 'find_film_posters_with_exa': {
+        const { findFilmPostersWithExa } = await import('./_lib/film_poster_research.js');
+        return res.json({ success: true, ...(await findFilmPostersWithExa(data || {})) });
+      }
+      case 'mirror_film_image': {
+        const { mirrorFilmImage } = await import('./_lib/film_poster_research.js');
+        return res.json({ success: true, ...(await mirrorFilmImage(data || {})) });
+      }
       default: return res.status(400).json({ error: 'Invalid task' });
     }
   } catch (err: any) {

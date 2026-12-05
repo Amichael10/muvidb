@@ -77,7 +77,7 @@ async function updateFilmOneDistributor() {
     const { data: films, error } = await supabase
       .from('films')
       .select('id, title, streaming_links')
-      .ilike('title', `%${titleStr}%`);
+      .ilike('title', titleStr);
 
     if (error) {
       console.error(`Error querying title "${titleStr}":`, error.message);
@@ -111,9 +111,10 @@ async function updateFilmOneDistributor() {
       // 2. Link FilmOne in film_companies as distribution company
       const { data: existingCompanyLink } = await supabase
         .from('film_companies')
-        .select('id')
+        .select('film_id')
         .eq('film_id', film.id)
         .eq('company_id', FILMONE_COMPANY_ID)
+        .eq('role', 'distribution')
         .maybeSingle();
 
       if (!existingCompanyLink) {

@@ -10,6 +10,7 @@ import AwardsEditor from '../../components/admin/AwardsEditor';
 import { syncFilmAwardsToPeople } from '../../lib/awardsSync';
 import CriticReviewsEditor from '../../components/admin/CriticReviewsEditor';
 import AdminBoxOfficeModal from '../../components/film/AdminBoxOfficeModal';
+import FilmPosterLookupModal from '../../components/admin/FilmPosterLookupModal';
 import YouTubeFilmImport from '../../components/admin/YouTubeFilmImport';
 import CompanyListEditor from '../../components/admin/CompanyListEditor';
 import { ALL_ROLES, canonicalizeRole } from '../../lib/creditRoles';
@@ -229,6 +230,7 @@ export default function AdminFilms() {
   };
 
   const [showBoxOfficeModal, setShowBoxOfficeModal] = useState(false);
+  const [showPosterLookupModal, setShowPosterLookupModal] = useState(false);
   const [formData, setFormData] = useState(initialFormState);
   const [parentSeriesQuery, setParentSeriesQuery] = useState('');
   const [parentSeriesResults, setParentSeriesResults] = useState([]);
@@ -3243,7 +3245,17 @@ export default function AdminFilms() {
             </section>
 
             <section className="space-y-8">
-              <h4 className="text-[11px] font-bold text-text-muted uppercase tracking-widest pb-2 border-b border-border">Media & Presentation</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+                <h4 className="text-[11px] font-bold text-text-muted uppercase tracking-widest">Media & Presentation</h4>
+                <button
+                  type="button"
+                  onClick={() => setShowPosterLookupModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-black text-emerald-400 hover:bg-emerald-500/20 transition-all"
+                >
+                  <Icon icon="solar:radar-2-bold" className="h-3.5 w-3.5" />
+                  Find Poster (Exa · IG / FB)
+                </button>
+              </div>
               
               <div className="space-y-5">
                 <ImageField
@@ -4215,6 +4227,25 @@ export default function AdminFilms() {
           }}
         />
       )}
+
+      <FilmPosterLookupModal
+        isOpen={showPosterLookupModal}
+        filmId={editingFilm?.id || null}
+        title={formData.title}
+        year={formData.year}
+        tmdbId={formData.tmdb_id}
+        imdbId={editingFilm?.imdb_id || null}
+        distributor={formData.distributor}
+        companies={[
+          ...productionCompanies.map(c => c?.name).filter(Boolean),
+          ...distributionCompanies.map(c => c?.name).filter(Boolean),
+        ]}
+        existingPosterUrl={formData.poster_url}
+        existingBackdropUrl={formData.backdrop_url}
+        onApplyPoster={(url) => setFormData(prev => ({ ...prev, poster_url: url }))}
+        onApplyBackdrop={(url) => setFormData(prev => ({ ...prev, backdrop_url: url }))}
+        onClose={() => setShowPosterLookupModal(false)}
+      />
 
       {deletingFilm && (
         <ConfirmModal

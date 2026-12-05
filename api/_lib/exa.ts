@@ -16,6 +16,7 @@ export interface ExaSearchOptions {
   highlightsPerUrl?: number;
   maxHighlightChars?: number;
   livecrawl?: 'never' | 'fallback' | 'always' | 'auto';
+  imageLinks?: number;
   timeoutMs?: number;
 }
 
@@ -29,6 +30,8 @@ export interface ExaSearchResult {
   text: string;
   highlights: string[];
   summary: string | null;
+  image: string | null;
+  imageLinks: string[];
 }
 
 export interface ExaSearchResponse {
@@ -81,6 +84,9 @@ function normalizeExaResult(raw: any): ExaSearchResult | null {
     : [];
   const text = String(raw?.text || '').trim();
   const title = String(raw?.title || '').trim() || url;
+  const imageLinks = Array.isArray(raw?.extras?.imageLinks)
+    ? raw.extras.imageLinks.map((u: any) => String(u || '').trim()).filter(Boolean)
+    : [];
   return {
     id: String(raw?.id || url).trim(),
     url,
@@ -91,6 +97,8 @@ function normalizeExaResult(raw: any): ExaSearchResult | null {
     text,
     highlights,
     summary: raw?.summary ? String(raw.summary).trim() : null,
+    image: raw?.image ? String(raw.image).trim() : null,
+    imageLinks,
   };
 }
 
@@ -193,6 +201,9 @@ export async function exaSearch(options: ExaSearchOptions): Promise<ExaSearchRes
   }
   if (options.livecrawl) {
     contents.livecrawl = options.livecrawl;
+  }
+  if (options.imageLinks && options.imageLinks > 0) {
+    contents.extras = { imageLinks: Math.min(20, Math.max(1, Math.floor(options.imageLinks))) };
   }
 
   const payload: Record<string, any> = {
