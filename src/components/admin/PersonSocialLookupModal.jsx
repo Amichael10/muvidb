@@ -310,6 +310,17 @@ export default function PersonSocialLookupModal({
   const igOnlyCount = (igPagePhotos?.photos || []).filter((c) => !brokenImages.has(c.url)).length;
   const topIgUrl = data?.instagramMatches?.[0]?.url || null;
   const topFbUrl = data?.facebookMatches?.[0]?.url || null;
+  const topTwitterUrl = data?.otherSocials?.twitter_url || null;
+  const hasSocialLinks = Boolean(topIgUrl || topFbUrl || topTwitterUrl);
+  const hasBioText = Boolean(bioDraft.trim());
+
+  function buildSocialPatch() {
+    const patch = {};
+    if (topIgUrl) patch.instagram_url = topIgUrl;
+    if (topFbUrl) patch.facebook_url = topFbUrl;
+    if (topTwitterUrl) patch.twitter_url = topTwitterUrl;
+    return patch;
+  }
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
@@ -532,13 +543,12 @@ export default function PersonSocialLookupModal({
                               <button
                                 type="button"
                                 disabled={savingFields}
-                                onClick={() => {
-                                  persistPatch({ instagram_url: ig.url }, 'Instagram URL applied!', `ig:${ig.handle}`);
-                                  fetchInstagramPhotosForHandle(ig.url);
-                                }}
+                                onClick={() =>
+                                  persistPatch({ instagram_url: ig.url }, 'Instagram URL applied!', `ig:${ig.handle}`)
+                                }
                                 className="rounded-lg bg-brand/15 px-2.5 py-1 text-[10px] font-bold text-brand hover:bg-brand hover:text-black transition-colors"
                               >
-                                {appliedBadges[`ig:${ig.handle}`] ? '✓ Applied & Loaded' : 'Use IG Link & Photos'}
+                                {appliedBadges[`ig:${ig.handle}`] ? '✓ IG Link Applied' : 'Apply IG Link'}
                               </button>
                               <button
                                 type="button"
@@ -711,6 +721,7 @@ export default function PersonSocialLookupModal({
                       const isMirroring = mirroringUrl === photo.url;
                       const isDownloading = downloadingUrl === photo.url;
                       const isApplied = appliedBadges[`photo:${photo.url}`];
+                      const sourceHref = photo.sourcePage || photo.url;
                       return (
                         <div
                           key={photo.url}
@@ -729,9 +740,15 @@ export default function PersonSocialLookupModal({
                               }
                               className="h-full w-full object-cover"
                             />
-                            <span className="absolute left-2 top-2 rounded-md bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                              {photo.sourceLabel}
-                            </span>
+                            <a
+                              href={sourceHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={sourceHref}
+                              className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white hover:bg-brand hover:text-black transition-colors"
+                            >
+                              {photo.sourceLabel} ↗
+                            </a>
                           </div>
                           <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
                             <p className="truncate text-[10px] font-medium text-text-muted" title={photo.label}>
@@ -750,15 +767,27 @@ export default function PersonSocialLookupModal({
                                   ? '✓ Set as Profile Pic'
                                   : 'Use as Profile Pic'}
                               </button>
-                              <button
-                                type="button"
-                                disabled={isDownloading}
-                                onClick={() => handleDownloadPhoto(photo.url, idx)}
-                                className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[10px] font-bold text-text-primary hover:border-brand disabled:opacity-50"
-                              >
-                                <Icon icon="solar:download-minimalistic-linear" className="w-3 h-3" />
-                                {isDownloading ? 'Downloading...' : 'Download'}
-                              </button>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isDownloading}
+                                  onClick={() => handleDownloadPhoto(photo.url, idx)}
+                                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[10px] font-bold text-text-primary hover:border-brand disabled:opacity-50"
+                                >
+                                  <Icon icon="solar:download-minimalistic-linear" className="w-3 h-3" />
+                                  {isDownloading ? 'Saving...' : 'Download'}
+                                </button>
+                                <a
+                                  href={sourceHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={photo.sourcePage ? `Open source page: ${photo.sourcePage}` : `Open image URL: ${photo.url}`}
+                                  className="inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-surface-2 px-2 py-1 text-[10px] font-bold text-text-primary hover:border-brand hover:text-brand"
+                                >
+                                  <Icon icon="solar:square-top-down-linear" className="w-3 h-3" />
+                                  Source ↗
+                                </a>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -905,27 +934,53 @@ export default function PersonSocialLookupModal({
               ? 'Changes applied here save directly to this actor in MuviDB.'
               : 'Changes applied here update the Edit Form draft — remember to click Save when done.'}
           </span>
-          <div className="flex items-center gap-2">
-            {(topIgUrl || topFbUrl || bioDraft.trim()) && !loading && (
+          <div className="flex flex-wrap items-center gap-2">
+            {hasSocialLinks && !loading && (
               <button
                 type="button"
                 disabled={savingFields}
                 onClick={() => {
-                  const patch = {};
-                  if (topIgUrl) patch.instagram_url = topIgUrl;
-                  if (topFbUrl) patch.facebook_url = topFbUrl;
-                  if (data?.otherSocials?.twitter_url) patch.twitter_url = data.otherSocials.twitter_url;
-                  if (bioDraft.trim()) {
-                    patch.bio = bioDraft.trim();
-                    patch.biography = bioDraft.trim();
-                  }
+                  const patch = buildSocialPatch();
                   if (Object.keys(patch).length) {
-                    persistPatch(patch, 'Social links & bio applied!', 'all');
+                    persistPatch(patch, 'Social link(s) applied (bio unchanged)!', 'links');
                   }
+                }}
+                className="rounded-xl border border-brand/40 bg-brand/15 px-3.5 py-2 text-xs font-black text-brand hover:bg-brand hover:text-black transition-colors disabled:opacity-50"
+              >
+                {appliedBadges.links ? '✓ Links Applied' : 'Apply Links Only'}
+              </button>
+            )}
+            {hasBioText && !loading && (
+              <button
+                type="button"
+                disabled={savingFields}
+                onClick={() =>
+                  persistPatch(
+                    { bio: bioDraft.trim(), biography: bioDraft.trim() },
+                    saveDirectlyToDb && actorId ? 'IMDb bio saved to profile!' : 'IMDb bio applied to form!',
+                    'bio',
+                  )
+                }
+                className="rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-bold text-text-primary hover:border-brand disabled:opacity-50"
+              >
+                {appliedBadges.bio ? '✓ Bio Applied' : 'Apply Bio Only'}
+              </button>
+            )}
+            {hasSocialLinks && hasBioText && !loading && (
+              <button
+                type="button"
+                disabled={savingFields}
+                onClick={() => {
+                  const patch = {
+                    ...buildSocialPatch(),
+                    bio: bioDraft.trim(),
+                    biography: bioDraft.trim(),
+                  };
+                  persistPatch(patch, 'Social links & bio applied!', 'all');
                 }}
                 className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-black disabled:opacity-50"
               >
-                {appliedBadges.all ? '✓ Applied Socials & Bio' : 'Apply Found Socials & Bio'}
+                {appliedBadges.all ? '✓ Applied Socials & Bio' : 'Apply Socials & Bio'}
               </button>
             )}
             <button
