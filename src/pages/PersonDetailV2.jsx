@@ -33,6 +33,60 @@ import { fetchCastingProfile } from '../lib/castingProfile'
 import { isPortraitPoster } from '../lib/deduplicator'
 import { sortPersonCreditsByRole } from '../lib/filmographySort'
 
+const HONORIFIC_RE = /^(chief|alhaji|alhaja|dr\.?|doctor|pastor|evang\.?|prince|king|sir|amb\.?|mfr|ofr|con)\s+/i
+
+function normalizeMatchName(val) {
+  return String(val || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(HONORIFIC_RE, '')
+    .replace(/\b(mfr|ofr|con|mon)\b/g, '')
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function matchesFounderName(founderField, candidateNames = []) {
+  if (!founderField || !candidateNames.length) return false
+  const parts = String(founderField)
+    .split(/\s*(?:&|,|\band\b)\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean)
+  const cleanCandidates = new Set(candidateNames.map(normalizeMatchName).filter((n) => n.length >= 3))
+  if (!cleanCandidates.size) return false
+
+  for (const part of parts) {
+    const base = normalizeMatchName(part)
+    if (cleanCandidates.has(base)) return true
+    const parens = [...part.matchAll(/\(([^)]+)\)/g)].map((m) => normalizeMatchName(m[1]))
+    if (parens.some((p) => p && cleanCandidates.has(p))) return true
+  }
+  return false
+}
+
+function getAffiliationLabel(rep) {
+  const compType = String(rep.companies?.company_type || '').toLowerCase()
+  const rawRep = String(rep.representation_type || '').trim()
+  const repType = rawRep.toLowerCase()
+
+  if (/\b(founder|owner|president|ceo|principal|co-host|producer)\b/i.test(repType)) {
+    return rawRep
+  }
+  if (/\b(alumn|fellow|graduate|student)\b/i.test(repType)) {
+    return rawRep
+  }
+  if (compType.includes('academy') || compType.includes('institut') || compType.includes('school')) {
+    return rawRep || 'Alumni'
+  }
+  if (compType.includes('agency') || compType.includes('management')) {
+    return rawRep || 'Agency'
+  }
+  if (compType.includes('production') || compType.includes('studio')) {
+    return rawRep || 'Production Studio'
+  }
+  return rawRep || 'Affiliation'
+}
+
 const PLATFORM_STYLES = {
   cinema:      { label: 'Cinema',   bg: 'bg-yellow-500/20', text: 'text-yellow-400', dot: 'bg-yellow-400' },
   netflix:     { label: 'Netflix',  bg: 'bg-red-600/20',    text: 'text-red-400',    dot: 'bg-red-500'    },
@@ -172,6 +226,7 @@ export default function PersonDetailV2() {
 
   const [person, setPerson] = useState(seededPerson)
   const [representations, setRepresentations] = useState(seededPerson?.talent_representations || [])
+  const [ownedCompanies, setOwnedCompanies] = useState([])
   const [media, setMedia] = useState(seededPerson?.person_media || [])
   const [stageCredits, setStageCredits] = useState([])
   const [awardFilms, setAwardFilms] = useState({})
@@ -383,6 +438,49 @@ export default function PersonDetailV2() {
 
     fetchPersonStageCredits(data.id).then(sc => setStageCredits(sc || []))
     fetchCastingProfile(data.id).then(cp => setCastingProfile(cp))
+
+    // Fetch companies where this person is Founder/Owner (companies.founder_name or channels.owner_company_id)
+    const candidateNames = [
+      data.name,
+      ...(Array.isArray(data.person_aliases) ? data.person_aliases.map((a) => a?.alias).filter(Boolean) : []),
+    ]
+    Promise.all([
+      supabase
+        .from('companies')
+        .select('id, name, slug, logo_url, company_type, headquarters, website, instagram_url, founder_name')
+        .not('founder_name', 'is', null)
+        .limit(200),
+      supabase
+        .from('channels')
+        .select('owner_company_id, companies:owner_company_id(id, name, slug, logo_url, company_type, headquarters, website, instagram_url)')
+        .eq('owner_person_id', data.id)
+        .not('owner_company_id', 'is', null),
+    ])
+      .then(([foundersRes, ownerChansRes]) => {
+        const list = []
+        for (const comp of foundersRes.data || []) {
+          if (matchesFounderName(comp.founder_name, candidateNames)) {
+            const ct = String(comp.company_type || '').toLowerCase()
+            list.push({
+              id: `founder-${comp.id}`,
+              representation_type: ct.includes('academy') || ct.includes('school') ? 'Academy Founder' : 'Founder / Owner',
+              companies: comp,
+            })
+          }
+        }
+        for (const ch of ownerChansRes.data || []) {
+          const comp = ch?.companies
+          if (comp?.id && !list.some((x) => x.companies?.id === comp.id)) {
+            list.push({
+              id: `owner-ch-${comp.id}`,
+              representation_type: 'Owner / Studio',
+              companies: comp,
+            })
+          }
+        }
+        setOwnedCompanies(list)
+      })
+      .catch(() => setOwnedCompanies([]))
     supabase
       .from('talent_portfolios')
       .select('custom_links, featured_film_ids')
@@ -1244,34 +1342,46 @@ export default function PersonDetailV2() {
                   ) : <span>Nationality: {label}</span>
                 })()}
 
-                {representations?.length > 0 &&
-                  representations
-                    .filter((r) => r?.companies?.name)
-                    .map((rep, idx) => {
-                      const compType = String(rep.companies?.company_type || '').toLowerCase();
-                      const repType = String(rep.representation_type || '').toLowerCase();
-                      const label =
-                        compType.includes('academy') ||
-                        compType.includes('institut') ||
-                        compType.includes('school')
-                          ? 'Institution'
-                          : repType.includes('founder') || repType.includes('co-host')
-                          ? rep.representation_type
-                          : compType.includes('agency') || compType.includes('management')
-                          ? 'Agency'
-                          : 'Studio / Affiliation';
-                      return (
-                        <span key={rep.id || `${rep.companies.id}-${idx}`}>
-                          {label}:{' '}
-                          <Link
-                            to={`/companies/${rep.companies.slug || rep.companies.id}`}
-                            className="text-brand font-medium hover:underline"
-                          >
-                            {rep.companies.name}
-                          </Link>
-                        </span>
-                      );
-                    })}
+                {(() => {
+                  const merged = []
+                  const seenCompanyKeys = new Set()
+                  const pushAffiliation = (item) => {
+                    const comp = item?.companies
+                    if (!comp?.name) return
+                    const key = comp.id || comp.slug || comp.name.toLowerCase().trim()
+                    if (seenCompanyKeys.has(key)) return
+                    seenCompanyKeys.add(key)
+                    merged.push(item)
+                  }
+                  // Prioritize explicit talent_representations first, then founder/channel-owner companies, then education links
+                  for (const rep of representations || []) pushAffiliation(rep)
+                  for (const owned of ownedCompanies || []) pushAffiliation(owned)
+                  for (const edu of castingProfile?.education_training || []) {
+                    if (edu?.company_slug && edu?.institution_or_mentor) {
+                      pushAffiliation({
+                        id: `edu-${edu.company_slug}`,
+                        representation_type: edu.type === 'mentorship' ? 'Apprenticeship / Mentorship' : 'Alumni',
+                        companies: {
+                          id: edu.company_id || null,
+                          slug: edu.company_slug,
+                          name: edu.institution_or_mentor,
+                          company_type: 'academy',
+                        },
+                      })
+                    }
+                  }
+                  return merged.map((rep, idx) => (
+                    <span key={rep.id || `${rep.companies.slug || rep.companies.name}-${idx}`}>
+                      {getAffiliationLabel(rep)}:{' '}
+                      <Link
+                        to={`/companies/${rep.companies.slug || rep.companies.id}`}
+                        className="text-brand font-medium hover:underline"
+                      >
+                        {rep.companies.name}
+                      </Link>
+                    </span>
+                  ))
+                })()}
 
                 {person.date_of_birth && (
                   <span>Born: {formatDateOfBirth(person.date_of_birth)}</span>

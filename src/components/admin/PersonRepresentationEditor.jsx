@@ -8,6 +8,11 @@ import ImageWithFallback from '../ui/ImageWithFallback';
 const REPRESENTATION_TYPES = [
   { value: 'Talent Management', label: 'Talent Management' },
   { value: 'Talent Agency', label: 'Talent Agency' },
+  { value: 'Founder / Owner', label: 'Founder / Owner (Studio or Academy)' },
+  { value: 'Co-Founder', label: 'Co-Founder / Partner' },
+  { value: 'Alumni Fellow', label: 'Film School / Academy Alumni' },
+  { value: 'Alumni', label: 'School Alumnus / Graduate' },
+  { value: 'Production Company / Studio', label: 'Production Company / Studio' },
   { value: 'Publicist', label: 'Publicist / PR' },
   { value: 'Legal Representation', label: 'Legal Representation' },
   { value: 'Commercial / Voice Agent', label: 'Commercial & Voice Agency' },
@@ -91,7 +96,7 @@ export default function PersonRepresentationEditor({ personId, personName, onRep
         .from('companies')
         .select('id, name, slug, logo_url, company_type, website')
         .order('name', { ascending: true })
-        .limit(100);
+        .limit(500);
 
       if (!error && data) {
         setAvailableCompanies(data);

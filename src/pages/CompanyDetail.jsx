@@ -433,6 +433,26 @@ export default function CompanyDetail() {
         comp.frequentCollaborators = [];
       }
 
+      // Resolve Founder / Owner person profile links if founder_name is present
+      const founderPeople = [];
+      if (comp.founder_name) {
+        const parts = String(comp.founder_name)
+          .split(/\s*(?:&|,|\band\b)\s*/i)
+          .map((p) => p.replace(/\([^)]*\)/g, '').replace(/\b(mfr|ofr|con|mon)\b/gi, '').trim())
+          .filter((p) => p.length >= 3);
+        if (parts.length > 0) {
+          const { data: matchedFounders } = await supabase
+            .from('people')
+            .select('id, name, slug')
+            .or(parts.map((n) => `name.ilike.%${n.replace(/[%_,()]/g, ' ').trim()}%`).join(','))
+            .limit(8);
+          if (Array.isArray(matchedFounders)) {
+            founderPeople.push(...matchedFounders);
+          }
+        }
+      }
+      comp.founderPeople = founderPeople;
+
       setCompany(comp);
       if (comp.company_type === 'academy' || comp.company_type === 'talent_agency') {
         setPrimarySection('talents');
@@ -807,6 +827,28 @@ export default function CompanyDetail() {
                 </button>
                 {studioMetrics.productionCount > 0 && <span>({studioMetrics.productionCount} Produced)</span>}
                 {studioMetrics.distributionCount > 0 && <span>({studioMetrics.distributionCount} Distributed)</span>}
+                {company.founder_name && (
+                  <>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="text-text-muted">Founder:</span>
+                      {company.founderPeople?.length > 0 ? (
+                        <span className="inline-flex flex-wrap items-center gap-1">
+                          {company.founderPeople.map((fp, i) => (
+                            <span key={fp.id}>
+                              {i > 0 && <span className="text-text-muted">, </span>}
+                              <Link to={`/people/${fp.slug || fp.id}`} className="text-brand hover:underline font-bold">
+                                {fp.name}
+                              </Link>
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-text-primary">{company.founder_name}</span>
+                      )}
+                    </span>
+                  </>
+                )}
                 {representedTalents.length > 0 && (
                   <>
                     <span>•</span>
