@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import ImageWithFallback from '../ui/ImageWithFallback';
 import { formatFilmTitle } from '../../utils/format';
 import { getFilmBackdrop } from '../../lib/filmImages';
+import { AiAssistantModal } from '../mcp/AiAssistantPrompt';
 
 const QUICK_JUMPS = [
   { label: 'In Cinemas', to: '/showtimes', icon: 'solar:ticket-bold', accent: 'text-emerald-400' },
@@ -42,6 +43,7 @@ export default function HomeCommandHero({
   const [slideIdx, setSlideIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [trailerFilm, setTrailerFilm] = useState(null);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
   const touchStartX = useRef(null);
 
   const slides = featuredFilms.slice(0, 5);
@@ -329,8 +331,18 @@ export default function HomeCommandHero({
               <span>{item.label}</span>
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={() => setAiModalOpen(true)}
+            className="snap-start shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full border border-brand/35 bg-brand/10 hover:bg-brand/20 text-[11px] sm:text-xs font-bold text-brand transition-colors cursor-pointer"
+          >
+            <Icon icon="solar:magic-stick-3-bold" className="text-xs sm:text-sm" />
+            <span>Use in ChatGPT &amp; Claude</span>
+          </button>
         </div>
       </div>
+
+      <AiAssistantModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} />
 
       {/* ─── INLINE TRAILER MODAL ─── */}
       {trailerFilm && trailerModalYtId && (

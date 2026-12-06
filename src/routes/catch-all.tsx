@@ -17,9 +17,11 @@ export async function loader({ request }: { request: Request }) {
 export function meta({ location }: { location?: { pathname: string } }) {
   if (location?.pathname?.startsWith('/@')) {
     const handle = location.pathname.slice(2).split('/')[0];
+    const canonical = `https://muvidb.com/@${encodeURIComponent(decodeURIComponent(handle))}`;
     return [
       { title: `@${decodeURIComponent(handle)} | MuviDB Creator Link` },
       { name: 'robots', content: 'index, follow' },
+      { tagName: 'link', rel: 'canonical', href: canonical },
     ];
   }
   return [

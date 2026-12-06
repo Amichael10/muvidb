@@ -125,10 +125,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return results.flat();
       };
 
+      const fetchAllPaged = async (
+        buildQuery: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: any }>,
+        maxRows = 25000,
+      ) => {
+        const BATCH_SIZE = 1000;
+        const rows: any[] = [];
+        for (let fromOffset = 0; fromOffset < maxRows; fromOffset += BATCH_SIZE) {
+          const end = Math.min(fromOffset + BATCH_SIZE - 1, maxRows - 1);
+          const batch = await withRetry<any[]>(async () => await buildQuery(fromOffset, end));
+          if (!batch || batch.length === 0) break;
+          rows.push(...batch);
+          if (batch.length < BATCH_SIZE) break;
+        }
+        return rows;
+      };
+
       // 1. SITEMAP INDEX (/sitemap.xml)
       if (target === 'index') {
-        const filmChunks = 5; // 5 chunks of 5000 = 25,000 films capacity (matching current ~20,300 catalogue)
-        const peopleChunks = 7; // 7 chunks of 5000 = up to 35,000 indexable people
+        const [filmsCountRes, peopleCountRes] = await Promise.all([
+          supabase.from('films').select('id', { count: 'exact', head: true }).eq('is_published', true),
+          supabase.from('people').select('id', { count: 'exact', head: true }).gt('film_count', 0),
+        ]);
+        const filmTotal = filmsCountRes.count ?? 26500;
+        const peopleTotal = peopleCountRes.count ?? 83000;
+        const filmChunks = Math.max(5, Math.ceil(filmTotal / 5000));
+        const peopleChunks = Math.max(7, Math.ceil(peopleTotal / 5000));
 
         const maps: string[] = ['static'];
         for (let i = 1; i <= filmChunks; i++) maps.push(`films-${i}`);
@@ -143,7 +165,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           'plays',
           'awards',
           'tvshows',
-          'creators'
+          'creators',
+          'marketplace',
+          'reviews'
         );
 
         const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
@@ -190,8 +214,15 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           { url: '/watch/cinema', priority: '0.7', changefreq: 'daily' },
           // Tools & Brand Resources
           { url: '/tools/title-checker', priority: '0.7', changefreq: 'weekly' },
+          { url: '/mcp', priority: '0.7', changefreq: 'weekly' },
           { url: '/developers', priority: '0.6', changefreq: 'monthly' },
           { url: '/brand', priority: '0.6', changefreq: 'monthly' },
+          // Marketplace & Casting
+          { url: '/marketplace', priority: '0.8', changefreq: 'daily' },
+          { url: '/marketplace/opportunities', priority: '0.8', changefreq: 'daily' },
+          { url: '/marketplace/equipment', priority: '0.8', changefreq: 'daily' },
+          { url: '/talents', priority: '0.8', changefreq: 'daily' },
+          { url: '/casting-calls', priority: '0.8', changefreq: 'daily' },
           // Submissions & user actions
           { url: '/submit', priority: '0.7', changefreq: 'weekly' },
           { url: '/submit/film', priority: '0.6', changefreq: 'weekly' },
@@ -300,13 +331,13 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
       // 6. CINEMAS SITEMAP (/sitemap-cinemas.xml)
       if (target === 'cinemas') {
-        const data = await withRetry(async () => {
-          return await supabase
+        const data = await fetchAllPaged((from, to) =>
+          supabase
             .from('cinemas')
             .select('id, name, created_at, showtimes_last_fetched_at')
             .eq('is_active', true)
-            .limit(50000);
-        });
+            .range(from, to)
+        );
 
         setSuccessHeaders();
         return res.status(200).send(
@@ -327,12 +358,12 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
       // 7. CHANNELS SITEMAP (/sitemap-channels.xml)
       if (target === 'channels') {
-        const data = await withRetry(async () => {
-          return await supabase
+        const data = await fetchAllPaged((from, to) =>
+          supabase
             .from('channels')
             .select('id, name, slug, created_at, videos_last_fetched_at')
-            .limit(50000);
-        });
+            .range(from, to)
+        );
 
         setSuccessHeaders();
         return res.status(200).send(
@@ -353,12 +384,12 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
       // 8. CRITICS SITEMAP (/sitemap-critics.xml)
       if (target === 'critics') {
-        const data = await withRetry(async () => {
-          return await supabase
+        const data = await fetchAllPaged((from, to) =>
+          supabase
             .from('critics')
             .select('id, name, slug, updated_at')
-            .limit(50000);
-        });
+            .range(from, to)
+        );
 
         setSuccessHeaders();
         return res.status(200).send(
@@ -379,12 +410,12 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
       // 9. THEATRE PLAYS SITEMAP (/sitemap-plays.xml)
       if (target === 'plays') {
-        const data = await withRetry(async () => {
-          return await supabase
+        const data = await fetchAllPaged((from, to) =>
+          supabase
             .from('plays')
             .select('id, title, slug, poster_url, updated_at')
-            .limit(50000);
-        });
+            .range(from, to)
+        );
 
         setSuccessHeaders();
         const urls: string[] = [];
@@ -399,6 +430,111 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           urls.push(`  <url>\n    <loc>${locBo}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`);
         }
         return res.status(200).send(urlset(urls.join('\n'), true));
+      }
+
+      // 16. MARKETPLACE & CASTING CALLS SITEMAP (/sitemap-marketplace.xml)
+      if (target === 'marketplace') {
+        const [opps, equip] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_opportunities')
+                .select('id, slug, title, poster_url, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_equipment_listings')
+                .select('id, slug, title, photos, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const nowIso = new Date().toISOString();
+        const urls: string[] = [
+          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+        ];
+
+        for (const o of opps || []) {
+          const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
+          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
+          const imageTag = isValidImageUrl(o.poster_url)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
+        }
+
+        for (const e of equip || []) {
+          const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
+          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
+          const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
+          const imageTag = isValidImageUrl(firstPhoto)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>${imageTag}\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n'), true));
+      }
+
+      // 17. REVIEWS SITEMAP (/sitemap-reviews.xml) — Films with verified critic or audience reviews
+      if (target === 'reviews') {
+        const [critRows, revRows] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('critic_reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .order('updated_at', { ascending: false })
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const filmIds = [...new Set([...(critRows || []), ...(revRows || [])].map((r: any) => r.film_id).filter(Boolean))];
+        const filmRows: any[] = [];
+        for (let i = 0; i < filmIds.length; i += 200) {
+          const chunk = filmIds.slice(i, i + 200);
+          const { data } = await supabase
+            .from('films')
+            .select('id, slug, title, poster_url, updated_at')
+            .in('id', chunk)
+            .eq('is_published', true);
+          if (data) filmRows.push(...data);
+        }
+
+        const urls: string[] = [];
+        const nowIso = new Date().toISOString();
+        for (const f of filmRows) {
+          const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
+          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n')));
       }
 
       // 10. CAREERS SITEMAP (/sitemap-careers.xml)
@@ -565,16 +701,123 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
         return res.status(200).send(urlset(urls.join('\n'), true));
       }
 
+      // 16. MARKETPLACE & CASTING CALLS SITEMAP (/sitemap-marketplace.xml)
+      if (target === 'marketplace') {
+        const [opps, equip] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_opportunities')
+                .select('id, slug, title, poster_url, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_equipment_listings')
+                .select('id, slug, title, photos, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const nowIso = new Date().toISOString();
+        const urls: string[] = [
+          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+        ];
+
+        for (const o of opps || []) {
+          const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
+          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
+          const imageTag = isValidImageUrl(o.poster_url)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
+        }
+
+        for (const e of equip || []) {
+          const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
+          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
+          const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
+          const imageTag = isValidImageUrl(firstPhoto)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>${imageTag}\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n'), true));
+      }
+
+      // 17. REVIEWS SITEMAP (/sitemap-reviews.xml) — Films with verified critic or audience reviews
+      if (target === 'reviews') {
+        const [critRows, revRows] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('critic_reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .order('updated_at', { ascending: false })
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const filmIds = [...new Set([...(critRows || []), ...(revRows || [])].map((r: any) => r.film_id).filter(Boolean))];
+        const filmRows: any[] = [];
+        for (let i = 0; i < filmIds.length; i += 200) {
+          const chunk = filmIds.slice(i, i + 200);
+          const { data } = await supabase
+            .from('films')
+            .select('id, slug, title, poster_url, updated_at')
+            .in('id', chunk)
+            .eq('is_published', true);
+          if (data) filmRows.push(...data);
+        }
+
+        const urls: string[] = [];
+        const nowIso = new Date().toISOString();
+        for (const f of filmRows) {
+          const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
+          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n')));
+      }
+
       // 15. CREATORS & PORTFOLIOS SITEMAP (/sitemap-creators.xml)
       if (target === 'creators') {
-        const creators = await withRetry(async () => {
-          return await supabase
-            .from('people')
-            .select('id, name, slug, photo_url, updated_at')
-            .or('film_count.gt.0,is_verified.eq.true')
-            .order('film_count', { ascending: false })
-            .limit(25000);
-        });
+        const creators = await fetchAllPaged(
+          (from, to) =>
+            supabase
+              .from('people')
+              .select('id, name, slug, photo_url, updated_at')
+              .or('film_count.gt.0,is_verified.eq.true')
+              .order('film_count', { ascending: false })
+              .range(from, to),
+          20000
+        );
 
         const urls: string[] = [];
         for (const c of creators || []) {
@@ -591,6 +834,111 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
         setSuccessHeaders();
         return res.status(200).send(urlset(urls.join('\n'), true));
+      }
+
+      // 16. MARKETPLACE & CASTING CALLS SITEMAP (/sitemap-marketplace.xml)
+      if (target === 'marketplace') {
+        const [opps, equip] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_opportunities')
+                .select('id, slug, title, poster_url, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('marketplace_equipment_listings')
+                .select('id, slug, title, photos, updated_at, created_at')
+                .eq('status', 'published')
+                .eq('moderation_status', 'approved')
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const nowIso = new Date().toISOString();
+        const urls: string[] = [
+          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+        ];
+
+        for (const o of opps || []) {
+          const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
+          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
+          const imageTag = isValidImageUrl(o.poster_url)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
+        }
+
+        for (const e of equip || []) {
+          const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
+          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
+          const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
+          const imageTag = isValidImageUrl(firstPhoto)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>${imageTag}\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n'), true));
+      }
+
+      // 17. REVIEWS SITEMAP (/sitemap-reviews.xml) — Films with verified critic or audience reviews
+      if (target === 'reviews') {
+        const [critRows, revRows] = await Promise.all([
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('critic_reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .range(from, to),
+            5000
+          ),
+          fetchAllPaged(
+            (from, to) =>
+              supabase
+                .from('reviews')
+                .select('film_id, updated_at')
+                .not('film_id', 'is', null)
+                .order('updated_at', { ascending: false })
+                .range(from, to),
+            5000
+          ),
+        ]);
+
+        const filmIds = [...new Set([...(critRows || []), ...(revRows || [])].map((r: any) => r.film_id).filter(Boolean))];
+        const filmRows: any[] = [];
+        for (let i = 0; i < filmIds.length; i += 200) {
+          const chunk = filmIds.slice(i, i + 200);
+          const { data } = await supabase
+            .from('films')
+            .select('id, slug, title, poster_url, updated_at')
+            .in('id', chunk)
+            .eq('is_published', true);
+          if (data) filmRows.push(...data);
+        }
+
+        const urls: string[] = [];
+        const nowIso = new Date().toISOString();
+        for (const f of filmRows) {
+          const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
+          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n')));
       }
 
             return res.status(404).send('Sitemap not found');

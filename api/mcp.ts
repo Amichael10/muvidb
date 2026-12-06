@@ -16,8 +16,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, HEAD');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, Accept, x-session-id, x-mcp-version, mcp-session-id'
+    'Content-Type, Authorization, Accept, x-session-id, x-mcp-version, mcp-session-id, mcp-protocol-version'
   );
+  res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id, WWW-Authenticate');
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -33,8 +34,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       protocol: 'streamable-http',
       endpoint: '/api/mcp',
       authentication: 'OAuth 2.1 / Bearer Token',
-      auth_docs: 'https://muvidb.com/dashboard?tab=ai-mcp',
+      auth_docs: 'https://muvidb.com/mcp',
       protected_resource: 'https://muvidb.com/.well-known/oauth-protected-resource',
+      privacy_policy: 'https://muvidb.com/privacy',
+      terms_of_service: 'https://muvidb.com/terms',
       tools: [
         'search_films',
         'get_film_details',

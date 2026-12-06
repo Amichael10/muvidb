@@ -26,9 +26,13 @@ export async function loader({ params }: { params: any }) {
 
 export function meta({ data: d }: { data: any }) {
   const playTitle = d?.play?.title || 'Stage Play';
+  const canonical = d?.play ? `https://muvidb.com/plays/${d.play.slug || d.play.id}/box-office` : 'https://muvidb.com/plays';
   return [
     { title: `${playTitle} – Theatrical Box Office & Admissions | MuviDB` },
     { name: 'description', content: `Live theatrical box office, admissions, venue, and performance breakdown for ${playTitle}.` },
+    { name: 'robots', content: d?.play ? 'index, follow' : 'noindex, follow' },
+    { tagName: 'link', rel: 'canonical', href: canonical },
     { property: 'og:title', content: `${playTitle} Box Office | MuviDB` },
+    { property: 'og:url', content: canonical },
   ];
 }

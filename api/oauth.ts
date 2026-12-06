@@ -11,6 +11,23 @@ import crypto from 'node:crypto';
 export const maxDuration = 60;
 
 /**
+ * Parse JSON or application/x-www-form-urlencoded bodies used by OAuth 2.1 clients.
+ */
+function parseOAuthBody(rawBody: unknown): Record<string, any> {
+  if (!rawBody) return {};
+  if (typeof rawBody === 'object' && !Buffer.isBuffer(rawBody)) {
+    return rawBody as Record<string, any>;
+  }
+  const text = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody);
+  const trimmed = text.trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith('{')) {
+    return JSON.parse(trimmed);
+  }
+  return Object.fromEntries(new URLSearchParams(trimmed).entries());
+}
+
+/**
  * Handles OAuth 2.1 & RFC 9728 discovery and token exchange for MuviDB MCP Server.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -30,7 +47,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({
       resource: 'https://muvidb.com/api/mcp',
       authorization_servers: ['https://muvidb.com'],
-      scopes_supported: ['mcp:tools']
+      scopes_supported: ['mcp:tools'],
+      bearer_methods_supported: ['header'],
+      resource_name: 'MuviDB MCP Server',
+      resource_documentation: 'https://muvidb.com/mcp'
     });
   }
 
@@ -52,14 +72,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 3. RFC 7591: Dynamic Client Registration (DCR) for ChatGPT / MCP hosts
   if (action === 'register' && req.method === 'POST') {
     try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const body = parseOAuthBody(req.body);
       const clientId = 'muvidb_mcp_' + crypto.randomBytes(8).toString('hex');
 
       return res.status(201).json({
         client_id: clientId,
         client_name: body.client_name || 'ChatGPT MCP Client',
         redirect_uris: body.redirect_uris || [
-          'https://chatgpt.com/connector_platform_oauth_redirect'
+          'https://chatgpt.com/connector_platform_oauth_redirect',
+          'https://claude.ai/api/mcp/auth_callback'
         ],
         grant_types: ['authorization_code', 'refresh_token'],
         response_types: ['code'],
@@ -73,7 +94,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 4. Consent approval endpoint (called by frontend /oauth/authorize)
   if (action === 'consent' && req.method === 'POST') {
     try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const body = parseOAuthBody(req.body);
       const { userToken, clientId, redirectUri, codeChallenge, codeChallengeMethod, state } = body;
 
       if (!userToken) {
@@ -117,7 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // 5. Token Exchange (POST /api/oauth/token)
   if (action === 'token' || (req.method === 'POST' && !action)) {
     try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const body = parseOAuthBody(req.body);
       const grantType = body.grant_type;
 
       // Case A: Authorization Code Exchange (with PKCE)

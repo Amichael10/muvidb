@@ -147,7 +147,15 @@
       "destination": "/api/oauth?action=protected_resource"
     },
     {
+      "source": "/.well-known/oauth-protected-resource/:path*",
+      "destination": "/api/oauth?action=protected_resource"
+    },
+    {
       "source": "/.well-known/oauth-authorization-server",
+      "destination": "/api/oauth?action=authorization_server"
+    },
+    {
+      "source": "/.well-known/openid-configuration",
       "destination": "/api/oauth?action=authorization_server"
     },
     {

@@ -6,20 +6,40 @@ export async function searchPeople(args: {
 }) {
   const limit = Math.min(Math.max(args.limit || 10, 1), 50);
   const cleanQ = (args.query || '').trim();
+  const fetchLimit = cleanQ ? Math.min(Math.max(limit * 5, 25), 50) : limit;
 
   let req = supabase
     .from('people')
     .select('id, name, slug, known_for_department, photo_url, bio, awards')
-    .limit(limit);
+    .limit(fetchLimit);
 
   if (cleanQ) {
     req = req.or(`name.ilike.%${cleanQ}%,slug.ilike.%${cleanQ}%`);
   }
 
   const { data } = await withRetry(() => req);
+  const rows = [...(data || [])];
+
+  if (cleanQ && rows.length > 1) {
+    const qLower = cleanQ.toLowerCase();
+    const scorePerson = (p: any) => {
+      const name = (p.name || '').trim().toLowerCase();
+      let score = 0;
+      if (name === qLower) score += 1000;
+      else if (name.startsWith(qLower)) score += 400;
+      else if (name.includes(qLower)) score += 100;
+      if (p.photo_url) score += 20;
+      if (p.bio) score += 10;
+      score -= Math.abs(name.length - qLower.length) * 0.1;
+      return score;
+    };
+    rows.sort((a, b) => scorePerson(b) - scorePerson(a));
+  }
+
+  const sliced = rows.slice(0, limit);
   return {
-    results_count: data?.length || 0,
-    people: data || []
+    results_count: sliced.length,
+    people: sliced
   };
 }
 

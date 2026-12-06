@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
 import { supabase } from '../../lib/supabase';
+import { MCP_ENDPOINT_URL } from '../../lib/mcpConfig';
+import { AiAssistantModal } from '../mcp/AiAssistantPrompt';
 
 export default function AiAssistantTab({ user }) {
   const [copiedKey, setCopiedKey] = useState(null);
   const [personalToken, setPersonalToken] = useState(null);
   const [generatingToken, setGeneratingToken] = useState(false);
   const [activeGuide, setActiveGuide] = useState('chatgpt');
+  const [assistantModalOpen, setAssistantModalOpen] = useState(false);
 
-  const mcpUrl = 'https://muvidb.com/api/mcp';
+  const mcpUrl = MCP_ENDPOINT_URL;
 
   const samplePrompts = [
     {
@@ -118,8 +121,16 @@ export default function AiAssistantTab({ user }) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
+              onClick={() => setAssistantModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand/90 transition-all shadow-md shadow-brand/20 active:scale-95 cursor-pointer"
+            >
+              <Icon icon="solar:magic-stick-3-bold" className="text-base" />
+              Open in ChatGPT / Claude
+            </button>
+            <button
+              type="button"
               onClick={() => handleCopy(mcpUrl, 'mcp-url-hero')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand/90 transition-all shadow-md shadow-brand/20 active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-surface text-text-primary text-xs font-bold hover:border-brand/50 transition-all active:scale-95 cursor-pointer"
             >
               <Icon icon={copiedKey === 'mcp-url-hero' ? 'solar:check-circle-bold' : 'solar:copy-linear'} className="text-base" />
               {copiedKey === 'mcp-url-hero' ? 'Server URL Copied!' : 'Copy Server URL'}
@@ -131,6 +142,8 @@ export default function AiAssistantTab({ user }) {
           </div>
         </div>
       </div>
+
+      <AiAssistantModal open={assistantModalOpen} onClose={() => setAssistantModalOpen(false)} />
 
       {/* Feature 1: Ready-to-Use Prompts */}
       <div className="space-y-4">

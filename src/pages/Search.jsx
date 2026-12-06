@@ -11,6 +11,7 @@ import ImageWithFallback from '../components/ui/ImageWithFallback';
 import { getCompanyLogoStrict } from '../lib/companyImages';
 import { collapseSeriesFilms } from '../utils/series';
 import { getPlayDateLabel } from '../lib/plays';
+import { AiAssistantStrip } from '../components/mcp/AiAssistantPrompt';
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -136,6 +137,10 @@ export default function Search() {
                 <span>Advanced Search &amp; Collaborations &rarr;</span>
               </Link>
             </div>
+            <AiAssistantStrip
+              className="mt-3"
+              text="Search Nollywood films, credits & showtimes directly in your favorite AI assistant."
+            />
             {initialQuery && (
               <p className="mt-3 sm:mt-4 text-center text-xs font-bold text-text-secondary opacity-80">
                 Results for <span className="text-brand">&quot;{initialQuery}&quot;</span>

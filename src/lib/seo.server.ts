@@ -22,6 +22,25 @@ const UUID_RE =
 export const clean = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 /**
+ * Strip scraped YouTube affiliate/betting/Telegram promo spam from synopses
+ * before putting them in <meta name="description"> or Schema.org JSON-LD.
+ */
+export function cleanSeoSynopsis(raw: unknown): string {
+  let text = clean(raw);
+  if (!text) return '';
+  text = text
+    .replace(/(?:and\s+)?start earning on\s+pocket\s*option[^.!?]*[.!?]?/gi, ' ')
+    .replace(/use (?:the\s+)?promo\s*code\s+[A-Z0-9_-]+(?:\s+to get[^.!?]*)?[.!?]?/gi, ' ')
+    .replace(/\b(?:1xbet|bet9ja|sportybet|melbet|pocket\s*option|binary\s*options?)\b[^.!?]*[.!?]?/gi, ' ')
+    .replace(/subscribe to (?:our|this|the) channel[^.!?]*[.!?]?/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s,;:!-]+/, '')
+    .trim();
+  return text;
+}
+
+/**
  * A place/label safe to emit as structured data.
  *
  * `clean` only collapses whitespace, so corrupted rows pass straight through.
@@ -86,10 +105,12 @@ const crumbs = (items: { name: string; item: string }[]) => ({
 });
 
 
+const FALLBACK_OG_IMAGE = '/brand/og-image.png';
+
 const notFound = (base: string, what: string, noun: string): Seo => ({
   title: `${what} not found | MuviDB`,
   description: `This ${noun} could not be found on MuviDB.`,
-  image: `${base}/filmhouse.png`,
+  image: `${base}${FALLBACK_OG_IMAGE}`,
   canonical: base,
   robots: 'noindex, follow',
   jsonLd: [],
@@ -139,7 +160,7 @@ export async function personSeo(slug: string, base: string) {
   const job = data.known_for_department || 'Actor';
   const creditCount = Array.isArray(data.credits) ? data.credits.length : 0;
   const canonical = `${base}/people/${data.slug || data.id}`;
-  const image = data.photo_url || `${base}/filmhouse.png`;
+  const image = data.photo_url || `${base}${FALLBACK_OG_IMAGE}`;
   const description =
     clean(data.bio).slice(0, 155) ||
     `Discover ${name}'s filmography, credits and videos on MuviDB — the home of Nollywood.`;
@@ -223,9 +244,9 @@ export async function filmSeo(slug: string, base: string) {
 
   const movieTitle = clean(data.title);
   const canonical = `${base}/films/${data.slug || data.id}`;
-  const image = data.backdrop_url || data.poster_url || `${base}/filmhouse.png`;
+  const image = data.backdrop_url || data.poster_url || `${base}${FALLBACK_OG_IMAGE}`;
   const description =
-    clean(data.synopsis).slice(0, 155) ||
+    cleanSeoSynopsis(data.synopsis).slice(0, 155) ||
     `Where to watch ${movieTitle} in Nigeria — streaming links, cast and details on MuviDB.`;
 
   const genre = (data.film_genres || []).map((fg: any) => fg.genres?.name).filter(Boolean);
@@ -304,7 +325,7 @@ export function watchSeo(platform: string, base: string) {
   return {
     seo: {
       title, description, canonical, robots: 'index, follow',
-      image: `${base}/filmhouse.png`,
+      image: `${base}${FALLBACK_OG_IMAGE}`,
       jsonLd: [{
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
@@ -328,7 +349,7 @@ export async function channelSeo(slug: string, base: string) {
     seo: {
       title: `${name} – Nollywood YouTube Channel | MuviDB`,
       description: clean(data.description).slice(0, 155) || `Watch ${name} on MuviDB.`,
-      image: data.thumbnail_url || data.banner_url || `${base}/filmhouse.png`,
+      image: data.thumbnail_url || data.banner_url || `${base}${FALLBACK_OG_IMAGE}`,
       canonical, robots: 'index, follow',
       jsonLd: [crumbs([
         { name: 'Home', item: `${base}/` },
@@ -390,7 +411,7 @@ export async function companySeo(slug: string, base: string) {
       title: `${name} – Nollywood Studio & Filmography | MuviDB`,
       description: clean(compData.description).slice(0, 155) ||
         `Films, productions and credits from ${name} on MuviDB — the home of Nollywood.`,
-      image: compData.logo_url || `${base}/filmhouse.png`,
+      image: compData.logo_url || `${base}${FALLBACK_OG_IMAGE}`,
       canonical, robots: 'index, follow',
       jsonLd: [
         {
@@ -426,7 +447,7 @@ export async function cinemaSeo(id: string, base: string) {
       title: `${name}${loc ? ` – ${clean(loc)}` : ''} | Showtimes & Tickets | MuviDB`,
       description: clean(data.description).slice(0, 155) ||
         `Showtimes, screens and tickets for ${name}${loc ? ` in ${clean(loc)}` : ''} on MuviDB.`,
-      image: data.logo_url || `${base}/filmhouse.png`,
+      image: data.logo_url || `${base}${FALLBACK_OG_IMAGE}`,
       canonical, robots: 'index, follow',
       jsonLd: [
         {
@@ -448,6 +469,266 @@ export async function cinemaSeo(id: string, base: string) {
           { name: 'Home', item: `${base}/` },
           { name: 'Cinemas', item: `${base}/cinemas` },
           { name, item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    data,
+  };
+}
+
+// ------------------------------------------------------------------ play ----
+export async function playSeo(slug: string, base: string) {
+  const { data } = await supabaseServer
+    .from('plays')
+    .select('*')
+    .eq(keyFor(slug), slug)
+    .maybeSingle();
+
+  if (!data) return { seo: notFound(base, 'Stage Play', 'stage play'), status: 404, data: null };
+
+  const title = clean(data.title);
+  const canonical = `${base}/plays/${data.slug || data.id}`;
+  const image = data.poster_url || data.banner_url || `${base}${FALLBACK_OG_IMAGE}`;
+  const loc = [data.venue, data.city].filter(Boolean).map(clean).join(', ');
+  const description =
+    cleanSeoSynopsis(data.synopsis).slice(0, 155) ||
+    `${title}${loc ? ` at ${loc}` : ''} — stage dates, cast, tickets, box office & reviews on MuviDB.`;
+
+  return {
+    seo: {
+      title: `${title}${data.year ? ` (${data.year})` : ''} – Nigerian Stage Play | MuviDB`,
+      description,
+      image,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'TheaterEvent',
+          name: title,
+          url: canonical,
+          image,
+          description,
+          ...(data.run_start_date ? { startDate: data.run_start_date } : {}),
+          ...(data.run_end_date ? { endDate: data.run_end_date } : {}),
+          ...(data.venue || data.city
+            ? {
+                location: {
+                  '@type': 'Place',
+                  name: clean(data.venue || data.city),
+                  address: clean([data.venue, data.city, data.country || 'Nigeria'].filter(Boolean).join(', ')),
+                },
+              }
+            : {}),
+        },
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: 'Stage Plays', item: `${base}/plays` },
+          { name: title, item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    data,
+  };
+}
+
+// ---------------------------------------------------------- film reviews ----
+export async function filmReviewsSeo(slug: string, base: string) {
+  const { seo, status, data: film } = await filmSeo(slug, base);
+  if (!film || status === 404) {
+    return { seo: notFound(base, 'Reviews', 'film reviews page'), status: 404, data: null };
+  }
+
+  const [revRes, critRes] = await Promise.all([
+    supabaseServer.from('reviews').select('id', { count: 'exact', head: true }).eq('film_id', film.id),
+    supabaseServer.from('critic_reviews').select('id', { count: 'exact', head: true }).eq('film_id', film.id),
+  ]);
+  const totalReviews = (revRes.count || 0) + (critRes.count || 0);
+  const movieTitle = clean(film.title);
+  const canonical = `${base}/films/${film.slug || film.id}/reviews`;
+  const year = film.year ? ` (${film.year})` : '';
+
+  return {
+    seo: {
+      ...seo,
+      title: `${movieTitle}${year} Reviews & Critic Verdicts | MuviDB`,
+      description: `Read ${totalReviews > 0 ? `${totalReviews} verified critic and audience reviews` : 'critic verdicts and audience reviews'} for ${movieTitle}${year} on MuviDB.`,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        ...seo.jsonLd.slice(0, 1),
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: movieTitle, item: `${base}/films/${film.slug || film.id}` },
+          { name: 'Reviews', item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    data: film,
+  };
+}
+
+// ---------------------------------------------------------------- critic ----
+export async function criticSeo(slug: string, base: string) {
+  const { data } = await supabaseServer
+    .from('critics')
+    .select('*')
+    .eq(keyFor(slug), slug)
+    .maybeSingle();
+
+  if (!data) return { seo: notFound(base, 'Critic', 'critic profile'), status: 404, data: null };
+
+  const name = clean(data.name);
+  const canonical = `${base}/critics/${data.slug || data.id}`;
+  const image = data.avatar_url || `${base}${FALLBACK_OG_IMAGE}`;
+  const description =
+    cleanSeoSynopsis(data.bio).slice(0, 155) ||
+    `Read verified Nollywood & theatre reviews, verdicts, and ratings by ${name}${data.publication ? ` (${clean(data.publication)})` : ''} on MuviDB.`;
+
+  return {
+    seo: {
+      title: `${name} – Critic Profile & Reviews | MuviDB`,
+      description,
+      image,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Person',
+          name,
+          url: canonical,
+          image,
+          description,
+          ...(data.publication ? { affiliation: { '@type': 'Organization', name: clean(data.publication) } } : {}),
+        },
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: 'Critics', item: `${base}/critics` },
+          { name, item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    data,
+  };
+}
+
+// ----------------------------------------------------------- opportunity ----
+export async function opportunitySeo(slug: string, base: string) {
+  const { data } = await supabaseServer
+    .from('marketplace_opportunities')
+    .select('*')
+    .eq(keyFor(slug), slug)
+    .maybeSingle();
+
+  if (!data) return { seo: notFound(base, 'Casting Call', 'casting call'), status: 404, data: null };
+
+  const title = clean(data.title);
+  const canonical = `${base}/marketplace/opportunities/${data.slug || data.id}`;
+  const image = data.poster_url || `${base}${FALLBACK_OG_IMAGE}`;
+  const loc = [data.city, data.country].filter(Boolean).map(clean).join(', ');
+  const description =
+    cleanSeoSynopsis(data.description).slice(0, 155) ||
+    `${title}${loc ? ` in ${loc}` : ''} — audition details, role breakdown, and direct application on MuviDB Marketplace.`;
+
+  return {
+    seo: {
+      title: `${title} | Nollywood Casting Call | MuviDB`,
+      description,
+      image,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'JobPosting',
+          title,
+          description,
+          datePosted: data.published_at || data.created_at,
+          ...(data.application_deadline ? { validThrough: data.application_deadline } : {}),
+          hiringOrganization: {
+            '@type': 'Organization',
+            name: clean(data.company_name || data.recruiter_name || 'MuviDB Verified Producer'),
+          },
+          ...(data.city || data.country
+            ? {
+                jobLocation: {
+                  '@type': 'Place',
+                  address: {
+                    '@type': 'PostalAddress',
+                    ...(data.city ? { addressLocality: clean(data.city) } : {}),
+                    addressCountry: clean(data.country || 'NG'),
+                  },
+                },
+              }
+            : {}),
+        },
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: 'Casting Calls', item: `${base}/casting-calls` },
+          { name: title, item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    data,
+  };
+}
+
+// ------------------------------------------------------------- equipment ----
+export async function equipmentSeo(slug: string, base: string) {
+  const { data } = await supabaseServer
+    .from('marketplace_equipment_listings')
+    .select('*')
+    .eq(keyFor(slug), slug)
+    .maybeSingle();
+
+  if (!data) return { seo: notFound(base, 'Equipment Listing', 'equipment rental'), status: 404, data: null };
+
+  const title = clean(data.title);
+  const canonical = `${base}/marketplace/equipment/${data.slug || data.id}`;
+  const firstPhoto = Array.isArray(data.photos) && data.photos[0] ? data.photos[0] : null;
+  const image = firstPhoto || `${base}${FALLBACK_OG_IMAGE}`;
+  const loc = [data.city, data.country].filter(Boolean).map(clean).join(', ');
+  const description =
+    cleanSeoSynopsis(data.description).slice(0, 155) ||
+    `Rent ${title}${loc ? ` in ${loc}` : ''} — camera, lighting, audio & film production gear on MuviDB Equipment Exchange.`;
+
+  return {
+    seo: {
+      title: `${title} – Film Equipment Rental | MuviDB`,
+      description,
+      image,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: title,
+          image,
+          description,
+          ...(data.brand ? { brand: { '@type': 'Brand', name: clean(data.brand) } } : {}),
+          ...(data.daily_rate_minor
+            ? {
+                offers: {
+                  '@type': 'Offer',
+                  price: Math.round(Number(data.daily_rate_minor) / 100),
+                  priceCurrency: data.currency || 'NGN',
+                  availability: 'https://schema.org/InStock',
+                  url: canonical,
+                },
+              }
+            : {}),
+        },
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: 'Equipment Exchange', item: `${base}/marketplace/equipment` },
+          { name: title, item: canonical },
         ]),
       ],
     } as Seo,

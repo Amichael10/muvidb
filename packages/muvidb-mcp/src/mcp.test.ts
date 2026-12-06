@@ -5,9 +5,27 @@ import { searchPeople, getPersonFilmography } from '../../../api/_lib/mcp/tools/
 import { getAwardsAndNominations } from '../../../api/_lib/mcp/tools/awards.js';
 
 describe('MuviDB MCP Server', () => {
-  it('instantiates the MCP server with all 8 tools registered', () => {
-    const server = createMcpServer();
+  it('instantiates the MCP server with all 8 read-only annotated tools registered', () => {
+    const server = createMcpServer() as any;
     expect(server).toBeDefined();
+
+    const registered = server._registeredTools || {};
+    const names = Object.keys(registered);
+    expect(names).toEqual([
+      'search_films',
+      'get_film_details',
+      'get_film_credits',
+      'get_where_to_watch',
+      'search_people',
+      'get_person_filmography',
+      'get_awards_and_nominations',
+      'get_box_office_rankings',
+    ]);
+
+    for (const name of names) {
+      expect(registered[name].annotations?.readOnlyHint).toBe(true);
+      expect(registered[name].annotations?.destructiveHint).toBe(false);
+    }
   });
 
   it('searches films in MuviDB database', async () => {

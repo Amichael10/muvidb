@@ -20,7 +20,7 @@
   "author": "MuviDB Team",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@supabase/supabase-js": "^2.49.1",
     "dotenv": "^16.4.7",
     "zod": "^3.24.2"

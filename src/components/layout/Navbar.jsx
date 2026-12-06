@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Icon } from '@iconify/react';
 import BrandWordmark from '../ui/BrandWordmark';
 import { getProDashboardPath, isCriticOnlyUser } from '../../lib/professionalRoles';
+import { AiAssistantModal, AiAssistantStrip } from '../mcp/AiAssistantPrompt';
 
 const MOTION_STORAGE_KEY = 'MuviDB_motion_enabled';
 
@@ -14,6 +15,7 @@ export default function Navbar() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState(['King of Boys', 'Funke Akindele', 'Anikulapo', 'Wole Soyinka']);
   const [unreadNotifications, setUnreadNotifications] = useState(false);
@@ -771,6 +773,16 @@ export default function Navbar() {
               />
             </form>
 
+            <AiAssistantStrip
+              darkSurface
+              className="mt-4"
+              text="Search MuviDB directly inside ChatGPT or Claude."
+              onExplore={() => {
+                setIsSearchOpen(false);
+                setIsAiAssistantOpen(true);
+              }}
+            />
+
             <div className="mt-12">
               <h3 className="text-sm font-bold text-text-muted tracking-wide mb-4">Popular Searches</h3>
               <div className="flex flex-wrap gap-2">
@@ -807,6 +819,11 @@ export default function Navbar() {
           </div>
         </div>
       )}
+
+      <AiAssistantModal
+        open={isAiAssistantOpen}
+        onClose={() => setIsAiAssistantOpen(false)}
+      />
     </>
   );
 }

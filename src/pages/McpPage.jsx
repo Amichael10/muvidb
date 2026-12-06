@@ -4,8 +4,10 @@ import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { MCP_ENDPOINT_URL } from '../lib/mcpConfig';
+import { AiAssistantModal } from '../components/mcp/AiAssistantPrompt';
 
-const MCP_URL = 'https://muvidb.com/api/mcp';
+const MCP_URL = MCP_ENDPOINT_URL;
 
 const MCP_TOOLS = [
   ['search_films', 'Search Nollywood and African films, series, shorts, and stage plays by title, year, or content type.'],
@@ -24,6 +26,7 @@ export default function McpPage() {
   const [activeClient, setActiveClient] = useState('chatgpt');
   const [personalToken, setPersonalToken] = useState('');
   const [generatingToken, setGeneratingToken] = useState(false);
+  const [assistantModalOpen, setAssistantModalOpen] = useState(false);
 
   useEffect(() => {
     document.title = 'MuviDB MCP Server | Connect ChatGPT, Claude & AI Agents';
@@ -113,6 +116,14 @@ export default function McpPage() {
                   <span>{copiedKey === 'mcp-url' ? 'Copied' : 'Copy URL'}</span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setAssistantModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-3 text-xs font-black text-white hover:brightness-110 transition shrink-0 cursor-pointer"
+              >
+                <Icon icon="solar:magic-stick-3-bold" width="15" />
+                <span>Open in AI Assistant</span>
+              </button>
               <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-3 text-xs font-semibold text-text-secondary shrink-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>OAuth 2.1 Protected · Free Account</span>
@@ -120,6 +131,8 @@ export default function McpPage() {
             </div>
           </div>
         </section>
+
+        <AiAssistantModal open={assistantModalOpen} onClose={() => setAssistantModalOpen(false)} />
 
         {/* Auth Gate / Token Section */}
         <section className="rounded-3xl border border-border bg-surface p-6 sm:p-8">
