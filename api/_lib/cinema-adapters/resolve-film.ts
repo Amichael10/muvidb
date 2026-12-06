@@ -30,17 +30,84 @@ const AFRICAN_ISO_TO_NAME: Record<string, string> = {
   UG: 'Uganda', ZM: 'Zambia', ZW: 'Zimbabwe',
 };
 
+const FILM_SELECT =
+  'id,title,poster_url,backdrop_url,is_in_cinemas,is_nollywood,countries,synopsis,runtime_minutes,genres,year,nfvcb_rating,trailer_external_url,tmdb_id,needs_review';
+
 const resolutionCache = new Map<string, Promise<CinemaResolvedFilm | null>>();
+
+export function resetCinemaResolutionCache(): void {
+  resolutionCache.clear();
+}
 
 function normalizedTitle(value: string): string {
   return (value || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2018\u2019\u02BC']/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .replace(/\s+/g, ' ');
+}
+
+/**
+ * Prevent inserting duplicate cinema rows when the film already exists under
+ * the same `tmdb_id` or normalized title (for example with `is_in_cinemas = false`
+ * or `source = 'manual'`).
+ */
+async function findExistingCatalogFilm(
+  supabase: SupabaseClient,
+  options: { tmdbId?: number | null; titles: Array<string | null | undefined>; backfillTmdbId?: number | null },
+): Promise<CinemaResolvedFilm | null> {
+  if (options.tmdbId) {
+    const { data: byTmdb } = await supabase
+      .from('films')
+      .select(FILM_SELECT)
+      .eq('tmdb_id', options.tmdbId)
+      .order('needs_review', { ascending: true })
+      .order('created_at', { ascending: true })
+      .limit(5);
+
+    if (byTmdb?.length) {
+      return byTmdb[0] as CinemaResolvedFilm;
+    }
+  }
+
+  const candidateTitles = [...new Set(
+    options.titles.map((t) => String(t || '').trim()).filter((t) => t.length >= 2),
+  )];
+  const expectedNorms = new Set(candidateTitles.map(normalizedTitle).filter(Boolean));
+  const expectedNoThe = new Set([...expectedNorms].map((n) => n.replace(/^the /, '')));
+
+  for (const rawTitle of candidateTitles) {
+    const { data: fastHits } = await supabase.rpc('search_films_fast', {
+      q: rawTitle,
+      lim: 15,
+    });
+    const rows = Array.isArray(fastHits) && fastHits.length
+      ? fastHits
+      : (await supabase.from('films').select(FILM_SELECT).ilike('title', rawTitle).limit(5)).data || [];
+
+    const matched = rows.find((row: any) => {
+      const norm = normalizedTitle(row?.title || '');
+      if (!norm) return false;
+      return expectedNorms.has(norm) || expectedNoThe.has(norm.replace(/^the /, ''));
+    });
+
+    if (matched?.id) {
+      if (options.backfillTmdbId && !matched.tmdb_id) {
+        await supabase
+          .from('films')
+          .update({ tmdb_id: options.backfillTmdbId })
+          .eq('id', matched.id)
+          .is('tmdb_id', null);
+      }
+      return matched as CinemaResolvedFilm;
+    }
+  }
+
+  return null;
 }
 
 function imageUrl(path: string | null | undefined, size: 'w500' | 'w1280'): string | null {
@@ -71,9 +138,17 @@ async function resolveFromTmdb(
 
     const searchData = await search.json() as { results?: any[] };
     const expected = normalizedTitle(title);
-    const candidate = (searchData.results || []).slice(0, 8).find((item) =>
-      normalizedTitle(item.title) === expected || normalizedTitle(item.original_title) === expected,
-    );
+    const expectedNoThe = expected.replace(/^the /, '');
+    const candidate = (searchData.results || []).slice(0, 8).find((item) => {
+      const tNorm = normalizedTitle(item.title || '');
+      const oNorm = normalizedTitle(item.original_title || '');
+      return (
+        tNorm === expected ||
+        oNorm === expected ||
+        tNorm.replace(/^the /, '') === expectedNoThe ||
+        oNorm.replace(/^the /, '') === expectedNoThe
+      );
+    });
     if (!candidate?.id) return null;
 
     const detailsResponse = await fetch(
@@ -96,6 +171,13 @@ async function resolveFromTmdb(
         return AFRICAN_ISO_TO_NAME[code] || c.name || code;
       })
       .filter(Boolean);
+
+    const existing = await findExistingCatalogFilm(supabase, {
+      tmdbId: details.id,
+      titles: [title, details.title, details.original_title],
+      backfillTmdbId: details.id,
+    });
+    if (existing) return existing;
 
     const releaseYear = details.release_date ? Number(details.release_date.slice(0, 4)) : null;
     const payload = {
@@ -157,6 +239,9 @@ export async function resolveFromMeta(
   meta?: ScrapedShowtime['filmMeta'],
 ): Promise<CinemaResolvedFilm | null> {
   if (!meta?.isNollywood) return null;
+
+  const existing = await findExistingCatalogFilm(supabase, { titles: [title] });
+  if (existing) return existing;
 
   const payload = {
     title,

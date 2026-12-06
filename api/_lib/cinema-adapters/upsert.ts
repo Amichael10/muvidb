@@ -30,12 +30,14 @@ type MatchCache = Map<string, MatchedFilm | null>; // normalized title → Match
 /** Remove cinema presentation labels without touching the actual film title. */
 export function cleanCinemaListingTitle(raw: string): string {
   let title = (raw || '')
-    .replace(/&#39;/g, "'")
-    .replace(/&#8217;/g, "'")
-    .replace(/&#8211;/g, "-")
-    .replace(/&#38;/g, "&")
-    .replace(/&amp;/g, "&")
-    .replace(/&nbsp;/g, " ")
+    .replace(/&#39;|&#x27;|&apos;|&rsquo;|&lsquo;|&#8217;|&#8216;/gi, "'")
+    .replace(/&quot;|&#34;|&ldquo;|&rdquo;/gi, '"')
+    .replace(/&#8211;|&#8212;|&ndash;|&mdash;/gi, '-')
+    .replace(/&#38;|&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
     .normalize('NFC')
     .replace(/\s+/g, ' ')
     .trim();
@@ -44,8 +46,8 @@ export function cleanCinemaListingTitle(raw: string): string {
   while (title && title !== previous) {
     previous = title;
     title = title
-      .replace(/\s*(?:[-|:/]\s*)?\((?:vip|v ?vip|imax|4dx|3d|premium|luxe|standard)\)\s*$/i, '')
-      .replace(/\s+(?:vip|v ?vip|imax|4dx|3d|premium|luxe|standard)\s*$/i, '')
+      .replace(/\s*(?:[-|:/]\s*)?\((?:vip|v ?vip|imax|4dx|3d|2d|premium|luxe|standard|english dub|dubbed)\)\s*$/i, '')
+      .replace(/\s+(?:vip|v ?vip|imax|4dx|3d|2d|premium|luxe|standard|english dub)\s*$/i, '')
       .replace(/[\s\-:|/]+$/g, '')
       .trim();
   }
@@ -60,6 +62,7 @@ export function normalizeCinemaTitle(raw: string): string {
   return cleanCinemaListingTitle(raw)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2018\u2019\u02BC']/g, '')
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -119,32 +122,53 @@ async function matchNollywoodFilm(title: string): Promise<MatchedFilm | null> {
   const clean = cleanCinemaListingTitle(title);
   if (!clean) return null;
 
-  // 1. Direct case-insensitive exact match across Nollywood & African catalog films,
-  // including the safe &/and variant.
+  // 1. Build clean, safe title variants (including &/and and optional leading "The ").
   const directVariants = new Set([clean]);
   if (/\band\b/i.test(clean)) directVariants.add(clean.replace(/\band\b/gi, '&'));
   if (clean.includes('&')) directVariants.add(clean.replace(/&/g, 'and'));
+  if (/^the\s+/i.test(clean)) directVariants.add(clean.replace(/^the\s+/i, ''));
+  else directVariants.add(`The ${clean}`);
 
   for (const variant of directVariants) {
     const { data: directMatches } = await supabase
       .from('films')
       .select('id,title,poster_url,backdrop_url,is_in_cinemas,is_nollywood,countries,synopsis,runtime_minutes,genres,year,nfvcb_rating,trailer_external_url')
       .ilike('title', variant)
+      .order('needs_review', { ascending: true })
+      .order('created_at', { ascending: true })
       .limit(5);
 
     const africanMatch = (directMatches || []).find(isAfricanCatalogFilm);
     if (africanMatch) return africanMatch as MatchedFilm;
   }
 
-  // 2. Compare normalized forms only against films already curated as being in
-  // cinemas. This fixes punctuation/diacritic differences without broad fuzzy
-  // matching against the full catalog.
+  // 2. Compare normalized forms against active cinema catalog (fixes apostrophes/punctuation).
   const normalized = normalizeCinemaTitle(clean);
+  const normalizedNoThe = normalized.replace(/^the /, '');
   const normalizedMatch = (await getActiveCinemaCatalog())
-    .find((film) => normalizeCinemaTitle(film.title) === normalized);
+    .find((film) => {
+      const fNorm = normalizeCinemaTitle(film.title);
+      return fNorm === normalized || fNorm.replace(/^the /, '') === normalizedNoThe;
+    });
   if (normalizedMatch) return normalizedMatch;
 
-  // 3. Resolve via a pending-triage mapping approved by an admin.
+  // 3. Also match normalized titles across the full African catalog via indexed FTS
+  // (catches existing films whose `is_in_cinemas` flag is currently false, or
+  // apostrophe/punctuation variants like "Baba Segis" vs "Baba Segi's").
+  const { data: fastHits } = await supabase.rpc('search_films_fast', {
+    q: clean,
+    lim: 15,
+  });
+  if (Array.isArray(fastHits) && fastHits.length) {
+    const fullCatalogMatch = fastHits.find((film: any) => {
+      if (!isAfricanCatalogFilm(film)) return false;
+      const fNorm = normalizeCinemaTitle(film.title || '');
+      return fNorm === normalized || fNorm.replace(/^the /, '') === normalizedNoThe;
+    });
+    if (fullCatalogMatch) return fullCatalogMatch as MatchedFilm;
+  }
+
+  // 4. Resolve via a pending-triage mapping approved by an admin.
   for (const variant of directVariants) {
     const { data: aliasMatch } = await supabase
       .from('pending_cinema_films')
