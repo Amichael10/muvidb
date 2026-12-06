@@ -454,7 +454,7 @@ export default function CompanyDetail() {
       comp.founderPeople = founderPeople;
 
       setCompany(comp);
-      if (comp.company_type === 'academy' || comp.company_type === 'talent_agency') {
+      if (comp.company_type === 'academy' || comp.company_type === 'talent_agency' || comp.company_type === 'guild') {
         setPrimarySection('talents');
       } else if ((comp.filmsWithRole || []).length === 0 && (comp.stagePlays || []).length > 0) {
         setActiveTab('theatre');
@@ -789,10 +789,20 @@ export default function CompanyDetail() {
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-brand/10 border border-brand/25 text-brand text-[10px] font-black uppercase tracking-wider">
                   <Icon
-                    icon={company.company_type === 'talent_agency' ? 'solar:users-group-rounded-bold' : 'solar:buildings-2-bold'}
+                    icon={
+                      company.company_type === 'guild'
+                        ? 'solar:shield-user-bold'
+                        : company.company_type === 'talent_agency'
+                          ? 'solar:users-group-rounded-bold'
+                          : 'solar:buildings-2-bold'
+                    }
                     className="w-3 h-3"
                   />
-                  {company.company_type === 'talent_agency' ? 'Verified Talent Agency' : 'Verified Nollywood Studio'}
+                  {company.company_type === 'guild'
+                    ? 'Verified Industry Guild'
+                    : company.company_type === 'talent_agency'
+                      ? 'Verified Talent Agency'
+                      : 'Verified Nollywood Studio'}
                 </span>
 
                 {company.company_type && (
@@ -861,7 +871,12 @@ export default function CompanyDetail() {
                       className="text-brand font-black flex items-center gap-1 hover:underline cursor-pointer bg-brand/10 hover:bg-brand/20 px-2 py-0.5 rounded-md transition-all"
                     >
                       <Icon icon="solar:users-group-rounded-bold" className="w-3.5 h-3.5" />
-                      {representedTalents.length} Signed Talents
+                      {representedTalents.length}{' '}
+                      {company.company_type === 'guild'
+                        ? 'Executive Officers'
+                        : company.company_type === 'academy'
+                          ? 'Alumni'
+                          : 'Signed Talents'}
                     </button>
                   </>
                 )}
@@ -896,7 +911,15 @@ export default function CompanyDetail() {
                     className="inline-flex items-center gap-2 bg-brand hover:bg-brand-hover text-black font-bold px-5 py-2.5 rounded-xl transition-all shadow-md cursor-pointer"
                   >
                     <Icon icon="solar:global-bold" className="text-sm" />
-                    <span>Official {company.company_type === 'talent_agency' ? 'Agency' : 'Studio'} Website</span>
+                    <span>
+                      Official{' '}
+                      {company.company_type === 'guild'
+                        ? 'Guild'
+                        : company.company_type === 'talent_agency'
+                          ? 'Agency'
+                          : 'Studio'}{' '}
+                      Website
+                    </span>
                     <Icon icon="solar:arrow-right-up-linear" className="text-xs" />
                   </a>
                 )}
@@ -913,7 +936,13 @@ export default function CompanyDetail() {
                     }`}
                   >
                     <Icon icon="solar:document-add-bold" className={`text-sm ${!company.website ? 'text-black' : 'text-brand'}`} />
-                    <span>{company.company_type === 'talent_agency' ? 'Talent Registration / Inquiries' : 'Bookings & Portal'}</span>
+                    <span>
+                      {company.company_type === 'guild'
+                        ? 'Apply for Membership'
+                        : company.company_type === 'talent_agency'
+                          ? 'Talent Registration / Inquiries'
+                          : 'Bookings & Portal'}
+                    </span>
                     <Icon icon="solar:arrow-right-up-linear" className="text-xs" />
                   </a>
                 )}
@@ -1036,7 +1065,67 @@ export default function CompanyDetail() {
           <div className="bg-surface border border-border/80 rounded-2xl overflow-hidden shadow-xl">
             {/* 4 Flat Metric Cells Divided by Clean Lines */}
             <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border/60">
-              {company.company_type === 'talent_agency' ? (
+              {company.company_type === 'guild' ? (
+                <>
+                  <div className="p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
+                        Executive Committee
+                      </span>
+                      <p className="text-2xl sm:text-3xl font-heading font-black text-brand tracking-tight">
+                        {representedTalents.length > 0
+                          ? `${representedTalents.length} ${representedTalents.length === 1 ? 'Officer' : 'Excos'}`
+                          : 'Active Board'}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-text-muted mt-2 font-medium">
+                      Elected executive leadership &amp; secretariat
+                    </span>
+                  </div>
+
+                  <div className="p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
+                        Base Territory
+                      </span>
+                      <p className="text-2xl sm:text-3xl font-heading font-black text-amber-400 tracking-tight truncate">
+                        {company.headquarters ? company.headquarters.split(',')[0] : 'Lagos'}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-text-muted mt-2 font-medium">
+                      {company.headquarters || 'Nigerian Performing Arts Guild'}
+                    </span>
+                  </div>
+
+                  <div className="p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
+                        Practice Focus
+                      </span>
+                      <p className="text-base sm:text-lg font-heading font-black text-text-primary tracking-tight line-clamp-2 mt-1">
+                        {company.focus ? company.focus.split(',').slice(0, 2).join(', ') : 'Theatre & Stage Arts'}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-text-muted mt-2 font-medium">
+                      Advocacy, training &amp; industry standards
+                    </span>
+                  </div>
+
+                  <div className="p-5 sm:p-6 flex flex-col justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-widest text-text-muted block mb-1">
+                        Membership Status
+                      </span>
+                      <p className="text-2xl sm:text-3xl font-heading font-black text-emerald-400 tracking-tight">
+                        Open
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-text-muted mt-2 font-medium">
+                      Verified industry association
+                    </span>
+                  </div>
+                </>
+              ) : company.company_type === 'talent_agency' ? (
                 <>
                   <div className="p-5 sm:p-6 flex flex-col justify-between">
                     <div>
@@ -1389,9 +1478,11 @@ export default function CompanyDetail() {
                 <span>
                   {company.company_type === 'academy'
                     ? 'Star Alumni & Trained Talent'
-                    : company.company_type === 'talent_agency'
-                      ? 'Signed Talent Roster'
-                      : 'Signed Talents'}
+                    : company.company_type === 'guild'
+                      ? 'Executive Committee & Excos'
+                      : company.company_type === 'talent_agency'
+                        ? 'Signed Talent Roster'
+                        : 'Signed Talents'}
                 </span>
                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
                   primarySection === 'talents' ? 'bg-brand/15 text-brand' : 'bg-surface-2 text-text-muted'
@@ -1484,11 +1575,11 @@ export default function CompanyDetail() {
               <div className="flex items-center justify-between gap-4 mb-3.5">
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-brand text-xs font-black uppercase tracking-widest mb-0.5">
-                    <Icon icon="solar:users-group-rounded-bold" className="w-4 h-4" />
-                    Represented Talent Roster
+                    <Icon icon={company.company_type === 'guild' ? 'solar:shield-user-bold' : 'solar:users-group-rounded-bold'} className="w-4 h-4" />
+                    {company.company_type === 'guild' ? 'Executive Committee' : 'Represented Talent Roster'}
                   </div>
                   <h3 className="text-xl sm:text-2xl font-heading font-black text-text-primary tracking-tight">
-                    Signed Actors & Creatives
+                    {company.company_type === 'guild' ? 'Guild Excos & Leadership' : 'Signed Actors & Creatives'}
                   </h3>
                 </div>
 
@@ -2127,15 +2218,17 @@ export default function CompanyDetail() {
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand/10 text-brand text-xs font-black">
-                        <Icon icon="solar:users-group-rounded-bold" className="w-3.5 h-3.5" />
-                        Signed Talent Agency Roster
+                        <Icon icon={company.company_type === 'guild' ? 'solar:shield-user-bold' : 'solar:users-group-rounded-bold'} className="w-3.5 h-3.5" />
+                        {company.company_type === 'guild' ? 'Guild Executive Committee' : 'Signed Talent Agency Roster'}
                       </span>
                       <span className="text-xs font-bold text-text-primary">
-                        {representedTalents.length} Signed Talents
+                        {representedTalents.length} {company.company_type === 'guild' ? 'Officers' : 'Signed Talents'}
                       </span>
                     </div>
                     <p className="text-xs text-text-muted leading-relaxed mb-4">
-                      Official represented talent roster managed by {toTitleCase(company.name)}.
+                      {company.company_type === 'guild'
+                        ? `Executive leadership and council officers serving ${toTitleCase(company.name)}.`
+                        : `Official represented talent roster managed by ${toTitleCase(company.name)}.`}
                     </p>
 
                     {/* Miniature Avatars */}
@@ -2237,19 +2330,34 @@ export default function CompanyDetail() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
               <div className="inline-flex items-center gap-1.5 text-brand text-xs font-black uppercase tracking-widest mb-1">
-                <Icon icon="solar:users-group-rounded-bold" className="w-4 h-4" />
-                Signed Talent Agency Roster
+                <Icon icon={company.company_type === 'guild' ? 'solar:shield-user-bold' : 'solar:users-group-rounded-bold'} className="w-4 h-4" />
+                {company.company_type === 'guild'
+                  ? 'Guild Executive Committee'
+                  : company.company_type === 'academy'
+                    ? 'Accredited Academy Alumni'
+                    : 'Signed Talent Agency Roster'}
               </div>
               <h2 className="text-2xl sm:text-3xl font-heading font-black text-text-primary tracking-tight">
-                Represented Actors & Creatives
+                {company.company_type === 'guild'
+                  ? 'Executive Committee & Leadership'
+                  : company.company_type === 'academy'
+                    ? 'Notable Alumni & Instructors'
+                    : 'Represented Actors & Creatives'}
               </h2>
               <p className="text-xs text-text-muted mt-1">
-                Official represented talent roster managed by {toTitleCase(company.name)}
+                {company.company_type === 'guild'
+                  ? `Official executive leadership and officers of ${toTitleCase(company.name)}`
+                  : `Official represented talent roster managed by ${toTitleCase(company.name)}`}
               </p>
             </div>
             <span className="px-3.5 py-1.5 rounded-full bg-brand/10 border border-brand/20 text-brand text-xs font-black tracking-wider self-start sm:self-auto flex items-center gap-1.5 shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" />
-              {representedTalents.length} Signed Talents
+              {representedTalents.length}{' '}
+              {company.company_type === 'guild'
+                ? 'Executive Officers'
+                : company.company_type === 'academy'
+                  ? 'Alumni'
+                  : 'Signed Talents'}
             </span>
           </div>
 

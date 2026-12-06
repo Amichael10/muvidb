@@ -1123,6 +1123,7 @@ export default function AdminCompanies() {
                 <option value="academy">Film Academy / Institution</option>
                 <option value="Production Studio & Academy">Production Studio &amp; Academy</option>
                 <option value="talent_agency">Talent Agency &amp; Management</option>
+                <option value="guild">Industry Guild &amp; Association</option>
                 <option value="stage_theatre">Stage &amp; Theatre House</option>
                 <option value="Distribution">Distributor</option>
                 <option value="Streaming Platform">Streaming Platform</option>
@@ -1156,10 +1157,10 @@ export default function AdminCompanies() {
               <p className="font-bold tracking-tight">
                 {hasChosenType ? formConfig.badgeLabel : 'Choose a Company Type above'}
               </p>
-              <p className="text-[11px] text-text-muted mt-0.5">
+            <p className="text-[11px] text-text-muted mt-0.5">
                 {hasChosenType
                   ? formConfig.summary
-                  : 'Select Production Company, Film Academy / Institution, Stage Theatre, or Agency to tailor the form fields.'}
+                  : 'Select Production Company, Film Academy / Institution, Guild, Stage Theatre, or Agency to tailor the form fields.'}
               </p>
             </div>
           </div>

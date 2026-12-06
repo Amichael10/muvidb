@@ -333,6 +333,9 @@ export default function Companies() {
         } else if (typeFilter === 'agency') {
           const isAgency = type.includes('agency') || type.includes('management') || c.name.toLowerCase().includes('agency');
           if (!isAgency) return false;
+        } else if (typeFilter === 'guild') {
+          const isGuild = type.includes('guild') || type.includes('association') || type.includes('union');
+          if (!isGuild) return false;
         } else if (type !== typeFilter) {
           return false;
         }
@@ -475,6 +478,18 @@ export default function Companies() {
             >
               <Icon icon="solar:diploma-bold" className="w-3.5 h-3.5 text-brand" />
               <span>Film Academies</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTypeFilter('guild'); setMetricFilter('all'); }}
+              className={`px-3 py-1.5 rounded-lg border transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                typeFilter === 'guild'
+                  ? 'bg-brand/15 border-brand/50 text-brand font-bold shadow-xs'
+                  : 'bg-surface/50 border-border text-text-muted hover:text-brand hover:border-brand/30'
+              }`}
+            >
+              <Icon icon="solar:shield-user-bold" className="w-3.5 h-3.5 text-brand" />
+              <span>Guilds &amp; Associations</span>
             </button>
             <button
               type="button"

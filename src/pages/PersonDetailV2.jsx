@@ -81,6 +81,9 @@ function getAffiliationLabel(rep) {
   if (compType.includes('agency') || compType.includes('management')) {
     return rawRep || 'Agency'
   }
+  if (compType.includes('guild') || compType.includes('association') || compType.includes('union')) {
+    return rawRep || 'Guild Officer'
+  }
   if (compType.includes('production') || compType.includes('studio')) {
     return rawRep || 'Production Studio'
   }

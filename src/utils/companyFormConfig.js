@@ -20,6 +20,11 @@ export function getCompanyFormConfig(companyType = '') {
 
   const isInstitution = isInstitutionOnly || isHybrid;
   const isAgency = normalized.includes('agency') || normalized.includes('management');
+  const isGuild =
+    normalized === 'guild' ||
+    normalized.includes('guild') ||
+    normalized.includes('association') ||
+    normalized.includes('union');
   const isTheatre = normalized.includes('theatre') || normalized.includes('theater') || normalized.includes('stage');
   const isDistribution =
     normalized.includes('distribut') ||
@@ -137,6 +142,37 @@ export function getCompanyFormConfig(companyType = '') {
       overviewPlaceholder: 'Describe stage productions, touring repertoire, festivals, and artistic mission...',
       websitePlaceholder: 'https://theatrecompany.com',
       foundedPlaceholder: 'e.g. 2022',
+      hqPlaceholder: 'e.g. Lagos, Nigeria',
+    };
+  }
+
+  if (isGuild) {
+    return {
+      category: 'guild',
+      badgeLabel: 'Industry Guild & Association',
+      badgeIcon: 'solar:shield-user-bold',
+      summary: 'Showing guild leadership, membership application link, advocacy focus, and executive directory.',
+      showInstitutionFields: false,
+      showProductionFields: true,
+      productionSectionTitle: 'Guild & Association Details',
+      founderLabel: 'President / Executive Lead',
+      founderPlaceholder: 'e.g. Tosin Adeyemi',
+      affiliateLabel: 'Affiliated Body / Coalition',
+      affiliatePlaceholder: 'e.g. Theatre & Creative Arts Coalition',
+      emailLabel: 'Secretariat / Enquiries Email',
+      emailPlaceholder: 'contact@guild.org',
+      phoneLabel: 'Secretariat Phone',
+      phonePlaceholder: '+234...',
+      urlLabel: 'Membership Application / Join URL',
+      urlPlaceholder: 'https://... (membership form or portal)',
+      focusLabel: 'Mandate & Practice Focus',
+      focusPlaceholder: 'e.g. Musical Theatre, Stage Plays, Artist Advocacy & Training',
+      bannerLabel: 'Guild Showcase Banner URL',
+      bannerPlaceholder: 'https://... (guild crest, festival, or ensemble banner)',
+      overviewLabel: 'Guild Vision, Mission & Overview',
+      overviewPlaceholder: 'Describe guild vision, mission, membership benefits, and advocacy...',
+      websitePlaceholder: 'https://amtang.org/',
+      foundedPlaceholder: 'e.g. 2024',
       hqPlaceholder: 'e.g. Lagos, Nigeria',
     };
   }
