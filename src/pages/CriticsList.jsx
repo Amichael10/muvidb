@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '@iconify/react';
-import { fetchCritics } from '../lib/critics';
+import { fetchCritics, formatScaleRating, getCriticCoverageLabel, getReviewTarget } from '../lib/critics';
 import SEO from '../components/SEO';
 import PageHeader from '../components/ui/PageHeader';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
@@ -10,14 +10,14 @@ import { formatPersonName, formatFilmTitle } from '../utils/format';
 /**
  * Normalizes a score or rating into a 100-point scale with Metacritic-style badge colors.
  */
-function getScoreBadge(avgRating) {
+function getScoreBadge(avgRating, avgScale = 10) {
   if (!avgRating) return null;
   const num = Number(avgRating);
   if (Number.isNaN(num)) return null;
 
   let score100 = 0;
-  if (num <= 5) score100 = Math.round((num / 5) * 100);
-  else if (num <= 10) score100 = Math.round((num / 10) * 100);
+  if (avgScale === 5 || num <= 5) score100 = Math.round((num / 5) * 100);
+  else if (avgScale === 10 || num <= 10) score100 = Math.round((num / 10) * 100);
   else score100 = Math.min(100, Math.round(num));
 
   if (score100 >= 60) {
@@ -33,6 +33,7 @@ export default function CriticsList() {
   const [critics, setCritics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [coverageFilter, setCoverageFilter] = useState('all'); // 'all' | 'film' | 'theatre'
   const [selectedPublication, setSelectedPublication] = useState('all');
   const [sortBy, setSortBy] = useState('reviews-desc');
 
@@ -50,10 +51,14 @@ export default function CriticsList() {
     const totalCritics = critics.length;
     const totalReviews = critics.reduce((acc, c) => acc + (c.review_count || 0), 0);
     const publications = new Set(critics.map((c) => c.publication).filter(Boolean));
+    const filmCriticsCount = critics.filter((c) => c.coverage_type === 'film' || c.coverage_type === 'both').length;
+    const theatreCriticsCount = critics.filter((c) => c.coverage_type === 'theatre' || c.coverage_type === 'both').length;
     return {
       totalCritics,
       totalReviews,
-      totalPublications: publications.size
+      totalPublications: publications.size,
+      filmCriticsCount,
+      theatreCriticsCount,
     };
   }, [critics]);
 
@@ -71,19 +76,26 @@ export default function CriticsList() {
 
     return critics
       .filter((c) => {
+        const beatText = Array.isArray(c.beats) ? c.beats.join(' ').toLowerCase() : '';
         const matchesSearch =
           !query ||
           c.name?.toLowerCase().includes(query) ||
           c.publication?.toLowerCase().includes(query) ||
           c.title?.toLowerCase().includes(query) ||
           c.handle?.toLowerCase().includes(query) ||
-          c.bio?.toLowerCase().includes(query);
+          c.bio?.toLowerCase().includes(query) ||
+          beatText.includes(query);
+
+        const matchesCoverage =
+          coverageFilter === 'all' ||
+          c.coverage_type === 'both' ||
+          c.coverage_type === coverageFilter;
 
         const matchesPublication =
           selectedPublication === 'all' ||
           c.publication?.toLowerCase() === selectedPublication.toLowerCase();
 
-        return matchesSearch && matchesPublication;
+        return matchesSearch && matchesCoverage && matchesPublication;
       })
       .sort((a, b) => {
         if (sortBy === 'reviews-desc') {
@@ -94,21 +106,21 @@ export default function CriticsList() {
         }
         return (a.name || '').localeCompare(b.name || '');
       });
-  }, [critics, search, selectedPublication, sortBy]);
+  }, [critics, search, coverageFilter, selectedPublication, sortBy]);
 
   return (
     <div className="min-h-screen bg-bg text-text-primary pb-24 selection:bg-brand/20">
       <SEO
-        title="Verified Film Critics & Cultural Journalists Directory | MuviDB"
-        description="Discover accredited African film critics, culture journalists, and movie reviewers. Explore comprehensive review filmographies, Metascores, and critical essays on Nollywood."
+        title="Verified Film & Theatre Critics Directory | MuviDB"
+        description="Discover accredited African film critics, stage theatre reviewers, and culture journalists. Explore comprehensive review archives, Metascores, and critical essays."
       />
 
       {/* ─── 1. PAGE HEADER & COMPACT METRICS ─── */}
       <PageHeader
         icon="solar:pen-new-square-bold"
         eyebrow="Editorial Directory"
-        title="The Voices of African Cinema"
-        description="Explore verified film critics, essayists, and cultural reviewers providing authoritative analysis, star ratings, and Metascores across Nollywood."
+        title="The Voices of African Cinema & Stage"
+        description="Explore verified film and theatre critics, essayists, and cultural reviewers providing authoritative analysis, star ratings, and Metascores."
         count={critics.length}
         countLabel="critics accredited"
         actions={
@@ -160,6 +172,32 @@ export default function CriticsList() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
         <div className="space-y-4">
           
+          {/* Coverage Beat Tabs: All / Film & Cinema / Stage & Theatre */}
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            {[
+              { id: 'all', label: `All Critics (${stats.totalCritics})`, icon: 'solar:users-group-rounded-bold' },
+              { id: 'film', label: `Film & Cinema (${stats.filmCriticsCount})`, icon: 'solar:clapperboard-bold' },
+              { id: 'theatre', label: `Stage & Theatre (${stats.theatreCriticsCount})`, icon: 'solar:masks-bold' },
+            ].map((tab) => {
+              const active = coverageFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCoverageFilter(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border transition-all cursor-pointer ${
+                    active
+                      ? 'bg-brand text-black border-brand font-bold shadow-sm'
+                      : 'bg-surface/60 border-border text-text-muted hover:text-text-primary hover:border-border/80'
+                  }`}
+                >
+                  <Icon icon={tab.icon} className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Publication Filter Pills */}
           <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar text-xs font-semibold">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted mr-1 shrink-0 flex items-center gap-1.5">
@@ -238,7 +276,7 @@ export default function CriticsList() {
             <p className="text-xs text-text-muted mb-4">Try clearing or adjusting your search term.</p>
             <button
               type="button"
-              onClick={() => { setSearch(''); setSelectedPublication('all'); }}
+              onClick={() => { setSearch(''); setCoverageFilter('all'); setSelectedPublication('all'); }}
               className="px-4 py-2 rounded-xl bg-brand text-black text-xs font-bold hover:bg-brand-hover transition-colors"
             >
               Reset Filters
@@ -247,7 +285,15 @@ export default function CriticsList() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCritics.map((critic) => {
-              const scoreBadge = getScoreBadge(critic.avg_rating);
+              const scoreBadge = getScoreBadge(critic.avg_rating, critic.avg_scale);
+              const coverageLabel = getCriticCoverageLabel(critic.coverage_type);
+              const latestTarget = critic.latest_review ? getReviewTarget(critic.latest_review) : null;
+              const defaultBio =
+                critic.coverage_type === 'theatre'
+                  ? 'Theatre critic and cultural journalist documenting live stage productions, dramaturgy, and performance.'
+                  : critic.coverage_type === 'both'
+                    ? 'Cultural critic covering African cinema, stage theatre, premieres, and narrative craft.'
+                    : 'Film critic and cultural journalist covering African cinema, premieres, and narrative craft.';
 
               return (
                 <Link
@@ -271,7 +317,7 @@ export default function CriticsList() {
                         {critic.is_verified && (
                           <div
                             className="absolute -bottom-1 -right-1 bg-brand text-on-brand rounded-full p-0.5 shadow-sm border border-surface"
-                            title="Certified Film Critic"
+                            title={`Certified ${coverageLabel} Critic`}
                           >
                             <Icon icon="solar:verified-check-bold" className="w-3.5 h-3.5" />
                           </div>
@@ -279,6 +325,21 @@ export default function CriticsList() {
                       </div>
 
                       <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${
+                            critic.coverage_type === 'theatre'
+                              ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                              : critic.coverage_type === 'both'
+                                ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                                : 'bg-surface-2 border-border/70 text-text-muted'
+                          }`}
+                        >
+                          <Icon
+                            icon={critic.coverage_type === 'theatre' ? 'solar:masks-bold' : 'solar:clapperboard-bold'}
+                            className="w-3 h-3"
+                          />
+                          {coverageLabel}
+                        </span>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-border/70 text-[11px] text-text-primary font-semibold">
                           <Icon icon="solar:notes-bold" className="w-3 h-3 text-brand" />
                           {critic.review_count} {critic.review_count === 1 ? 'Review' : 'Reviews'}
@@ -295,23 +356,26 @@ export default function CriticsList() {
                       {formatPersonName(critic.name)}
                     </h2>
                     <p className="text-xs font-semibold text-brand mt-0.5">
-                      {critic.publication || 'Film Critic'}
+                      {critic.publication || `${coverageLabel} Critic`}
                     </p>
                     <p className="text-xs text-text-muted mt-2 line-clamp-2 leading-relaxed">
-                      {critic.bio || 'Film critic and cultural journalist covering African cinema, premieres, and narrative craft.'}
+                      {critic.bio || defaultBio}
                     </p>
                   </div>
 
                   {/* Footer / Latest Review Teaser */}
                   <div className="mt-4 pt-3 border-t border-border/40 flex flex-col gap-1.5">
-                    {critic.latest_review?.film && (
-                      <div className="text-[11px] text-text-muted flex items-center justify-between">
-                        <span className="truncate max-w-[200px]">
-                          Recent: <strong className="text-text-primary font-medium">{formatFilmTitle(critic.latest_review.film.title)}</strong>
+                    {latestTarget?.target?.title && (
+                      <div className="text-[11px] text-text-muted flex items-center justify-between gap-2">
+                        <span className="truncate max-w-[210px]">
+                          Recent{latestTarget.isPlay ? ' Play' : ''}:{' '}
+                          <strong className="text-text-primary font-medium">
+                            {latestTarget.isPlay ? latestTarget.target.title : formatFilmTitle(latestTarget.target.title)}
+                          </strong>
                         </span>
-                        {critic.latest_review.rating && (
-                          <span className="font-bold text-text-primary text-[10px]">
-                            ★ {critic.latest_review.rating}
+                        {critic.latest_review.rating != null && (
+                          <span className="font-bold text-text-primary text-[10px] shrink-0">
+                            ★ {formatScaleRating(critic.latest_review.rating, critic.avg_scale)}
                           </span>
                         )}
                       </div>

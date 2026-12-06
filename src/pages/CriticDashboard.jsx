@@ -5,6 +5,12 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { authHeaders } from '../lib/apiAuth';
+import {
+  classifyCriticCoverage,
+  formatScaleRating,
+  getCriticCoverageLabel,
+  inferRatingScale,
+} from '../lib/critics';
 
 const BEAT_OPTIONS = [
   'Nollywood Cinema',
@@ -489,6 +495,14 @@ export default function CriticDashboard() {
   }
 
   const tierLabel = critic.tier === 'flagship' ? 'Flagship Critic' : 'Emerging Critic';
+  const coverage = classifyCriticCoverage({
+    beats: form.beats?.length ? form.beats : critic.beats,
+    reviews: reviews.map((r) => ({ ...r, film: r.films, play: r.plays })),
+    title: critic.title,
+    bio: critic.bio,
+  });
+  const coverageLabel = getCriticCoverageLabel(coverage.coverageType);
+  const ratingScale = inferRatingScale(reviews);
 
   return (
     <div className="min-h-screen bg-[#0c0c0f] text-white px-4 py-8 sm:py-10">
@@ -538,7 +552,7 @@ export default function CriticDashboard() {
                   )}
                 </div>
                 <p className="text-xs sm:text-sm text-zinc-400">
-                  {critic.title || 'Film Critic'}
+                  {critic.title || `${coverageLabel} Critic`}
                   {critic.publication ? ` · ${critic.publication}` : ''}
                 </p>
               </div>
@@ -611,7 +625,7 @@ export default function CriticDashboard() {
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
               <p className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Average Score</p>
-              <p className="text-xl font-black mt-0.5 text-amber-300">{avgRating ? `${avgRating}/10` : '—'}</p>
+              <p className="text-xl font-black mt-0.5 text-amber-300">{avgRating ? `${avgRating}/${ratingScale}` : '—'}</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/25 px-4 py-3">
               <p className="text-[10px] font-mono uppercase tracking-widest text-zinc-400">Press Shop Services</p>
@@ -851,7 +865,7 @@ export default function CriticDashboard() {
             <div className="lg:col-span-7 space-y-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="text-base font-black">Your Published Reviews ({reviews.length})</h2>
-                <span className="text-[11px] text-zinc-400">Appears on film pages &amp; your Critic Desk</span>
+                <span className="text-[11px] text-zinc-400">Appears on film &amp; stage pages &amp; your Critic Desk</span>
               </div>
 
               {reviews.length === 0 ? (
@@ -865,7 +879,8 @@ export default function CriticDashboard() {
               ) : (
                 reviews.map((rev) => {
                   const target = rev.films || rev.plays;
-                  const targetHref = rev.films?.slug ? `/film/${rev.films.slug}` : rev.plays?.slug ? `/plays/${rev.plays.slug}` : null;
+                  const targetHref = rev.films?.slug ? `/films/${rev.films.slug}` : rev.plays?.slug ? `/plays/${rev.plays.slug}` : null;
+                  const formattedRating = formatScaleRating(rev.rating, ratingScale);
                   return (
                     <article
                       key={rev.id}
@@ -891,9 +906,9 @@ export default function CriticDashboard() {
                               {rev.created_at ? ` · ${new Date(rev.created_at).toLocaleDateString()}` : ''}
                             </p>
                           </div>
-                          {rev.rating != null && (
+                          {formattedRating && (
                             <span className="rounded-lg bg-amber-400/15 border border-amber-400/30 px-2 py-0.5 font-mono text-xs font-black text-amber-300 shrink-0">
-                              {Number(rev.rating).toFixed(1)}/10
+                              {formattedRating}
                             </span>
                           )}
                         </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { Icon } from '@iconify/react';
-import { fetchCriticBySlug } from '../lib/critics';
+import { fetchCriticBySlug, getCriticCoverageLabel, getReviewTarget } from '../lib/critics';
 import SEO from '../components/SEO';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
 import { formatFilmTitle, formatPersonName } from '../utils/format';
@@ -65,6 +65,7 @@ export default function CriticDetail() {
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('list'); // 'list' (Metacritic editorial) | 'grid'
   const [sentimentFilter, setSentimentFilter] = useState('all'); // 'all' | 'positive' | 'mixed' | 'negative'
+  const [mediaFilter, setMediaFilter] = useState('all'); // 'all' | 'film' | 'play'
   const [reviewSearch, setReviewSearch] = useState('');
   const [yearFilter, setYearFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -168,23 +169,28 @@ export default function CriticDetail() {
 
     return reviews
       .filter((review) => {
-        const film = review.film || review.play || {};
+        const targetInfo = getReviewTarget(review);
+        const target = targetInfo.target;
         const normalized = normalizeRating(review.rating);
 
         const searchable = [
-          film.title,
-          film.year,
+          target.title,
+          target.year,
+          target.venue,
           review.quote,
           review.review_url,
           critic?.publication,
-          Array.isArray(film.genres) ? film.genres.join(' ') : ''
+          Array.isArray(target.genres) ? target.genres.join(' ') : ''
         ]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
 
         const matchesSearch = !query || searchable.includes(query);
-        const matchesYear = yearFilter === 'all' || String(film.year) === yearFilter;
+        const matchesYear = yearFilter === 'all' || String(target.year) === yearFilter;
+        const matchesMedia =
+          mediaFilter === 'all' ||
+          (mediaFilter === 'play' ? targetInfo.isPlay : !targetInfo.isPlay);
         const matchesSentiment =
           sentimentFilter === 'all' ||
           (normalized && normalized.sentiment === sentimentFilter);
@@ -197,7 +203,7 @@ export default function CriticDetail() {
           (statusFilter === 'rated' && hasRating) ||
           (statusFilter === 'unrated' && !hasRating);
 
-        return matchesSearch && matchesYear && matchesSentiment && matchesStatus;
+        return matchesSearch && matchesYear && matchesMedia && matchesSentiment && matchesStatus;
       })
       .sort((left, right) => {
         const leftTarget = left.film || left.play || {};
@@ -219,12 +225,12 @@ export default function CriticDetail() {
         }
         return new Date(right.created_at || 0) - new Date(left.created_at || 0);
       });
-  }, [reviews, reviewSearch, yearFilter, sentimentFilter, statusFilter, sortOrder, critic]);
+  }, [reviews, reviewSearch, yearFilter, mediaFilter, sentimentFilter, statusFilter, sortOrder, critic]);
 
   // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [reviewSearch, yearFilter, sentimentFilter, statusFilter, sortOrder]);
+  }, [reviewSearch, yearFilter, mediaFilter, sentimentFilter, statusFilter, sortOrder]);
 
   const totalPages = Math.max(1, Math.ceil(filteredReviews.length / PAGE_SIZE));
   const paginatedReviews = useMemo(() => {
@@ -240,6 +246,7 @@ export default function CriticDetail() {
   const clearFilters = () => {
     setReviewSearch('');
     setYearFilter('all');
+    setMediaFilter('all');
     setSentimentFilter('all');
     setStatusFilter('all');
     setSortOrder('newest');
@@ -268,7 +275,7 @@ export default function CriticDetail() {
         <Icon icon="solar:user-block-line-duotone" className="w-20 h-20 text-text-muted opacity-40 mb-4" />
         <h1 className="text-2xl font-bold text-text-primary mb-2">Critic Profile Not Found</h1>
         <p className="text-text-muted text-sm mb-6 max-w-md">
-          We couldn't locate a verified film critic matching this address.
+          We couldn't locate a verified critic matching this address.
         </p>
         <Link
           to="/critics"
@@ -280,22 +287,32 @@ export default function CriticDetail() {
     );
   }
 
-  // Cover backdrop: use highest rated film backdrop or latest reviewed backdrop
+  const isStageFocused = Boolean(critic.is_stage_focused);
+  const hasBothMedia = Boolean(critic.has_both_media);
+  const coverageLabel = getCriticCoverageLabel(critic.coverage_type);
+  const canShowPublicCreatorLink = Boolean(critic.claimed_by && critic.creator_link_published);
+  const highestTarget = stats.highestRated ? getReviewTarget(stats.highestRated) : null;
+  const lowestTarget = stats.lowestRated ? getReviewTarget(stats.lowestRated) : null;
+
+  // Cover backdrop: use highest rated work backdrop/banner or latest reviewed backdrop
   const coverBackdrop =
     stats.highestRated?.film?.backdrop_url ||
-    reviews.find((r) => r.film?.backdrop_url)?.film?.backdrop_url ||
+    stats.highestRated?.play?.banner_url ||
+    reviews.find((r) => r.film?.backdrop_url || r.play?.banner_url)?.film?.backdrop_url ||
+    reviews.find((r) => r.play?.banner_url)?.play?.banner_url ||
     null;
 
   // Latest spotlight review (for personal website showcase)
   const spotlightReview = reviews[0] || null;
+  const spotlightTarget = spotlightReview ? getReviewTarget(spotlightReview) : null;
 
   return (
     <div className="min-h-screen bg-bg text-text-primary pb-24 selection:bg-brand/20">
       <SEO
-        title={`${critic.name} · Verified Film Critic Reviews & Scores | MuviDB`}
+        title={`${critic.name} · Verified ${coverageLabel} Critic Reviews & Scores | MuviDB`}
         description={
           critic.bio ||
-          `Explore verified film reviews, critical essays, and Metascore breakdowns by ${critic.name} on MuviDB.`
+          `Explore verified ${isStageFocused ? 'stage and theatre' : hasBothMedia ? 'film and theatre' : 'film'} reviews, critical essays, and Metascore breakdowns by ${critic.name} on MuviDB.`
         }
       />
 
@@ -334,7 +351,7 @@ export default function CriticDetail() {
                 {critic.is_verified && (
                   <div
                     className="absolute -bottom-2.5 -right-2.5 bg-brand text-on-brand rounded-full p-2 shadow-xl border-2 border-bg flex items-center justify-center"
-                    title="Certified MuviDB Film Critic"
+                    title={`Certified MuviDB ${coverageLabel} Critic`}
                   >
                     <Icon icon="solar:verified-check-bold" className="w-5 h-5 text-black" />
                   </div>
@@ -354,6 +371,22 @@ export default function CriticDetail() {
                   {critic.tier === 'emerging' ? 'Emerging Critic' : 'Flagship Critic'}
                 </span>
 
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${
+                    isStageFocused
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                      : hasBothMedia
+                        ? 'bg-sky-500/10 border-sky-500/30 text-sky-400'
+                        : 'bg-surface-2 border-border text-text-secondary'
+                  }`}
+                >
+                  <Icon
+                    icon={isStageFocused ? 'solar:masks-bold' : 'solar:clapperboard-bold'}
+                    className="w-3 h-3"
+                  />
+                  {coverageLabel}
+                </span>
+
                 {critic.publication && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-surface-2 border border-border text-text-secondary text-[11px] font-bold">
                     <Icon icon="solar:buildings-bold" className="w-3 h-3 text-brand" />
@@ -367,13 +400,15 @@ export default function CriticDetail() {
               </h1>
 
               <p className="text-sm font-semibold text-brand mb-4">
-                {critic.title || 'Film Critic & Cultural Commentator'}
+                {critic.title || `${coverageLabel} Critic`}
                 {critic.publication ? ` · ${critic.publication}` : ''}
               </p>
 
               <p className="text-sm text-text-muted leading-relaxed max-w-3xl mb-6">
                 {critic.bio ||
-                  'Accredited film journalist providing critical analysis, ratings, and commentary on Nollywood and global African storytelling.'}
+                  (isStageFocused
+                    ? 'Accredited theatre critic providing critical analysis, performance reviews, and stage documentation across Nigerian and African theatre.'
+                    : 'Accredited cultural journalist providing critical analysis, ratings, and commentary on Nollywood and global African storytelling.')}
               </p>
 
               {/* Social Handles, Platforms & Action Buttons */}
@@ -404,13 +439,15 @@ export default function CriticDetail() {
                   </a>
                 )}
 
-                <Link
-                  to={`/critic/@${critic.slug}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-300 font-bold hover:bg-amber-400/25 transition-colors"
-                >
-                  <Icon icon="solar:shop-bold" className="w-3.5 h-3.5" />
-                  <span>Critic Desk &amp; Press Shop</span>
-                </Link>
+                {canShowPublicCreatorLink && (
+                  <Link
+                    to={`/critic/@${critic.slug}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/35 text-amber-300 font-bold hover:bg-amber-400/25 transition-colors"
+                  >
+                    <Icon icon="solar:shop-bold" className="w-3.5 h-3.5" />
+                    <span>Critic Desk &amp; Press Shop</span>
+                  </Link>
+                )}
 
                 {!critic.claimed_by && (
                   <Link
@@ -589,63 +626,84 @@ export default function CriticDetail() {
           {/* High & Low Watermark Quick Highlights (Borderless Editorial Cards) */}
           {(stats.highestRated || stats.lowestRated) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6 pt-6 border-t border-border/40">
-              {stats.highestRated && (
-                <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-surface-2/30 hover:bg-surface-2/50 transition-colors border-l-2 border-emerald-500">
-                  <div className="w-12 h-16 rounded-lg overflow-hidden bg-black/40 shrink-0 shadow-sm">
-                    <ImageWithFallback
-                      src={stats.highestRated.film?.poster_url}
-                      alt={stats.highestRated.film?.title}
-                      fallbackType="film"
-                      name={stats.highestRated.film?.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-                      <Icon icon="solar:cup-star-bold" className="w-3.5 h-3.5" />
-                      Highest Rated Film
-                    </span>
-                    <h4 className="text-sm font-bold text-text-primary truncate mt-0.5">
-                      {stats.highestRated.film?.title || 'Film'} ({stats.highestRated.film?.year})
-                    </h4>
-                    <p className="text-xs text-text-muted line-clamp-1 italic mt-0.5">
-                      "{stats.highestRated.quote}"
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-black text-xs shrink-0">
-                    {normalizeRating(stats.highestRated.rating)?.formattedLabel || stats.highestRated.rating}
-                  </span>
-                </div>
-              )}
+              {[
+                stats.highestRated && {
+                  key: 'highest',
+                  review: stats.highestRated,
+                  info: highestTarget,
+                  borderClass: 'border-emerald-500',
+                  labelClass: 'text-emerald-400',
+                  icon: 'solar:cup-star-bold',
+                  heading: `Highest Rated ${highestTarget?.shortLabel || 'Work'}`,
+                  scoreClass: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40',
+                },
+                stats.lowestRated && {
+                  key: 'lowest',
+                  review: stats.lowestRated,
+                  info: lowestTarget,
+                  borderClass: 'border-rose-500',
+                  labelClass: 'text-rose-400',
+                  icon: 'solar:danger-triangle-bold',
+                  heading: 'Most Critical Review',
+                  scoreClass: 'bg-rose-500/20 text-rose-400 border-rose-500/40',
+                },
+              ]
+                .filter(Boolean)
+                .map(({ key, review, info, borderClass, labelClass, icon, heading, scoreClass }) => {
+                  const target = info?.target || {};
+                  const posterSrc = target.poster_url || target.banner_url;
+                  const titleText = `${target.title || info?.shortLabel || 'Untitled'}${target.year ? ` (${target.year})` : ''}`;
 
-              {stats.lowestRated && (
-                <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-surface-2/30 hover:bg-surface-2/50 transition-colors border-l-2 border-rose-500">
-                  <div className="w-12 h-16 rounded-lg overflow-hidden bg-black/40 shrink-0 shadow-sm">
-                    <ImageWithFallback
-                      src={stats.lowestRated.film?.poster_url}
-                      alt={stats.lowestRated.film?.title}
-                      fallbackType="film"
-                      name={stats.lowestRated.film?.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-rose-400 flex items-center gap-1">
-                      <Icon icon="solar:danger-triangle-bold" className="w-3.5 h-3.5" />
-                      Most Critical Review
-                    </span>
-                    <h4 className="text-sm font-bold text-text-primary truncate mt-0.5">
-                      {stats.lowestRated.film?.title || 'Film'} ({stats.lowestRated.film?.year})
-                    </h4>
-                    <p className="text-xs text-text-muted line-clamp-1 italic mt-0.5">
-                      "{stats.lowestRated.quote}"
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/40 font-black text-xs shrink-0">
-                    {normalizeRating(stats.lowestRated.rating)?.formattedLabel || stats.lowestRated.rating}
-                  </span>
-                </div>
-              )}
+                  return (
+                    <div
+                      key={key}
+                      className={`flex items-center gap-3.5 p-3.5 rounded-2xl bg-surface-2/30 hover:bg-surface-2/50 transition-colors border-l-2 ${borderClass}`}
+                    >
+                      <div className="w-12 h-16 rounded-lg overflow-hidden bg-black/40 shrink-0 shadow-sm">
+                        {info?.href ? (
+                          <Link to={info.href} className="block w-full h-full">
+                            <ImageWithFallback
+                              src={posterSrc}
+                              alt={target.title}
+                              fallbackType="film"
+                              name={target.title}
+                              className="w-full h-full object-cover"
+                            />
+                          </Link>
+                        ) : (
+                          <ImageWithFallback
+                            src={posterSrc}
+                            alt={target.title}
+                            fallbackType="film"
+                            name={target.title}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${labelClass}`}>
+                          <Icon icon={icon} className="w-3.5 h-3.5" />
+                          {heading}
+                        </span>
+                        <h4 className="text-sm font-bold text-text-primary truncate mt-0.5">
+                          {info?.href ? (
+                            <Link to={info.href} className="hover:text-brand transition-colors">
+                              {titleText}
+                            </Link>
+                          ) : (
+                            titleText
+                          )}
+                        </h4>
+                        <p className="text-xs text-text-muted line-clamp-1 italic mt-0.5">
+                          "{review.quote}"
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full border font-black text-xs shrink-0 ${scoreClass}`}>
+                        {normalizeRating(review.rating)?.formattedLabel || review.rating}
+                      </span>
+                    </div>
+                  );
+                })}
             </div>
           )}
 
@@ -717,13 +775,16 @@ export default function CriticDetail() {
                     </a>
                   )}
 
-                  {spotlightReview.film?.slug && (
+                  {spotlightTarget?.href && (
                     <Link
-                      to={`/films/${spotlightReview.film.slug}`}
+                      to={spotlightTarget.href}
                       className="inline-flex items-center gap-1 text-text-muted hover:text-text-primary transition-colors"
                     >
-                      <Icon icon="solar:clapperboard-linear" className="w-4 h-4" />
-                      <span>View Film details on MuviDB</span>
+                      <Icon
+                        icon={spotlightTarget.isPlay ? 'solar:masks-bold' : 'solar:clapperboard-linear'}
+                        className="w-4 h-4"
+                      />
+                      <span>View {spotlightTarget.shortLabel} details on MuviDB</span>
                     </Link>
                   )}
                 </div>
@@ -836,6 +897,28 @@ export default function CriticDetail() {
                 <span className="w-2 h-2 rounded-full bg-rose-400 shadow-[0_0_6px_rgba(248,113,113,0.6)]" />
                 Negative ({stats.negative})
               </button>
+              {hasBothMedia && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-surface-2/80 border border-border/60 p-1 shrink-0">
+                  {[
+                    ['all', 'All Formats'],
+                    ['film', `Films (${critic.film_count || 0})`],
+                    ['play', `Stage Plays (${critic.play_count || 0})`],
+                  ].map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setMediaFilter(id)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                        mediaFilter === id
+                          ? 'bg-brand text-black shadow-sm'
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Search, Year, Status & Sorting Bar */}
@@ -846,7 +929,11 @@ export default function CriticDetail() {
                   type="search"
                   value={reviewSearch}
                   onChange={(e) => setReviewSearch(e.target.value)}
-                  placeholder="Search film title, quote, or genre..."
+                  placeholder={
+                    isStageFocused
+                      ? 'Search play title, venue, or quote...'
+                      : 'Search title, quote, or genre...'
+                  }
                   className="w-full bg-surface-2/60 border border-border/60 rounded-xl pl-10 pr-3 py-2.5 text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-brand transition-colors"
                 />
               </div>
@@ -884,8 +971,8 @@ export default function CriticDetail() {
                 <option value="newest">Newest review added</option>
                 <option value="rating-desc">Rating: Highest first</option>
                 <option value="rating-asc">Rating: Lowest first</option>
-                <option value="year-desc">Film release year</option>
-                <option value="title">Film title A-Z</option>
+                <option value="year-desc">Release year</option>
+                <option value="title">Title A-Z</option>
               </select>
             </div>
 
@@ -917,13 +1004,11 @@ export default function CriticDetail() {
           /* METACRITIC EDITORIAL LIST VIEW */
           <div className="space-y-4">
             {paginatedReviews.map((rev) => {
-              const film = rev.film || rev.play || {};
+              const targetInfo = getReviewTarget(rev);
+              const film = targetInfo.target;
               const normalized = normalizeRating(rev.rating);
-              const filmUrl = rev.film?.slug
-                ? `/films/${rev.film.slug}`
-                : rev.play?.slug
-                ? `/plays/${rev.play.slug}`
-                : null;
+              const filmUrl = targetInfo.href;
+              const posterSrc = film.poster_url || film.banner_url;
 
               return (
                 <article
@@ -935,7 +1020,7 @@ export default function CriticDetail() {
                     {filmUrl ? (
                       <Link to={filmUrl} className="block w-full h-full">
                         <ImageWithFallback
-                          src={film.poster_url}
+                          src={posterSrc}
                           alt={film.title}
                           fallbackType="film"
                           name={film.title}
@@ -945,7 +1030,7 @@ export default function CriticDetail() {
                       </Link>
                     ) : (
                       <ImageWithFallback
-                        src={film.poster_url}
+                        src={posterSrc}
                         alt={film.title}
                         fallbackType="film"
                         name={film.title}
@@ -958,10 +1043,22 @@ export default function CriticDetail() {
                   {/* Center: Details & Editorial Quote */}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted mb-1.5">
+                      <span
+                        className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${
+                          targetInfo.isPlay
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            : 'bg-surface-2 border-border text-text-muted'
+                        }`}
+                      >
+                        {targetInfo.kindLabel}
+                      </span>
                       {film.year && (
                         <span className="font-bold text-text-primary bg-surface-2 px-2 py-0.5 rounded-md border border-border">
                           {film.year}
                         </span>
+                      )}
+                      {film.venue && (
+                        <span className="text-text-muted">{film.venue}</span>
                       )}
                       {Array.isArray(film.genres) && film.genres.length > 0 && (
                         <span className="text-text-muted">
@@ -977,9 +1074,11 @@ export default function CriticDetail() {
 
                     <h3 className="text-xl font-heading font-black text-text-primary tracking-tight leading-snug group-hover:text-brand transition-colors">
                       {filmUrl ? (
-                        <Link to={filmUrl}>{formatFilmTitle(film.title || 'Untitled')}</Link>
+                        <Link to={filmUrl}>
+                          {targetInfo.isPlay ? (film.title || 'Untitled') : formatFilmTitle(film.title || 'Untitled')}
+                        </Link>
                       ) : (
-                        formatFilmTitle(film.title || 'Untitled')
+                        targetInfo.isPlay ? (film.title || 'Untitled') : formatFilmTitle(film.title || 'Untitled')
                       )}
                     </h3>
 
@@ -1008,7 +1107,7 @@ export default function CriticDetail() {
                           to={filmUrl}
                           className="text-text-muted hover:text-text-primary inline-flex items-center gap-1 transition-colors font-medium"
                         >
-                          <span>View film info</span>
+                          <span>View {targetInfo.shortLabel.toLowerCase()} info</span>
                           <Icon icon="solar:alt-arrow-right-linear" className="w-3.5 h-3.5" />
                         </Link>
                       )}
@@ -1046,13 +1145,11 @@ export default function CriticDetail() {
           /* CARD GRID VIEW */
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
             {paginatedReviews.map((rev) => {
-              const film = rev.film || rev.play || {};
+              const targetInfo = getReviewTarget(rev);
+              const film = targetInfo.target;
               const normalized = normalizeRating(rev.rating);
-              const filmUrl = rev.film?.slug
-                ? `/films/${rev.film.slug}`
-                : rev.play?.slug
-                ? `/plays/${rev.play.slug}`
-                : null;
+              const filmUrl = targetInfo.href;
+              const posterSrc = film.poster_url || film.banner_url;
 
               return (
                 <div
@@ -1063,7 +1160,7 @@ export default function CriticDetail() {
                     {filmUrl ? (
                       <Link to={filmUrl} className="block w-full h-full">
                         <ImageWithFallback
-                          src={film.poster_url}
+                          src={posterSrc}
                           alt={film.title}
                           fallbackType="film"
                           name={film.title}
@@ -1073,7 +1170,7 @@ export default function CriticDetail() {
                       </Link>
                     ) : (
                       <ImageWithFallback
-                        src={film.poster_url}
+                        src={posterSrc}
                         alt={film.title}
                         fallbackType="film"
                         name={film.title}
@@ -1225,7 +1322,7 @@ export default function CriticDetail() {
               {critic.publication || 'Independent Cultural Journal'}
             </h3>
             <p className="text-xs text-text-muted mt-1 max-w-2xl leading-relaxed">
-              Reviews syndicated on MuviDB are curated under editorial standards prioritizing narrative depth, cinematic craftsmanship, and African film scholarship.
+              Reviews syndicated on MuviDB are curated under editorial standards prioritizing narrative depth, stage and screen craftsmanship, and African cultural scholarship.
             </p>
           </div>
 

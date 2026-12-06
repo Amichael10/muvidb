@@ -2,7 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import {
+  classifyCriticCoverage,
+  formatScaleRating,
+  getCriticCoverageLabel,
+  getReviewTarget,
+  inferRatingScale,
+} from '../lib/critics';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
 
 const THEME_STYLES = {
@@ -103,6 +111,7 @@ const THEME_STYLES = {
  */
 export default function CriticPortfolio() {
   const { handle: rawHandle } = useParams();
+  const { user } = useAuth();
   const slug = useMemo(
     () => decodeURIComponent(rawHandle || '').replace(/^@+/, '').trim(),
     [rawHandle]
@@ -129,10 +138,9 @@ export default function CriticPortfolio() {
         }
         const { data: revRows } = await supabase
           .from('critic_reviews')
-          .select('*, film:films(id, title, year, slug, poster_url), play:plays(id, title, year, slug, poster_url)')
+          .select('*, film:films(id, title, year, slug, poster_url), play:plays(id, title, year, slug, poster_url, banner_url)')
           .eq('critic_id', criticRow.id)
-          .order('created_at', { ascending: false })
-          .limit(30);
+          .order('created_at', { ascending: false });
 
         if (active) {
           setCritic(criticRow);
@@ -147,6 +155,8 @@ export default function CriticPortfolio() {
       active = false;
     };
   }, [slug]);
+
+  const ratingScale = useMemo(() => inferRatingScale(reviews), [reviews]);
 
   const avgScore = useMemo(() => {
     const rated = reviews.filter((r) => typeof r.rating === 'number' && !Number.isNaN(r.rating));
@@ -171,7 +181,10 @@ export default function CriticPortfolio() {
     );
   }
 
-  if (!critic || (critic.tier === 'emerging' && !critic.creator_link_published)) {
+  const isOwner = Boolean(user?.id && critic?.claimed_by && user.id === critic.claimed_by);
+  const isPublicCreatorLink = Boolean(critic?.claimed_by && critic?.creator_link_published);
+
+  if (!critic || (!isPublicCreatorLink && !isOwner)) {
     return (
       <div className="min-h-screen bg-[#0a0604] text-white flex flex-col items-center justify-center p-6 text-center">
         <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/15 flex items-center justify-center text-amber-400 mb-4">
@@ -183,19 +196,38 @@ export default function CriticPortfolio() {
         <p className="mt-2 text-sm text-zinc-400 max-w-sm">
           {!critic
             ? `No MuviDB critic desk is registered at @${slug}.`
-            : 'If this is your Critic Studio, open the Creator Link builder tab to choose your theme, handle, and publish your page.'}
+            : !critic.claimed_by
+              ? 'This standalone Creator Link only goes live once the critic or publication claims ownership and publishes their desk.'
+              : 'If this is your Critic Studio, open the Creator Link builder tab to choose your theme, handle, and publish your page.'}
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {critic ? (
-            <Link
-              to="/critic-dashboard"
-              className="rounded-full bg-[#FF5A1F] text-black px-5 py-2.5 text-xs font-black"
-            >
-              Open Critic Studio
-            </Link>
+            <>
+              <Link
+                to={`/critics/${critic.slug}`}
+                className="rounded-full bg-[#FF5A1F] text-black px-5 py-2.5 text-xs font-black"
+              >
+                View Public Reviews Archive
+              </Link>
+              {!critic.claimed_by ? (
+                <Link
+                  to={`/claim/critic?critic=${encodeURIComponent(critic.slug || critic.id)}`}
+                  className="rounded-full border border-white/20 bg-white/5 text-white px-5 py-2.5 text-xs font-bold hover:bg-white/10 transition"
+                >
+                  Claim this Critic Page
+                </Link>
+              ) : (
+                <Link
+                  to="/critic-dashboard"
+                  className="rounded-full border border-white/20 bg-white/5 text-white px-5 py-2.5 text-xs font-bold hover:bg-white/10 transition"
+                >
+                  Open Critic Studio
+                </Link>
+              )}
+            </>
           ) : (
             <Link to="/critics" className="rounded-full bg-[#FF5A1F] text-black px-5 py-2.5 text-xs font-black">
-              Browse Film Critics
+              Browse Critics
             </Link>
           )}
         </div>
@@ -206,6 +238,15 @@ export default function CriticPortfolio() {
   const theme = THEME_STYLES[critic.desk_theme] || THEME_STYLES.heritage;
   const beats = Array.isArray(critic.beats) ? critic.beats : [];
   const services = Array.isArray(critic.services) ? critic.services : [];
+  const hasShop = services.length > 0;
+  const effectiveTab = activeTab === 'shop' && !hasShop ? 'reviews' : activeTab;
+  const coverage = classifyCriticCoverage({
+    beats,
+    reviews,
+    title: critic.title,
+    bio: critic.bio,
+  });
+  const coverageLabel = getCriticCoverageLabel(coverage.coverageType);
   const customLinks = Array.isArray(critic.custom_links) ? critic.custom_links : [];
   const socials = [
     critic.instagram_url && { label: 'Instagram', icon: 'mdi:instagram', url: critic.instagram_url },
@@ -314,7 +355,7 @@ export default function CriticPortfolio() {
                 )}
               </div>
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white truncate">{critic.name}</h1>
-              <p className="text-xs text-zinc-400 mt-0.5">{critic.title || 'Film & Theatre Critic'}</p>
+              <p className="text-xs text-zinc-400 mt-0.5">{critic.title || `${coverageLabel} Critic`}</p>
             </div>
           </div>
 
@@ -356,7 +397,7 @@ export default function CriticPortfolio() {
         </section>
 
         {/* Editorial Impact Numbers */}
-        <section className="grid grid-cols-3 gap-2.5">
+        <section className={`grid ${hasShop ? 'grid-cols-3' : 'grid-cols-2'} gap-2.5`}>
           <div className={`rounded-2xl border p-3.5 text-center ${theme.statBorder}`}>
             <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Reviews</span>
             <span className="mt-1 block text-xl font-black font-mono text-white">{reviews.length}</span>
@@ -364,20 +405,22 @@ export default function CriticPortfolio() {
           <div className={`rounded-2xl border p-3.5 text-center ${theme.statBorder}`}>
             <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Avg Score</span>
             <span className={`mt-1 block text-xl font-black font-mono ${theme.accentText}`}>
-              {avgScore}{avgScore !== '—' ? '/10' : ''}
+              {avgScore}{avgScore !== '—' ? `/${ratingScale}` : ''}
             </span>
           </div>
-          <div className={`rounded-2xl border p-3.5 text-center ${theme.statBorder}`}>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Press Shop</span>
-            <span className="mt-1 block text-xl font-black font-mono text-emerald-300">{services.length}</span>
-          </div>
+          {hasShop && (
+            <div className={`rounded-2xl border p-3.5 text-center ${theme.statBorder}`}>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 block">Press Shop</span>
+              <span className="mt-1 block text-xl font-black font-mono text-emerald-300">{services.length}</span>
+            </div>
+          )}
         </section>
 
         {/* Editorial Navigation Tabs */}
         <nav className="rounded-full bg-black/50 border border-white/10 p-1 flex items-center gap-1">
           {[
             ['reviews', `Reviews (${reviews.length})`],
-            ['shop', `Press Shop (${services.length})`],
+            ...(hasShop ? [['shop', `Press Shop (${services.length})`]] : []),
             ['links', 'Links & Desk'],
           ].map(([id, label]) => (
             <button
@@ -385,7 +428,7 @@ export default function CriticPortfolio() {
               type="button"
               onClick={() => setActiveTab(id)}
               className={`flex-1 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
-                activeTab === id ? theme.pillActive : 'text-zinc-400 hover:text-white'
+                effectiveTab === id ? theme.pillActive : 'text-zinc-400 hover:text-white'
               }`}
             >
               {label}
@@ -394,7 +437,7 @@ export default function CriticPortfolio() {
         </nav>
 
         {/* Tab 1: Editorial Reviews & Pull Quotes */}
-        {activeTab === 'reviews' && (
+        {effectiveTab === 'reviews' && (
           <section className="space-y-3">
             {reviews.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center text-xs text-zinc-400">
@@ -402,14 +445,17 @@ export default function CriticPortfolio() {
               </div>
             ) : (
               reviews.map((rev) => {
-                const target = rev.film || rev.play;
-                const targetHref = rev.film?.slug ? `/film/${rev.film.slug}` : rev.play?.slug ? `/plays/${rev.play.slug}` : rev.review_url;
+                const targetInfo = getReviewTarget(rev);
+                const target = targetInfo.target;
+                const targetHref = targetInfo.href || rev.review_url;
+                const posterSrc = target?.poster_url || target?.banner_url;
+                const formattedScore = formatScaleRating(rev.rating, ratingScale);
                 return (
                   <article key={rev.id} className={`rounded-2xl p-4 space-y-3 transition ${theme.linkCardBg}`}>
                     <div className="flex items-start gap-3">
-                      {target?.poster_url && (
+                      {posterSrc && (
                         <Link to={targetHref || '#'} className="w-12 h-16 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-zinc-900">
-                          <img src={target.poster_url} alt={target.title} className="w-full h-full object-cover" />
+                          <img src={posterSrc} alt={target?.title} className="w-full h-full object-cover" />
                         </Link>
                       )}
                       <div className="flex-1 min-w-0">
@@ -417,7 +463,7 @@ export default function CriticPortfolio() {
                           <Link to={targetHref || '#'} className="font-bold text-sm text-white hover:underline truncate">
                             {target?.title || 'Reviewed Title'} {target?.year ? `(${target.year})` : ''}
                           </Link>
-                          {rev.rating != null && (
+                          {formattedScore && (
                             <span
                               className="rounded-lg px-2 py-0.5 font-mono text-xs font-black shrink-0 border"
                               style={{
@@ -426,7 +472,7 @@ export default function CriticPortfolio() {
                                 color: theme.accent,
                               }}
                             >
-                              {Number(rev.rating).toFixed(1)}/10
+                              {formattedScore}
                             </span>
                           )}
                         </div>
@@ -456,33 +502,33 @@ export default function CriticPortfolio() {
         )}
 
         {/* Tab 2: Press & Coverage Shop (Industry Movers Booking) */}
-        {activeTab === 'shop' && (
+        {effectiveTab === 'shop' && hasShop && (
           <section className="space-y-3">
-            {services.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center text-xs text-zinc-400">
-                No press services listed yet.
-              </div>
-            ) : (
-              services.map((svc, i) => (
-                <div key={svc.id || i} className={`rounded-2xl p-4 space-y-2 ${theme.linkCardBg}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-sm font-bold text-white">{svc.title}</h3>
-                    {svc.price_text && (
-                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 shrink-0">
-                        {svc.price_text}
-                      </span>
-                    )}
-                  </div>
-                  {svc.description && <p className="text-xs text-zinc-300 leading-relaxed">{svc.description}</p>}
-                  {svc.turnaround && <p className="text-[11px] font-mono text-zinc-400">Turnaround: {svc.turnaround}</p>}
+            {services.map((svc, i) => (
+              <div key={svc.id || i} className={`rounded-2xl p-4 space-y-2 ${theme.linkCardBg}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-sm font-bold text-white">{svc.title}</h3>
+                  {svc.price_text && (
+                    <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 shrink-0">
+                      {svc.price_text}
+                    </span>
+                  )}
                 </div>
-              ))
-            )}
+                {svc.description && <p className="text-xs text-zinc-300 leading-relaxed">{svc.description}</p>}
+                {svc.turnaround && <p className="text-[11px] font-mono text-zinc-400">Turnaround: {svc.turnaround}</p>}
+              </div>
+            ))}
 
             {(critic.booking_email || critic.booking_whatsapp) && (
               <div className={`rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 ${theme.cardBg}`}>
                 <div>
-                  <p className="text-xs font-bold text-white">Invite {critic.name} to a screening or press junket</p>
+                  <p className="text-xs font-bold text-white">
+                    {coverage.isStageFocused
+                      ? `Invite ${critic.name} to a stage opening or press preview`
+                      : coverage.hasBothMedia
+                        ? `Invite ${critic.name} to a screening, premiere, or stage preview`
+                        : `Invite ${critic.name} to a screening or press junket`}
+                  </p>
                   <p className="text-[11px] text-zinc-300">Direct industry desk booking</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -512,7 +558,7 @@ export default function CriticPortfolio() {
         )}
 
         {/* Tab 3: Links & Desk */}
-        {activeTab === 'links' && (
+        {effectiveTab === 'links' && (
           <section className="space-y-2.5">
             {customLinks.map((l, idx) => (
               <a
