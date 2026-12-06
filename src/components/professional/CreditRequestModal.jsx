@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { CAST_ROLE, CREW_ROLES } from '../../lib/creditRoles';
 import { notifyProAdminOnTelegram } from '../../lib/proModeration';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import MediaUploadField from '../ui/MediaUploadField';
 
 const inputClass = 'mt-2 w-full rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-text-primary outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10';
 
@@ -100,7 +101,7 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
   const fields = [
     ['title', 'Film title *', 'text'], ['year', 'Release year *', 'number'], ['countries', 'Countries *', 'text'],
     ['genres', 'Genres', 'text'], ['runtime_minutes', 'Runtime (minutes)', 'number'], ['language', 'Language', 'text'],
-    ['release_date', 'Release date', 'date'], ['poster_url', 'Poster URL', 'url'], ['youtube_watch_url', 'Official watch URL', 'url'], ['trailer_youtube_id', 'Trailer YouTube ID', 'text'],
+    ['release_date', 'Release date', 'date'], ['youtube_watch_url', 'Official watch URL', 'url'], ['trailer_youtube_id', 'Trailer YouTube ID', 'text'],
   ];
 
   return (
@@ -137,6 +138,17 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
         ) : (
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {fields.map(([key, label, type]) => <label key={key} className={key === 'title' ? 'sm:col-span-2' : ''}><span className="text-xs font-bold text-text-primary">{label}</span><input type={type} min={type === 'number' ? 1 : undefined} value={newFilm[key]} onChange={(event) => setField(key, event.target.value)} className={inputClass} /></label>)}
+            <div className="sm:col-span-2">
+              <MediaUploadField
+                label="Poster Image (Optional)"
+                value={newFilm.poster_url}
+                onChange={(url) => setField('poster_url', url)}
+                accept="image"
+                scope="film-poster"
+                previewVariant="portrait"
+                placeholder="https://.../poster.jpg"
+              />
+            </div>
             <label><span className="text-xs font-bold text-text-primary">Content type *</span><select value={newFilm.content_type} onChange={(event) => setField('content_type', event.target.value)} className={inputClass}><option value="movie">Movie</option><option value="feature_film">Feature Film</option><option value="short_film">Short Film</option><option value="series">Series</option><option value="mini_series">Mini-series</option><option value="documentary">Documentary</option><option value="skit">Skit</option></select></label>
             <label><span className="text-xs font-bold text-text-primary">Release type *</span><select value={newFilm.release_type} onChange={(event) => setField('release_type', event.target.value)} className={inputClass}><option value="">Select</option><option value="cinema">Cinema</option><option value="youtube">YouTube</option><option value="netflix">Netflix</option><option value="prime_video">Prime Video</option><option value="showmax">Showmax</option><option value="unreleased">Not released yet</option></select></label>
             <label className="sm:col-span-2"><span className="text-xs font-bold text-text-primary">Synopsis</span><textarea rows="4" value={newFilm.synopsis} onChange={(event) => setField('synopsis', event.target.value)} className={inputClass} /></label>

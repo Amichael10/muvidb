@@ -114,6 +114,17 @@ export interface PortfolioData {
   castingProfile?: CastingProfileData | null;
 }
 
+const DIRECT_VIDEO_RE = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;
+
+export function isDirectVideoUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const clean = url.trim().toLowerCase();
+  if (clean.includes('youtube.com') || clean.includes('youtu.be') || clean.includes('vimeo.com')) {
+    return false;
+  }
+  return DIRECT_VIDEO_RE.test(clean) || clean.includes('/videos/');
+}
+
 /**
  * Format any YouTube / Vimeo video URL into a clean embeddable player iframe URL.
  */

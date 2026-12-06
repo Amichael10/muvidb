@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
 import { detectPlatform, platformFor, resolveSocialUrl, GENERIC_LINK, SOCIAL_PLATFORMS } from '../../lib/socialPlatforms';
-import { fetchPortfolioByHandle, savePortfolio, sanitizeHandle, formatVideoEmbed } from '../../lib/portfolioClient';
+import { fetchPortfolioByHandle, savePortfolio, sanitizeHandle, formatVideoEmbed, isDirectVideoUrl } from '../../lib/portfolioClient';
+import { uploadMediaFileToCloudflare } from '../../lib/cloudflareMediaUpload';
+import MediaUploadField from '../ui/MediaUploadField';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { supabase } from '../../lib/supabase';
 import { authHeaders } from '../../lib/apiAuth';
@@ -380,26 +382,10 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
     setUploadingNewPhoto(true);
     try {
-      const uploadSessionRes = await fetch('/api/social?task=create_r2_upload_url', {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({
-          fileName: `${person.slug || person.id}_${Date.now()}_${file.name}`,
-          mimeType: file.type || 'image/jpeg',
-        }),
+      const { url: uploadedUrl } = await uploadMediaFileToCloudflare(file, {
+        scope: 'portfolio-avatar',
+        accept: 'image',
       });
-
-      if (!uploadSessionRes.ok) throw new Error('Could not initiate photo upload');
-      const session = await uploadSessionRes.json();
-      if (!session?.uploadUrl) throw new Error('No upload URL returned');
-
-      await fetch(session.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type || 'image/jpeg' },
-        body: file,
-      });
-
-      const uploadedUrl = session.publicUrl;
       setPortfolio((prev) => ({ ...prev, avatar_override: uploadedUrl }));
 
       // Also persist to person_media
@@ -418,7 +404,7 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
       }
 
       setShowPhotoPicker(false);
-      toast.success('Photo uploaded and set as portfolio image!');
+      toast.success('Photo uploaded to Cloudflare and set as portfolio image!');
     } catch (err) {
       console.error('Upload failed:', err);
       toast.error(err.message || 'Photo upload failed');
@@ -918,18 +904,17 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* TAB: SHOWCASE & METRICS */}
                 {activeTab === 'showcase' && (
                   <div className="space-y-6 animate-fade-in">
-                    {/* Featured Reel URL (moved forward to Showcase & Metrics) */}
-                    <div className="rounded-2xl border border-border bg-surface-2/60 p-4 sm:p-5 space-y-2">
-                      <label className="block text-xs font-bold text-text-primary flex items-center gap-2">
-                        <Icon icon="solar:videocamera-record-bold" width="16" className="text-brand" />
-                        <span>Featured Showreel or Teaser (YouTube / Vimeo)</span>
-                      </label>
-                      <input
-                        type="url"
+                    {/* Featured Reel (Upload to Cloudflare OR Paste YouTube / Vimeo Link) */}
+                    <div className="rounded-2xl border border-border bg-surface-2/60 p-4 sm:p-5">
+                      <MediaUploadField
+                        label="Featured Showreel or Teaser"
                         value={portfolio.featured_reel_url || ''}
-                        onChange={(e) => setPortfolio({ ...portfolio, featured_reel_url: e.target.value })}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted focus:border-brand focus:outline-none"
+                        onChange={(nextUrl) => setPortfolio({ ...portfolio, featured_reel_url: nextUrl })}
+                        accept="video"
+                        scope="showreels"
+                        previewVariant="video"
+                        placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..."
+                        hint="Upload an MP4/MOV/WebM showreel directly to Cloudflare R2 (up to 150 MB), or paste a YouTube / Vimeo link."
                       />
                     </div>
 
@@ -1657,7 +1642,11 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
                 {/* Showreel Preview inside Phone */}
                 {videoPreview && (
                   <div className={`aspect-video w-full rounded-xl overflow-hidden bg-black shadow-md border ${currentTheme.isLight ? 'border-zinc-200' : 'border-white/10'}`}>
-                    <iframe src={videoPreview} title="Reel" className="w-full h-full border-0 pointer-events-none" />
+                    {isDirectVideoUrl(portfolio.featured_reel_url) ? (
+                      <video src={portfolio.featured_reel_url} controls muted playsInline className="w-full h-full object-contain bg-black" />
+                    ) : (
+                      <iframe src={videoPreview} title="Reel" className="w-full h-full border-0 pointer-events-none" />
+                    )}
                   </div>
                 )}
 

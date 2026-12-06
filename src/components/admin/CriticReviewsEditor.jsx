@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { toast } from 'react-hot-toast';
 import { Icon } from '@iconify/react';
 import { upsertCritic } from '../../lib/critics';
+import MediaUploadField from '../ui/MediaUploadField';
 
 export default function CriticReviewsEditor({ filmId, playId, onUpdated }) {
   const [reviews, setReviews] = useState([]);
@@ -417,17 +418,15 @@ export default function CriticReviewsEditor({ filmId, playId, onUpdated }) {
             />
           </div>
 
-          {/* Avatar URL */}
-          <div>
-            <label className="block text-xs font-medium text-text-muted mb-1">
-              Avatar Image URL (Optional)
-            </label>
-            <input
-              type="url"
+          {/* Avatar Upload or URL */}
+          <div className="md:col-span-2">
+            <MediaUploadField
+              label="Avatar Photo (Optional)"
               value={formData.avatar_url}
-              onChange={(e) => setFormData({ ...formData, avatar_url: e.target.value })}
+              onChange={(url) => setFormData({ ...formData, avatar_url: url })}
+              accept="image"
+              scope="critic-avatar"
               placeholder="https://example.com/avatar.jpg"
-              className="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-primary focus:border-brand focus:outline-none"
             />
           </div>
 

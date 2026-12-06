@@ -18,6 +18,7 @@ import {
   updateCompanyProfile,
 } from '../lib/companyClient';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
+import MediaUploadField from '../components/ui/MediaUploadField';
 import InstitutionFieldsEditor from '../components/company/InstitutionFieldsEditor';
 import { formatFilmTitle, formatPersonName, toTitleCase } from '../utils/format';
 import { PLANS } from '../config/plans';
@@ -1830,26 +1831,23 @@ export default function CompanyDashboard() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Logo Image URL</label>
-                  <input
-                    type="url"
-                    value={settingsForm.logo_url}
-                    onChange={(e) => setSettingsForm({ ...settingsForm, logo_url: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5">Banner / Cover URL</label>
-                  <input
-                    type="url"
-                    value={settingsForm.banner_url}
-                    onChange={(e) => setSettingsForm({ ...settingsForm, banner_url: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-xs text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </div>
+                <MediaUploadField
+                  label="Logo Image"
+                  value={settingsForm.logo_url}
+                  onChange={(url) => setSettingsForm({ ...settingsForm, logo_url: url })}
+                  accept="image"
+                  scope="company-logo"
+                  placeholder="https://.../logo.png"
+                />
+                <MediaUploadField
+                  label="Banner / Cover Image"
+                  value={settingsForm.banner_url}
+                  onChange={(url) => setSettingsForm({ ...settingsForm, banner_url: url })}
+                  accept="image"
+                  scope="company-banner"
+                  previewVariant="wide"
+                  placeholder="https://.../banner.jpg"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -2069,28 +2067,26 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              {/* URLs */}
+              {/* Poster & Trailer (Upload to Cloudflare OR Paste Link) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Poster Image URL</label>
-                  <input
-                    type="url"
-                    value={movieForm.poster_url}
-                    onChange={(e) => setMovieForm({ ...movieForm, poster_url: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Trailer Video URL</label>
-                  <input
-                    type="url"
-                    value={movieForm.trailer_url}
-                    onChange={(e) => setMovieForm({ ...movieForm, trailer_url: e.target.value })}
-                    placeholder="https://youtube.com/watch?v=..."
-                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                  />
-                </div>
+                <MediaUploadField
+                  label="Poster Image"
+                  value={movieForm.poster_url}
+                  onChange={(url) => setMovieForm({ ...movieForm, poster_url: url })}
+                  accept="image"
+                  scope="film-poster"
+                  previewVariant="portrait"
+                  placeholder="https://..."
+                />
+                <MediaUploadField
+                  label="Trailer / Teaser Video"
+                  value={movieForm.trailer_url}
+                  onChange={(url) => setMovieForm({ ...movieForm, trailer_url: url })}
+                  accept="video"
+                  scope="trailers"
+                  previewVariant="video"
+                  placeholder="https://youtube.com/watch?v=..."
+                />
               </div>
 
               <div>
@@ -2349,7 +2345,7 @@ export default function CompanyDashboard() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <div>
                   <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Birthplace</label>
                   <input
@@ -2360,16 +2356,14 @@ export default function CompanyDashboard() {
                     className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold text-text-muted uppercase tracking-wider mb-1">Headshot Photo URL</label>
-                  <input
-                    type="url"
-                    value={newPersonForm.photo_url}
-                    onChange={(e) => setNewPersonForm({ ...newPersonForm, photo_url: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-surface-2 border border-border rounded-xl px-3 py-2 text-text-primary focus:border-brand focus:outline-none"
-                  />
-                </div>
+                <MediaUploadField
+                  label="Headshot Photo"
+                  value={newPersonForm.photo_url}
+                  onChange={(url) => setNewPersonForm({ ...newPersonForm, photo_url: url })}
+                  accept="image"
+                  scope="person-headshot"
+                  placeholder="https://..."
+                />
               </div>
 
               {/* Dynamic Social Links Builder */}

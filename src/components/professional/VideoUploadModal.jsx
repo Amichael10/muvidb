@@ -1,4 +1,5 @@
-import { savePersonMedia, uploadPersonMediaFile } from '../../lib/personMedia';
+import { savePersonMedia } from '../../lib/personMedia';
+import { uploadMediaFileToCloudflare } from '../../lib/cloudflareMediaUpload';
 import { useState, useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
@@ -24,6 +25,7 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
   const [year, setYear] = useState(new Date().getFullYear());
   const [isFeatured, setIsFeatured] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // Extract YouTube or Vimeo ID
   const parseVideoEmbed = (url) => {
@@ -68,9 +70,18 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
     }
 
     setUploading(true);
+    setUploadProgress(0);
     try {
       const parsed = sourceType === 'upload' ? null : parseVideoEmbed(videoUrl);
-      const finalUrl = sourceType === 'upload' ? await uploadPersonMediaFile(file, person.id) : parsed?.url;
+      let finalUrl = parsed?.url;
+      if (sourceType === 'upload') {
+        const uploaded = await uploadMediaFileToCloudflare(file, {
+          scope: 'showreels',
+          accept: 'video',
+          onProgress: setUploadProgress,
+        });
+        finalUrl = uploaded.url;
+      }
       if (!finalUrl) throw new Error('Please provide a video file or link.');
       const selectedCredit = credits.find(c => c.film_id === taggedFilmId || c.films?.id === taggedFilmId);
       await savePersonMedia({ person_id: person.id, media_type: 'video', category,
@@ -172,14 +183,25 @@ export default function VideoUploadModal({ person, credits = [], onClose, onSave
             ) : (
               <div>
                 <label className="text-[10px] font-black uppercase tracking-wider text-text-muted">
-                  Video File (MP4, MOV up to 150MB)
+                  Video File (MP4, MOV, WebM up to 150MB · Saved on Cloudflare)
                 </label>
                 <input
                   type="file"
-                  accept="video/mp4,video/quicktime"
+                  accept="video/mp4,video/quicktime,video/webm"
                   onChange={(e) => setFile(e.target.files?.[0] || null)}
                   className="mt-1 w-full rounded-xl border border-border bg-surface-2 p-2.5 text-xs font-bold text-text-primary file:mr-3 file:rounded-lg file:border-0 file:bg-brand/15 file:px-2.5 file:py-1 file:text-xs file:font-black file:text-brand"
                 />
+                {uploading && uploadProgress > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <div className="flex justify-between text-[10px] font-bold text-brand">
+                      <span>Uploading showreel to Cloudflare R2...</span>
+                      <span>{uploadProgress}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                      <div className="h-full bg-brand transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

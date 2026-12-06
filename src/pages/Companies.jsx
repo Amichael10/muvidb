@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { Icon } from '@iconify/react';
 import { toTitleCase, toSentenceCase, formatFilmTitle } from '../utils/format';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
+import MediaUploadField from '../components/ui/MediaUploadField';
 import PageHeader from '../components/ui/PageHeader';
 import SEO from '../components/SEO';
 import { getCompanyFormConfig } from '../utils/companyFormConfig';
@@ -777,26 +778,23 @@ export default function Companies() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">Logo Image URL</label>
-                <input
-                  type="url"
-                  value={companyForm.logo_url}
-                  onChange={(e) => setCompanyForm({ ...companyForm, logo_url: e.target.value })}
-                  placeholder="https://.../logo.png"
-                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
-                />
-              </div>
-              <div>
-                <label className="block font-bold uppercase tracking-wider text-text-muted mb-1">{formConfig.bannerLabel}</label>
-                <input
-                  type="url"
-                  value={companyForm.banner_url}
-                  onChange={(e) => setCompanyForm({ ...companyForm, banner_url: e.target.value })}
-                  placeholder={formConfig.bannerPlaceholder}
-                  className="w-full rounded-xl border border-border bg-surface-2 px-3 py-2 text-text-primary outline-none focus:border-brand"
-                />
-              </div>
+              <MediaUploadField
+                label="Logo Image"
+                value={companyForm.logo_url}
+                onChange={(url) => setCompanyForm({ ...companyForm, logo_url: url })}
+                accept="image"
+                scope="company-logo"
+                placeholder="https://.../logo.png"
+              />
+              <MediaUploadField
+                label={formConfig.bannerLabel}
+                value={companyForm.banner_url}
+                onChange={(url) => setCompanyForm({ ...companyForm, banner_url: url })}
+                accept="image"
+                scope="company-banner"
+                previewVariant="wide"
+                placeholder={formConfig.bannerPlaceholder}
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

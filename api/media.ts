@@ -43,6 +43,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (op === 'health') return handleHealth(req, res);
   if (op === 'mirror') return handleMirrorImages(req, res);
+  if (op === 'r2-presign' || op === 'r2-upload') {
+    const { handleUserR2Upload } = await import('./_lib/user_r2_upload.js');
+    return handleUserR2Upload(req, res, op);
+  }
   if (op === 'external' || req.query.provider) {
     const { handleExternalProvider } = await import('./_lib/external_provider_handler.js');
     return handleExternalProvider(req, res);

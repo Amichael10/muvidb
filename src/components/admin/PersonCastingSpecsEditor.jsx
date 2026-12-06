@@ -12,6 +12,7 @@ import {
   AVAILABILITY_OPTIONS,
 } from '../../lib/castingProfile';
 import EducationTrainingEditor from '../professional/EducationTrainingEditor';
+import MediaUploadField from '../ui/MediaUploadField';
 
 const DEPARTMENTS = [
   { value: 'Acting', label: 'Acting / Screen Talent', icon: 'solar:clapperboard-play-bold' },
@@ -503,16 +504,17 @@ export default function PersonCastingSpecsEditor({ personId, personName, knownDe
               className={fieldClass}
             />
           </label>
-          <label>
-            <span className="text-[11px] font-bold text-text-muted">Showreel / Portfolio URL</span>
-            <input
-              type="url"
-              placeholder="https://vimeo.com/... or portfolio site"
-              value={specs.portfolio_reel_url}
-              onChange={(e) => setSpecs({ ...specs, portfolio_reel_url: e.target.value })}
-              className={fieldClass}
+          <div className="sm:col-span-2">
+            <MediaUploadField
+              label="Showreel / Portfolio Video"
+              value={specs.portfolio_reel_url || ''}
+              onChange={(url) => setSpecs({ ...specs, portfolio_reel_url: url })}
+              accept="video"
+              scope="showreels"
+              previewVariant="video"
+              placeholder="https://vimeo.com/... or YouTube / Cloudflare video"
             />
-          </label>
+          </div>
           <label className="sm:col-span-2">
             <span className="text-[11px] font-bold text-text-muted">Spoken Languages & Accents (Comma-separated)</span>
             <input

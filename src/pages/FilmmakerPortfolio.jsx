@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import {
   fetchPortfolioByHandle,
   formatVideoEmbed,
+  isDirectVideoUrl,
   computePortfolioMetrics,
   formatCurrencyShort,
   formatViewsShort,
@@ -974,13 +975,23 @@ export default function FilmmakerPortfolio() {
           <section>
             {isPlayingReel ? (
               <div className="relative aspect-[16/8] sm:aspect-[16/7] rounded-2xl overflow-hidden border border-white/15 bg-black shadow-xl">
-                <iframe
-                  src={`${embedUrl}&autoplay=1`}
-                  title={`${person.name} Showreel`}
-                  className="w-full h-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
+                {isDirectVideoUrl(portfolio.featured_reel_url) ? (
+                  <video
+                    src={portfolio.featured_reel_url}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="w-full h-full object-contain bg-black"
+                  />
+                ) : (
+                  <iframe
+                    src={`${embedUrl}&autoplay=1`}
+                    title={`${person.name} Showreel`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setIsPlayingReel(false)}
