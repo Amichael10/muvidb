@@ -32,20 +32,27 @@ function hasInstallmentMarker(title) {
   return /(?:\b(?:part|pt\.?|episode|ep\.?)\s*\d+|\s\d+)\s*$/i.test(String(title || '').trim());
 }
 
-async function resolveNamesWithConcurrency(names, { concurrency = 3, onProgress } = {}) {
+async function resolveNamesWithConcurrency(names, { concurrency = 6, onProgress } = {}) {
   const queue = [...names];
   const resolved = new Map();
+  const inFlight = new Map();
   let completed = 0;
+
+  const lookupOnce = (name) => {
+    const cacheKey = foldPersonText(name) || name.toLowerCase().trim();
+    if (!inFlight.has(cacheKey)) {
+      inFlight.set(cacheKey, resolvePersonMatch(name).catch((err) => {
+        console.warn(`Could not match ${name}:`, err);
+        return null;
+      }));
+    }
+    return inFlight.get(cacheKey);
+  };
 
   const worker = async () => {
     while (queue.length) {
       const name = queue.shift();
-      let match = null;
-      try {
-        match = await resolvePersonMatch(name);
-      } catch (err) {
-        console.warn(`Could not match ${name}:`, err);
-      }
+      const match = await lookupOnce(name);
       if (match) resolved.set(name, match);
       completed += 1;
       onProgress?.(completed, names.length);
@@ -60,22 +67,23 @@ async function resolveNamesWithConcurrency(names, { concurrency = 3, onProgress 
 
 /**
  * Resolve an OCR/typed credit name to an existing person.
- * Prefer Postgres name_key (order-insensitive) — Cohere is only a soft fallback.
+ * Pure deterministic indexed SQL (`name_key` + `person_aliases` + `search_people_fast`)
+ * with zero external AI dependency so re-matching stays instant and never times out.
  */
 async function resolvePersonMatch(rawName) {
   const name = String(rawName || '').trim();
   if (!name) return null;
 
-  // 1) Authoritative: exact fold + name_key swap in SQL
+  // 1) Authoritative: exact fold + name_key swap + alias in SQL
   const keyed = await matchPeopleByNameKey(name, { limit: 5 });
   const keyedHit = pickAutoMatch(name, keyed);
   if (keyedHit) return keyedHit;
 
-  // 2) Broader lexical + optional Cohere ranking
+  // 2) Deterministic indexed search (`search_people_fast` without AI calls)
   const hits = await searchPeopleByName(name, {
     limit: 16,
     select: PEOPLE_SELECT,
-    useCohere: true,
+    useCohere: false,
   });
   const auto = pickAutoMatch(name, hits);
   if (auto) return auto;

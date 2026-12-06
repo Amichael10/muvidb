@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -62,6 +62,7 @@ export type Database = {
           submitted_by: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           applied_credit_id?: string | null
           applied_film_id?: string | null
@@ -173,6 +174,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_role?: string
           claim_id?: string | null
@@ -250,6 +252,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_type: string
           created_at?: string
@@ -286,6 +289,7 @@ export type Database = {
           ip: string
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ip: string
@@ -315,6 +319,7 @@ export type Database = {
           tier: string
           usage_count: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -361,6 +366,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           contacted_at?: string | null
           created_at?: string
@@ -400,6 +406,7 @@ export type Database = {
           last_run: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           last_message?: string | null
@@ -422,6 +429,7 @@ export type Database = {
           ip: string
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           blocked_by?: string
           created_at?: string
@@ -438,6 +446,144 @@ export type Database = {
         }
         Relationships: []
       }
+      casting_alert_subscriptions: {
+        Row: {
+          categories: string[]
+          created_at: string
+          enabled: boolean
+          location_filter: string | null
+          locations: string[]
+          max_per_day: number
+          paid_only: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          categories?: string[]
+          created_at?: string
+          enabled?: boolean
+          location_filter?: string | null
+          locations?: string[]
+          max_per_day?: number
+          paid_only?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          categories?: string[]
+          created_at?: string
+          enabled?: boolean
+          location_filter?: string | null
+          locations?: string[]
+          max_per_day?: number
+          paid_only?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "casting_alert_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      casting_profiles: {
+        Row: {
+          availability_status: string | null
+          body_type: string | null
+          created_at: string
+          distinguishing_features: string | null
+          education_training: NonNullable<Json>
+          experience_level: string | null
+          eye_color: string | null
+          hair_color: string | null
+          height_cm: number | null
+          height_feet_inches: string | null
+          id: string
+          languages: string[] | null
+          location: string | null
+          person_id: string
+          playing_age_max: number | null
+          playing_age_min: number | null
+          preferences: string | null
+          show_on_creator_link: boolean | null
+          show_on_person_page: boolean | null
+          skills: string[] | null
+          skin_tone: string | null
+          union_memberships: string[] | null
+          updated_at: string
+          user_id: string | null
+          willing_to_travel: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          availability_status?: string | null
+          body_type?: string | null
+          created_at?: string
+          distinguishing_features?: string | null
+          education_training?: NonNullable<Json>
+          experience_level?: string | null
+          eye_color?: string | null
+          hair_color?: string | null
+          height_cm?: number | null
+          height_feet_inches?: string | null
+          id?: string
+          languages?: string[] | null
+          location?: string | null
+          person_id: string
+          playing_age_max?: number | null
+          playing_age_min?: number | null
+          preferences?: string | null
+          show_on_creator_link?: boolean | null
+          show_on_person_page?: boolean | null
+          skills?: string[] | null
+          skin_tone?: string | null
+          union_memberships?: string[] | null
+          updated_at?: string
+          user_id?: string | null
+          willing_to_travel?: boolean | null
+        }
+        Update: {
+          availability_status?: string | null
+          body_type?: string | null
+          created_at?: string
+          distinguishing_features?: string | null
+          education_training?: NonNullable<Json>
+          experience_level?: string | null
+          eye_color?: string | null
+          hair_color?: string | null
+          height_cm?: number | null
+          height_feet_inches?: string | null
+          id?: string
+          languages?: string[] | null
+          location?: string | null
+          person_id?: string
+          playing_age_max?: number | null
+          playing_age_min?: number | null
+          preferences?: string | null
+          show_on_creator_link?: boolean | null
+          show_on_person_page?: boolean | null
+          skills?: string[] | null
+          skin_tone?: string | null
+          union_memberships?: string[] | null
+          updated_at?: string
+          user_id?: string | null
+          willing_to_travel?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "casting_profiles_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: true
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       channel_flags: {
         Row: {
           channel_id: string
@@ -448,6 +594,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           channel_id: string
           created_at?: string | null
@@ -492,6 +639,7 @@ export type Database = {
           title: string | null
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           channel_id: string
           created_at?: string | null
@@ -562,6 +710,7 @@ export type Database = {
           thumbnail_url: string | null
           videos_last_fetched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           banner_url?: string | null
           category?: string | null
@@ -626,7 +775,7 @@ export type Database = {
       cinemas: {
         Row: {
           address: string | null
-          awards: Json
+          awards: NonNullable<Json>
           booking_url: string | null
           chain: string | null
           city: string
@@ -648,9 +797,10 @@ export type Database = {
           state: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           booking_url?: string | null
           chain?: string | null
           city: string
@@ -674,7 +824,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           booking_url?: string | null
           chain?: string | null
           city?: string
@@ -706,6 +856,7 @@ export type Database = {
           film_id: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           collection_id?: string | null
           created_at?: string | null
@@ -748,6 +899,7 @@ export type Database = {
           slug: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -772,11 +924,16 @@ export type Database = {
       }
       companies: {
         Row: {
+          accreditations: Json | null
+          affiliated_studio: string | null
+          alumni_box_office: string | null
+          alumni_count: string | null
           api_key: string | null
           api_tier: string | null
-          awards: Json
+          awards: NonNullable<Json>
           banner_url: string | null
           booking_url: string | null
+          campus_note: string | null
           claimed: boolean | null
           claimed_at: string | null
           claimed_by: string | null
@@ -786,8 +943,10 @@ export type Database = {
           created_at: string
           description: string | null
           employees: string | null
+          faculties: Json | null
           focus: string | null
           founded_year: number | null
+          founder_name: string | null
           headquarters: string | null
           id: string
           instagram_url: string | null
@@ -795,6 +954,7 @@ export type Database = {
           logo_url: string | null
           mubi_slug: string | null
           name: string
+          prospectus_url: string | null
           slug: string | null
           tmdb_id: number | null
           twitter_url: string | null
@@ -806,12 +966,18 @@ export type Database = {
           years_active: string | null
           youtube_url: string | null
         }
+        ComputedFields: never
         Insert: {
+          accreditations?: Json | null
+          affiliated_studio?: string | null
+          alumni_box_office?: string | null
+          alumni_count?: string | null
           api_key?: string | null
           api_tier?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           banner_url?: string | null
           booking_url?: string | null
+          campus_note?: string | null
           claimed?: boolean | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -821,8 +987,10 @@ export type Database = {
           created_at?: string
           description?: string | null
           employees?: string | null
+          faculties?: Json | null
           focus?: string | null
           founded_year?: number | null
+          founder_name?: string | null
           headquarters?: string | null
           id?: string
           instagram_url?: string | null
@@ -830,6 +998,7 @@ export type Database = {
           logo_url?: string | null
           mubi_slug?: string | null
           name: string
+          prospectus_url?: string | null
           slug?: string | null
           tmdb_id?: number | null
           twitter_url?: string | null
@@ -842,11 +1011,16 @@ export type Database = {
           youtube_url?: string | null
         }
         Update: {
+          accreditations?: Json | null
+          affiliated_studio?: string | null
+          alumni_box_office?: string | null
+          alumni_count?: string | null
           api_key?: string | null
           api_tier?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           banner_url?: string | null
           booking_url?: string | null
+          campus_note?: string | null
           claimed?: boolean | null
           claimed_at?: string | null
           claimed_by?: string | null
@@ -856,8 +1030,10 @@ export type Database = {
           created_at?: string
           description?: string | null
           employees?: string | null
+          faculties?: Json | null
           focus?: string | null
           founded_year?: number | null
+          founder_name?: string | null
           headquarters?: string | null
           id?: string
           instagram_url?: string | null
@@ -865,6 +1041,7 @@ export type Database = {
           logo_url?: string | null
           mubi_slug?: string | null
           name?: string
+          prospectus_url?: string | null
           slug?: string | null
           tmdb_id?: number | null
           twitter_url?: string | null
@@ -899,6 +1076,7 @@ export type Database = {
           website_or_social: string | null
           work_email: string
         }
+        ComputedFields: never
         Insert: {
           claim_code?: string | null
           company_id: string
@@ -960,6 +1138,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -1003,6 +1182,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content_item_id: string
           created_at?: string
@@ -1053,6 +1233,7 @@ export type Database = {
           platform: Database["public"]["Enums"]["social_platform"]
           social_connection_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           destination_id: string
@@ -1090,17 +1271,18 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
-          editorial_profile: Json
+          editorial_profile: NonNullable<Json>
           enabled: boolean
           id: string
           name: string
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
-          editorial_profile?: Json
+          editorial_profile?: NonNullable<Json>
           enabled?: boolean
           id?: string
           name: string
@@ -1110,7 +1292,7 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
-          editorial_profile?: Json
+          editorial_profile?: NonNullable<Json>
           enabled?: boolean
           id?: string
           name?: string
@@ -1128,10 +1310,11 @@ export type Database = {
           event_type: string
           id: string
           message: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           platform: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           content_item_id?: string | null
@@ -1140,7 +1323,7 @@ export type Database = {
           event_type: string
           id?: string
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           platform?: string | null
           status?: string
         }
@@ -1152,7 +1335,7 @@ export type Database = {
           event_type?: string
           id?: string
           message?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           platform?: string | null
           status?: string
         }
@@ -1180,7 +1363,7 @@ export type Database = {
           image_path: string | null
           image_url: string | null
           note: string | null
-          payload: Json
+          payload: NonNullable<Json>
           reviewed_at: string | null
           reviewed_by: string | null
           status: string
@@ -1189,13 +1372,14 @@ export type Database = {
           target_table: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           image_path?: string | null
           image_url?: string | null
           note?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
@@ -1210,7 +1394,7 @@ export type Database = {
           image_path?: string | null
           image_url?: string | null
           note?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           reviewed_at?: string | null
           reviewed_by?: string | null
           status?: string
@@ -1250,6 +1434,7 @@ export type Database = {
           people_visible: boolean | null
           slug: string
         }
+        ComputedFields: never
         Insert: {
           channels_visible?: boolean | null
           code?: string | null
@@ -1300,6 +1485,7 @@ export type Database = {
           source_video_sec: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           confidence?: number
           created_at?: string
@@ -1375,6 +1561,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: number
           pause_requested_at?: string | null
@@ -1412,6 +1599,7 @@ export type Database = {
           status: string
           worker_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           candidates_found?: number
@@ -1470,6 +1658,7 @@ export type Database = {
           message: string
           worker_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: Json | null
@@ -1524,6 +1713,7 @@ export type Database = {
           stopped_at: string | null
           worker_id: string
         }
+        ComputedFields: never
         Insert: {
           current_film_id?: string | null
           current_job_id?: string | null
@@ -1584,13 +1774,14 @@ export type Database = {
           reviewed_by: string | null
           source: string
           source_description: string | null
-          source_evidence: Json
+          source_evidence: NonNullable<Json>
           source_title: string | null
           source_url: string | null
           status: string
           synopsis: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           age_rating?: string | null
           confidence?: number
@@ -1605,7 +1796,7 @@ export type Database = {
           reviewed_by?: string | null
           source?: string
           source_description?: string | null
-          source_evidence?: Json
+          source_evidence?: NonNullable<Json>
           source_title?: string | null
           source_url?: string | null
           status?: string
@@ -1626,7 +1817,7 @@ export type Database = {
           reviewed_by?: string | null
           source?: string
           source_description?: string | null
-          source_evidence?: Json
+          source_evidence?: NonNullable<Json>
           source_title?: string | null
           source_url?: string | null
           status?: string
@@ -1661,6 +1852,7 @@ export type Database = {
           role: string
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           billing_order?: number | null
           character_name?: string | null
@@ -1708,6 +1900,7 @@ export type Database = {
           person_id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           billing_order?: number | null
           character_name?: string | null
@@ -1739,6 +1932,7 @@ export type Database = {
           reason: string
           role: string | null
         }
+        ComputedFields: never
         Insert: {
           backed_up_at?: string
           billing_order?: number | null
@@ -1776,6 +1970,7 @@ export type Database = {
           uploads_playlist_id: string | null
           youtube_channel_id: string
         }
+        ComputedFields: never
         Insert: {
           baseline_at?: string
           created_at?: string
@@ -1814,6 +2009,95 @@ export type Database = {
           },
         ]
       }
+      critic_claims: {
+        Row: {
+          assigned_tier: string | null
+          contacted_at: string | null
+          created_at: string
+          critic_id: string
+          id: string
+          note: string | null
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewer_note: string | null
+          social_handle: string | null
+          social_platform: string | null
+          social_url: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          verification_code: string
+          verification_status: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_tier?: string | null
+          contacted_at?: string | null
+          created_at?: string
+          critic_id: string
+          id?: string
+          note?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          social_handle?: string | null
+          social_platform?: string | null
+          social_url?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          verification_code?: string
+          verification_status?: string
+          verified_at?: string | null
+        }
+        Update: {
+          assigned_tier?: string | null
+          contacted_at?: string | null
+          created_at?: string
+          critic_id?: string
+          id?: string
+          note?: string | null
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewer_note?: string | null
+          social_handle?: string | null
+          social_platform?: string | null
+          social_url?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          verification_code?: string
+          verification_status?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "critic_claims_critic_id_fkey"
+            columns: ["critic_id"]
+            isOneToOne: false
+            referencedRelation: "critics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "critic_claims_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "critic_claims_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       critic_review_candidates: {
         Row: {
           attempts: number
@@ -1839,6 +2123,7 @@ export type Database = {
           video_title: string | null
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -1940,6 +2225,7 @@ export type Database = {
           social_handle: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -2009,50 +2295,101 @@ export type Database = {
       critics: {
         Row: {
           avatar_url: string | null
+          beats: string[]
           bio: string | null
+          booking_email: string | null
+          booking_whatsapp: string | null
+          claimed_by: string | null
           created_at: string
+          creator_link_published: boolean
+          custom_links: NonNullable<Json>
+          desk_theme: string
           handle: string | null
           id: string
+          instagram_url: string | null
           is_verified: boolean
           name: string
           platform: string | null
           profile_url: string | null
           publication: string | null
+          services: NonNullable<Json>
           slug: string
+          tagline: string | null
+          tier: string
+          tiktok_url: string | null
           title: string | null
+          twitter_url: string | null
           updated_at: string
+          youtube_url: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
+          beats?: string[]
           bio?: string | null
+          booking_email?: string | null
+          booking_whatsapp?: string | null
+          claimed_by?: string | null
           created_at?: string
+          creator_link_published?: boolean
+          custom_links?: NonNullable<Json>
+          desk_theme?: string
           handle?: string | null
           id?: string
+          instagram_url?: string | null
           is_verified?: boolean
           name: string
           platform?: string | null
           profile_url?: string | null
           publication?: string | null
+          services?: NonNullable<Json>
           slug: string
+          tagline?: string | null
+          tier?: string
+          tiktok_url?: string | null
           title?: string | null
+          twitter_url?: string | null
           updated_at?: string
+          youtube_url?: string | null
         }
         Update: {
           avatar_url?: string | null
+          beats?: string[]
           bio?: string | null
+          booking_email?: string | null
+          booking_whatsapp?: string | null
+          claimed_by?: string | null
           created_at?: string
+          creator_link_published?: boolean
+          custom_links?: NonNullable<Json>
+          desk_theme?: string
           handle?: string | null
           id?: string
+          instagram_url?: string | null
           is_verified?: boolean
           name?: string
           platform?: string | null
           profile_url?: string | null
           publication?: string | null
+          services?: NonNullable<Json>
           slug?: string
+          tagline?: string | null
+          tier?: string
+          tiktok_url?: string | null
           title?: string | null
+          twitter_url?: string | null
           updated_at?: string
+          youtube_url?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "critics_claimed_by_fkey"
+            columns: ["claimed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       dedupe_ignored_pairs: {
         Row: {
@@ -2064,6 +2401,7 @@ export type Database = {
           reason: string | null
           right_record_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entity_type: string
@@ -2100,8 +2438,9 @@ export type Database = {
           id: string
           records_scanned: number
           started_at: string
-          summary: Json
+          summary: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           candidate_groups?: number
           completed_at?: string | null
@@ -2109,7 +2448,7 @@ export type Database = {
           id?: string
           records_scanned?: number
           started_at?: string
-          summary?: Json
+          summary?: NonNullable<Json>
         }
         Update: {
           candidate_groups?: number
@@ -2118,7 +2457,7 @@ export type Database = {
           id?: string
           records_scanned?: number
           started_at?: string
-          summary?: Json
+          summary?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -2133,6 +2472,7 @@ export type Database = {
           metadata: Json | null
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           deleted_at?: string
           deleted_by?: string | null
@@ -2161,6 +2501,7 @@ export type Database = {
           film_id: string
           role: Database["public"]["Enums"]["company_film_role"]
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           film_id: string
@@ -2193,6 +2534,7 @@ export type Database = {
           country_id: string
           film_id: string
         }
+        ComputedFields: never
         Insert: {
           country_id: string
           film_id: string
@@ -2226,6 +2568,7 @@ export type Database = {
           model: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content_hash: string
           embedding: string
@@ -2255,6 +2598,7 @@ export type Database = {
           film_id: string
           genre_id: string
         }
+        ComputedFields: never
         Insert: {
           film_id: string
           genre_id: string
@@ -2307,6 +2651,7 @@ export type Database = {
           width: number | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           aspect_ratio?: string | null
           category?: Database["public"]["Enums"]["film_media_category"]
@@ -2377,6 +2722,7 @@ export type Database = {
           reaction_type: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           film_id?: string | null
@@ -2410,6 +2756,7 @@ export type Database = {
           related_id: string
           score: number
         }
+        ComputedFields: never
         Insert: {
           computed_at?: string
           film_id: string
@@ -2451,6 +2798,7 @@ export type Database = {
           id: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           distributor: string
@@ -2496,6 +2844,7 @@ export type Database = {
           user_id: string
           view_count: number | null
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           bio_statement?: string | null
@@ -2551,7 +2900,7 @@ export type Database = {
           audience_rating: number | null
           audience_rating_count: number
           average_rating: number
-          awards: Json
+          awards: NonNullable<Json>
           backdrop: string | null
           backdrop_url: string | null
           box_office_currency: string | null
@@ -2598,6 +2947,7 @@ export type Database = {
           release_date: string | null
           release_type: string | null
           runtime_minutes: number | null
+          search_tsv: unknown
           season_count: number | null
           season_number: number | null
           series_id: string | null
@@ -2621,11 +2971,12 @@ export type Database = {
           year: number | null
           youtube_watch_url: string | null
         }
+        ComputedFields: never
         Insert: {
           audience_rating?: number | null
           audience_rating_count?: number
           average_rating?: number
-          awards?: Json
+          awards?: NonNullable<Json>
           backdrop?: string | null
           backdrop_url?: string | null
           box_office_currency?: string | null
@@ -2672,6 +3023,7 @@ export type Database = {
           release_date?: string | null
           release_type?: string | null
           runtime_minutes?: number | null
+          search_tsv?: never
           season_count?: number | null
           season_number?: number | null
           series_id?: string | null
@@ -2699,7 +3051,7 @@ export type Database = {
           audience_rating?: number | null
           audience_rating_count?: number
           average_rating?: number
-          awards?: Json
+          awards?: NonNullable<Json>
           backdrop?: string | null
           backdrop_url?: string | null
           box_office_currency?: string | null
@@ -2746,6 +3098,7 @@ export type Database = {
           release_date?: string | null
           release_type?: string | null
           runtime_minutes?: number | null
+          search_tsv?: never
           season_count?: number | null
           season_number?: number | null
           series_id?: string | null
@@ -2786,6 +3139,7 @@ export type Database = {
           remapped_at: string
           remapped_to: string
         }
+        ComputedFields: never
         Insert: {
           film_id: string
           previous_rating: string
@@ -2807,6 +3161,7 @@ export type Database = {
           person_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           followed_at?: string
           notify_whatsapp?: boolean
@@ -2841,6 +3196,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -2854,7 +3210,7 @@ export type Database = {
       job_applications: {
         Row: {
           admin_notes: string | null
-          answers: Json
+          answers: NonNullable<Json>
           availability: string | null
           content_idea: string | null
           created_at: string
@@ -2872,9 +3228,10 @@ export type Database = {
           social_links: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
-          answers?: Json
+          answers?: NonNullable<Json>
           availability?: string | null
           content_idea?: string | null
           created_at?: string
@@ -2894,7 +3251,7 @@ export type Database = {
         }
         Update: {
           admin_notes?: string | null
-          answers?: Json
+          answers?: NonNullable<Json>
           availability?: string | null
           content_idea?: string | null
           created_at?: string
@@ -2924,7 +3281,7 @@ export type Database = {
       }
       job_postings: {
         Row: {
-          application_form: Json
+          application_form: NonNullable<Json>
           apply_email: string | null
           apply_url: string | null
           created_at: string
@@ -2942,8 +3299,9 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          application_form?: Json
+          application_form?: NonNullable<Json>
           apply_email?: string | null
           apply_url?: string | null
           created_at?: string
@@ -2962,7 +3320,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          application_form?: Json
+          application_form?: NonNullable<Json>
           apply_email?: string | null
           apply_url?: string | null
           created_at?: string
@@ -2981,6 +3339,516 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      marketplace_applications: {
+        Row: {
+          applicant_name: string
+          applicant_profession: string | null
+          applicant_user_id: string
+          casting_profile_id: string | null
+          cover_note: string | null
+          created_at: string
+          cv_r2_key: string | null
+          id: string
+          opportunity_id: string
+          person_id: string | null
+          portfolio_url: string | null
+          recruiter_notes: string | null
+          role_id: string | null
+          self_tape_r2_key: string | null
+          showreel_url: string | null
+          snapshot: NonNullable<Json>
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_name: string
+          applicant_profession?: string | null
+          applicant_user_id: string
+          casting_profile_id?: string | null
+          cover_note?: string | null
+          created_at?: string
+          cv_r2_key?: string | null
+          id?: string
+          opportunity_id: string
+          person_id?: string | null
+          portfolio_url?: string | null
+          recruiter_notes?: string | null
+          role_id?: string | null
+          self_tape_r2_key?: string | null
+          showreel_url?: string | null
+          snapshot?: NonNullable<Json>
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          applicant_name?: string
+          applicant_profession?: string | null
+          applicant_user_id?: string
+          casting_profile_id?: string | null
+          cover_note?: string | null
+          created_at?: string
+          cv_r2_key?: string | null
+          id?: string
+          opportunity_id?: string
+          person_id?: string | null
+          portfolio_url?: string | null
+          recruiter_notes?: string | null
+          role_id?: string | null
+          self_tape_r2_key?: string | null
+          showreel_url?: string | null
+          snapshot?: NonNullable<Json>
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_applications_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_applications_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_applications_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_opportunity_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_equipment_enquiries: {
+        Row: {
+          created_at: string
+          currency: string
+          end_date: string
+          equipment_id: string
+          id: string
+          needs_delivery: boolean
+          needs_operator: boolean
+          project_note: string | null
+          quantity: number
+          quoted_total_minor: number | null
+          requester_name: string
+          requester_user_id: string
+          start_date: string
+          status: string
+          updated_at: string
+          vendor_note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          end_date: string
+          equipment_id: string
+          id?: string
+          needs_delivery?: boolean
+          needs_operator?: boolean
+          project_note?: string | null
+          quantity?: number
+          quoted_total_minor?: number | null
+          requester_name: string
+          requester_user_id: string
+          start_date: string
+          status?: string
+          updated_at?: string
+          vendor_note?: string | null
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          end_date?: string
+          equipment_id?: string
+          id?: string
+          needs_delivery?: boolean
+          needs_operator?: boolean
+          project_note?: string | null
+          quantity?: number
+          quoted_total_minor?: number | null
+          requester_name?: string
+          requester_user_id?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+          vendor_note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_equipment_enquiries_equipment_id_fkey"
+            columns: ["equipment_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_equipment_listings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_equipment_listings: {
+        Row: {
+          brand: string | null
+          category: string
+          city: string
+          company_id: string | null
+          contact_whatsapp: string | null
+          country: string
+          created_at: string
+          currency: string
+          daily_rate_minor: number
+          delivery_available: boolean
+          description: string
+          fts: unknown
+          id: string
+          included_accessories: string[]
+          is_verified: boolean
+          model: string | null
+          moderation_status: string
+          operator_available: boolean
+          operator_daily_rate_minor: number | null
+          photos: string[]
+          pickup_available: boolean
+          quantity: number
+          slug: string
+          specs: NonNullable<Json>
+          status: string
+          title: string
+          updated_at: string
+          vendor_name: string
+          vendor_user_id: string | null
+          weekly_rate_minor: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: string | null
+          category?: string
+          city?: string
+          company_id?: string | null
+          contact_whatsapp?: string | null
+          country?: string
+          created_at?: string
+          currency?: string
+          daily_rate_minor: number
+          delivery_available?: boolean
+          description?: string
+          fts?: never
+          id?: string
+          included_accessories?: string[]
+          is_verified?: boolean
+          model?: string | null
+          moderation_status?: string
+          operator_available?: boolean
+          operator_daily_rate_minor?: number | null
+          photos?: string[]
+          pickup_available?: boolean
+          quantity?: number
+          slug: string
+          specs?: NonNullable<Json>
+          status?: string
+          title: string
+          updated_at?: string
+          vendor_name: string
+          vendor_user_id?: string | null
+          weekly_rate_minor?: number | null
+        }
+        Update: {
+          brand?: string | null
+          category?: string
+          city?: string
+          company_id?: string | null
+          contact_whatsapp?: string | null
+          country?: string
+          created_at?: string
+          currency?: string
+          daily_rate_minor?: number
+          delivery_available?: boolean
+          description?: string
+          fts?: never
+          id?: string
+          included_accessories?: string[]
+          is_verified?: boolean
+          model?: string | null
+          moderation_status?: string
+          operator_available?: boolean
+          operator_daily_rate_minor?: number | null
+          photos?: string[]
+          pickup_available?: boolean
+          quantity?: number
+          slug?: string
+          specs?: NonNullable<Json>
+          status?: string
+          title?: string
+          updated_at?: string
+          vendor_name?: string
+          vendor_user_id?: string | null
+          weekly_rate_minor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_equipment_listings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_opportunities: {
+        Row: {
+          application_deadline: string | null
+          application_method: string
+          apply_email: string | null
+          apply_whatsapp: string | null
+          audition_dates: string | null
+          category: string
+          city: string | null
+          company_id: string | null
+          company_name: string | null
+          compensation_max: number | null
+          compensation_min: number | null
+          compensation_type: string
+          compensation_unit: string | null
+          country: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string
+          discipline: string
+          expires_at: string | null
+          external_apply_url: string | null
+          film_id: string | null
+          fts: unknown
+          id: string
+          involves_minors: boolean
+          is_verified: boolean
+          moderation_status: string
+          original_text: string | null
+          poster_url: string | null
+          production_dates: string | null
+          production_title: string | null
+          production_type: string | null
+          published_at: string | null
+          recruiter_name: string | null
+          slug: string
+          source_platform: string | null
+          source_type: string
+          source_url: string | null
+          status: string
+          title: string
+          updated_at: string
+          work_arrangement: string
+        }
+        ComputedFields: never
+        Insert: {
+          application_deadline?: string | null
+          application_method?: string
+          apply_email?: string | null
+          apply_whatsapp?: string | null
+          audition_dates?: string | null
+          category?: string
+          city?: string | null
+          company_id?: string | null
+          company_name?: string | null
+          compensation_max?: number | null
+          compensation_min?: number | null
+          compensation_type?: string
+          compensation_unit?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string
+          discipline?: string
+          expires_at?: string | null
+          external_apply_url?: string | null
+          film_id?: string | null
+          fts?: never
+          id?: string
+          involves_minors?: boolean
+          is_verified?: boolean
+          moderation_status?: string
+          original_text?: string | null
+          poster_url?: string | null
+          production_dates?: string | null
+          production_title?: string | null
+          production_type?: string | null
+          published_at?: string | null
+          recruiter_name?: string | null
+          slug: string
+          source_platform?: string | null
+          source_type?: string
+          source_url?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          work_arrangement?: string
+        }
+        Update: {
+          application_deadline?: string | null
+          application_method?: string
+          apply_email?: string | null
+          apply_whatsapp?: string | null
+          audition_dates?: string | null
+          category?: string
+          city?: string | null
+          company_id?: string | null
+          company_name?: string | null
+          compensation_max?: number | null
+          compensation_min?: number | null
+          compensation_type?: string
+          compensation_unit?: string | null
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string
+          discipline?: string
+          expires_at?: string | null
+          external_apply_url?: string | null
+          film_id?: string | null
+          fts?: never
+          id?: string
+          involves_minors?: boolean
+          is_verified?: boolean
+          moderation_status?: string
+          original_text?: string | null
+          poster_url?: string | null
+          production_dates?: string | null
+          production_title?: string | null
+          production_type?: string | null
+          published_at?: string | null
+          recruiter_name?: string | null
+          slug?: string
+          source_platform?: string | null
+          source_type?: string
+          source_url?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          work_arrangement?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_opportunities_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_opportunities_film_id_fkey"
+            columns: ["film_id"]
+            isOneToOne: false
+            referencedRelation: "films"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_opportunity_roles: {
+        Row: {
+          compensation_amount: number | null
+          created_at: string
+          currency: string | null
+          deadline: string | null
+          department: string
+          description: string | null
+          experience_level: string | null
+          id: string
+          languages: string[]
+          openings_count: number
+          opportunity_id: string
+          playing_age_max: number | null
+          playing_age_min: number | null
+          profession: string | null
+          skills: string[]
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          compensation_amount?: number | null
+          created_at?: string
+          currency?: string | null
+          deadline?: string | null
+          department?: string
+          description?: string | null
+          experience_level?: string | null
+          id?: string
+          languages?: string[]
+          openings_count?: number
+          opportunity_id: string
+          playing_age_max?: number | null
+          playing_age_min?: number | null
+          profession?: string | null
+          skills?: string[]
+          status?: string
+          title: string
+        }
+        Update: {
+          compensation_amount?: number | null
+          created_at?: string
+          currency?: string | null
+          deadline?: string | null
+          department?: string
+          description?: string | null
+          experience_level?: string | null
+          id?: string
+          languages?: string[]
+          openings_count?: number
+          opportunity_id?: string
+          playing_age_max?: number | null
+          playing_age_min?: number | null
+          profession?: string | null
+          skills?: string[]
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_opportunity_roles_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_saved_opportunities: {
+        Row: {
+          created_at: string
+          id: string
+          opportunity_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          opportunity_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          opportunity_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_saved_opportunities_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       nfvcb_pending_matches: {
         Row: {
@@ -3003,6 +3871,7 @@ export type Database = {
           source_month: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           approved_on?: string | null
           candidate_film_id?: string | null
@@ -3072,6 +3941,7 @@ export type Database = {
           sent_at: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           error_message?: string | null
           id?: string
@@ -3131,6 +4001,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           claim_url?: string | null
           created_at?: string
@@ -3196,6 +4067,7 @@ export type Database = {
           status: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_minor: number
           company_id?: string | null
@@ -3262,6 +4134,7 @@ export type Database = {
           synopsis: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           admin_decision?: string | null
           external_id?: string | null
@@ -3326,6 +4199,7 @@ export type Database = {
           source: string | null
           ticket_url: string | null
         }
+        ComputedFields: never
         Insert: {
           cinema_id: string
           created_at?: string
@@ -3375,7 +4249,7 @@ export type Database = {
         Row: {
           availability_note: string | null
           availability_status: string | null
-          awards: Json
+          awards: NonNullable<Json>
           bio: string | null
           birthplace: string | null
           booking_email: string | null
@@ -3416,6 +4290,8 @@ export type Database = {
           pro_expires_at: string | null
           pro_plan: string | null
           profile_views: number | null
+          search_tsv: unknown
+          show_in_talents: boolean
           showreel_urls: Json | null
           slug: string | null
           source: string | null
@@ -3430,10 +4306,11 @@ export type Database = {
           youtube_handle: string | null
           youtube_stats: Json | null
         }
+        ComputedFields: never
         Insert: {
           availability_note?: string | null
           availability_status?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           bio?: string | null
           birthplace?: string | null
           booking_email?: string | null
@@ -3461,7 +4338,7 @@ export type Database = {
           mubi_id?: number | null
           mubi_slug?: string | null
           name: string
-          name_key?: string | null
+          name_key?: never
           nationality?: string | null
           needs_review?: boolean | null
           photo_cutout_attempted_at?: string | null
@@ -3474,6 +4351,8 @@ export type Database = {
           pro_expires_at?: string | null
           pro_plan?: string | null
           profile_views?: number | null
+          search_tsv?: never
+          show_in_talents?: boolean
           showreel_urls?: Json | null
           slug?: string | null
           source?: string | null
@@ -3491,7 +4370,7 @@ export type Database = {
         Update: {
           availability_note?: string | null
           availability_status?: string | null
-          awards?: Json
+          awards?: NonNullable<Json>
           bio?: string | null
           birthplace?: string | null
           booking_email?: string | null
@@ -3519,7 +4398,7 @@ export type Database = {
           mubi_id?: number | null
           mubi_slug?: string | null
           name?: string
-          name_key?: string | null
+          name_key?: never
           nationality?: string | null
           needs_review?: boolean | null
           photo_cutout_attempted_at?: string | null
@@ -3532,6 +4411,8 @@ export type Database = {
           pro_expires_at?: string | null
           pro_plan?: string | null
           profile_views?: number | null
+          search_tsv?: never
+          show_in_talents?: boolean
           showreel_urls?: Json | null
           slug?: string | null
           source?: string | null
@@ -3573,6 +4454,7 @@ export type Database = {
           source_url: string
           verification_status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           evidence_excerpt?: string | null
@@ -3630,12 +4512,13 @@ export type Database = {
           id: string
           note: string | null
           person_id: string
-          previous_data: Json
-          proposed_data: Json
+          previous_data: NonNullable<Json>
+          proposed_data: NonNullable<Json>
           queue_id: string | null
           reviewed_by: string | null
-          source_details: Json
+          source_details: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           action: string
           changed_fields?: string[]
@@ -3643,11 +4526,11 @@ export type Database = {
           id?: string
           note?: string | null
           person_id: string
-          previous_data?: Json
-          proposed_data?: Json
+          previous_data?: NonNullable<Json>
+          proposed_data?: NonNullable<Json>
           queue_id?: string | null
           reviewed_by?: string | null
-          source_details?: Json
+          source_details?: NonNullable<Json>
         }
         Update: {
           action?: string
@@ -3656,11 +4539,11 @@ export type Database = {
           id?: string
           note?: string | null
           person_id?: string
-          previous_data?: Json
-          proposed_data?: Json
+          previous_data?: NonNullable<Json>
+          proposed_data?: NonNullable<Json>
           queue_id?: string | null
           reviewed_by?: string | null
-          source_details?: Json
+          source_details?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -3689,10 +4572,10 @@ export type Database = {
       people_enrichment_queue: {
         Row: {
           attempt_count: number
-          candidate_data: Json
+          candidate_data: NonNullable<Json>
           created_at: string
           current_completeness: number
-          field_sources: Json
+          field_sources: NonNullable<Json>
           id: string
           last_attempt_at: string | null
           match_confidence: number | null
@@ -3710,12 +4593,13 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
-          candidate_data?: Json
+          candidate_data?: NonNullable<Json>
           created_at?: string
           current_completeness?: number
-          field_sources?: Json
+          field_sources?: NonNullable<Json>
           id?: string
           last_attempt_at?: string | null
           match_confidence?: number | null
@@ -3735,10 +4619,10 @@ export type Database = {
         }
         Update: {
           attempt_count?: number
-          candidate_data?: Json
+          candidate_data?: NonNullable<Json>
           created_at?: string
           current_completeness?: number
-          field_sources?: Json
+          field_sources?: NonNullable<Json>
           id?: string
           last_attempt_at?: string | null
           match_confidence?: number | null
@@ -3779,7 +4663,7 @@ export type Database = {
           created_at: string
           error_message: string | null
           estimated_cost: number
-          grounding_metadata: Json
+          grounding_metadata: NonNullable<Json>
           id: string
           identity_confidence: number | null
           identity_reasons: string[]
@@ -3788,18 +4672,19 @@ export type Database = {
           prompt_version: string
           provider: string
           queue_id: string
-          raw_response: Json
+          raw_response: NonNullable<Json>
           search_queries: string[]
           started_at: string
           status: string
-          token_usage: Json
+          token_usage: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
           error_message?: string | null
           estimated_cost?: number
-          grounding_metadata?: Json
+          grounding_metadata?: NonNullable<Json>
           id?: string
           identity_confidence?: number | null
           identity_reasons?: string[]
@@ -3808,18 +4693,18 @@ export type Database = {
           prompt_version: string
           provider?: string
           queue_id: string
-          raw_response?: Json
+          raw_response?: NonNullable<Json>
           search_queries?: string[]
           started_at?: string
           status: string
-          token_usage?: Json
+          token_usage?: NonNullable<Json>
         }
         Update: {
           completed_at?: string | null
           created_at?: string
           error_message?: string | null
           estimated_cost?: number
-          grounding_metadata?: Json
+          grounding_metadata?: NonNullable<Json>
           id?: string
           identity_confidence?: number | null
           identity_reasons?: string[]
@@ -3828,11 +4713,11 @@ export type Database = {
           prompt_version?: string
           provider?: string
           queue_id?: string
-          raw_response?: Json
+          raw_response?: NonNullable<Json>
           search_queries?: string[]
           started_at?: string
           status?: string
-          token_usage?: Json
+          token_usage?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -3855,9 +4740,10 @@ export type Database = {
           source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alias: string
-          alias_key?: string | null
+          alias_key?: never
           confidence?: number | null
           created_at?: string
           id?: string
@@ -3867,7 +4753,7 @@ export type Database = {
         }
         Update: {
           alias?: string
-          alias_key?: string | null
+          alias_key?: never
           confidence?: number | null
           created_at?: string
           id?: string
@@ -3903,6 +4789,7 @@ export type Database = {
           updated_at: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -3975,6 +4862,7 @@ export type Database = {
           width: number | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           aspect_ratio?: string | null
           category: Database["public"]["Enums"]["person_media_category"]
@@ -4058,6 +4946,7 @@ export type Database = {
           storage_path: string
           uploaded_by: string
         }
+        ComputedFields: never
         Insert: {
           approved_url?: string | null
           byte_size: number
@@ -4108,6 +4997,7 @@ export type Database = {
           platform: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_order?: number
@@ -4152,6 +5042,7 @@ export type Database = {
           uploaded_by: string | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string | null
@@ -4218,6 +5109,7 @@ export type Database = {
           venue: string | null
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           banner_url?: string | null
           box_office_currency?: string | null
@@ -4301,6 +5193,7 @@ export type Database = {
           verification_status: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           approval_email_sent_at?: string | null
           contacted_at?: string | null
@@ -4376,6 +5269,7 @@ export type Database = {
           subject: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           requests?: number
@@ -4408,6 +5302,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           author_avatar_url?: string | null
           author_name?: string | null
@@ -4493,14 +5388,19 @@ export type Database = {
           support_count: number
           top_costar_films: number | null
           top_costar_id: string | null
+          top_costar_name: string | null
           top_director_films: number | null
           top_director_id: string | null
+          top_director_name: string | null
           top_film_id: string | null
+          top_film_title: string | null
           top_film_views: number | null
           top_play_id: string | null
+          top_play_title: string | null
           total_views: number
           video_url: string | null
         }
+        ComputedFields: never
         Insert: {
           archetype?: string | null
           archetype_line?: string | null
@@ -4527,11 +5427,15 @@ export type Database = {
           support_count?: number
           top_costar_films?: number | null
           top_costar_id?: string | null
+          top_costar_name?: string | null
           top_director_films?: number | null
           top_director_id?: string | null
+          top_director_name?: string | null
           top_film_id?: string | null
+          top_film_title?: string | null
           top_film_views?: number | null
           top_play_id?: string | null
+          top_play_title?: string | null
           total_views?: number
           video_url?: string | null
         }
@@ -4561,11 +5465,15 @@ export type Database = {
           support_count?: number
           top_costar_films?: number | null
           top_costar_id?: string | null
+          top_costar_name?: string | null
           top_director_films?: number | null
           top_director_id?: string | null
+          top_director_name?: string | null
           top_film_id?: string | null
+          top_film_title?: string | null
           top_film_views?: number | null
           top_play_id?: string | null
+          top_play_title?: string | null
           total_views?: number
           video_url?: string | null
         }
@@ -4614,6 +5522,7 @@ export type Database = {
           id: number
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event: string
@@ -4635,6 +5544,7 @@ export type Database = {
           last_hits: number | null
           last_message: string | null
         }
+        ComputedFields: never
         Insert: {
           ip: string
           last_alert_at?: string
@@ -4658,6 +5568,7 @@ export type Database = {
           user_agent: string | null
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           hits?: number
           ip: string
@@ -4692,6 +5603,7 @@ export type Database = {
           source: string | null
           ticket_url: string | null
         }
+        ComputedFields: never
         Insert: {
           cinema_id: string
           created_at?: string | null
@@ -4749,12 +5661,13 @@ export type Database = {
           id: string
           mime_type: string
           public_url: string
-          render_metadata: Json
+          render_metadata: NonNullable<Json>
           storage_bucket: string
           storage_path: string
           template_version: number | null
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           content_item_id: string
           created_at?: string
@@ -4764,7 +5677,7 @@ export type Database = {
           id?: string
           mime_type: string
           public_url: string
-          render_metadata?: Json
+          render_metadata?: NonNullable<Json>
           storage_bucket: string
           storage_path: string
           template_version?: number | null
@@ -4779,7 +5692,7 @@ export type Database = {
           id?: string
           mime_type?: string
           public_url?: string
-          render_metadata?: Json
+          render_metadata?: NonNullable<Json>
           storage_bucket?: string
           storage_path?: string
           template_version?: number | null
@@ -4804,7 +5717,7 @@ export type Database = {
           notes: string | null
           planner_key: string | null
           preflight_checked_at: string | null
-          preflight_json: Json
+          preflight_json: NonNullable<Json>
           preflight_status: string | null
           priority: string
           scheduled_date: string
@@ -4817,6 +5730,7 @@ export type Database = {
           subject_entity_type: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -4825,7 +5739,7 @@ export type Database = {
           notes?: string | null
           planner_key?: string | null
           preflight_checked_at?: string | null
-          preflight_json?: Json
+          preflight_json?: NonNullable<Json>
           preflight_status?: string | null
           priority?: string
           scheduled_date: string
@@ -4846,7 +5760,7 @@ export type Database = {
           notes?: string | null
           planner_key?: string | null
           preflight_checked_at?: string | null
-          preflight_json?: Json
+          preflight_json?: NonNullable<Json>
           preflight_status?: string | null
           priority?: string
           scheduled_date?: string
@@ -4871,7 +5785,7 @@ export type Database = {
       }
       social_connections: {
         Row: {
-          connection_metadata: Json
+          connection_metadata: NonNullable<Json>
           created_at: string
           created_by: string | null
           display_name: string | null
@@ -4892,8 +5806,9 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
-          connection_metadata?: Json
+          connection_metadata?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           display_name?: string | null
@@ -4915,7 +5830,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
-          connection_metadata?: Json
+          connection_metadata?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           display_name?: string | null
@@ -4943,16 +5858,17 @@ export type Database = {
           actor_user_id: string | null
           content_item_id: string
           created_at: string
-          event_data: Json
+          event_data: NonNullable<Json>
           event_type: string
           id: string
           platform_variant_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_user_id?: string | null
           content_item_id: string
           created_at?: string
-          event_data?: Json
+          event_data?: NonNullable<Json>
           event_type: string
           id?: string
           platform_variant_id?: string | null
@@ -4961,7 +5877,7 @@ export type Database = {
           actor_user_id?: string | null
           content_item_id?: string
           created_at?: string
-          event_data?: Json
+          event_data?: NonNullable<Json>
           event_type?: string
           id?: string
           platform_variant_id?: string | null
@@ -5000,12 +5916,13 @@ export type Database = {
           rejection_reason: string | null
           source_entity_id: string
           source_entity_type: string
-          source_snapshot: Json
+          source_snapshot: NonNullable<Json>
           status: Database["public"]["Enums"]["social_content_status"]
           template_id: string | null
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -5022,7 +5939,7 @@ export type Database = {
           rejection_reason?: string | null
           source_entity_id: string
           source_entity_type: string
-          source_snapshot: Json
+          source_snapshot: NonNullable<Json>
           status?: Database["public"]["Enums"]["social_content_status"]
           template_id?: string | null
           title: string
@@ -5044,7 +5961,7 @@ export type Database = {
           rejection_reason?: string | null
           source_entity_id?: string
           source_entity_type?: string
-          source_snapshot?: Json
+          source_snapshot?: NonNullable<Json>
           status?: Database["public"]["Enums"]["social_content_status"]
           template_id?: string | null
           title?: string
@@ -5071,7 +5988,7 @@ export type Database = {
         Row: {
           active: boolean
           category: string
-          config: Json
+          config: NonNullable<Json>
           cooldown_days: number
           created_at: string
           default_frequency: string
@@ -5090,10 +6007,11 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category: string
-          config?: Json
+          config?: NonNullable<Json>
           cooldown_days?: number
           created_at?: string
           default_frequency?: string
@@ -5115,7 +6033,7 @@ export type Database = {
         Update: {
           active?: boolean
           category?: string
-          config?: Json
+          config?: NonNullable<Json>
           cooldown_days?: number
           created_at?: string
           default_frequency?: string
@@ -5140,83 +6058,84 @@ export type Database = {
         Row: {
           ai_model: string | null
           angle_id: string | null
-          angle_json: Json
+          angle_json: NonNullable<Json>
           approved_at: string | null
           approved_by: string | null
           calendar_id: string | null
           candidate_score: number | null
           caption_style: string | null
-          content_json: Json
+          content_json: NonNullable<Json>
           created_at: string
           created_by: string | null
           edited_content_json: Json | null
           editor_notes: string | null
           entity_id: string
           entity_type: string
-          fact_pack_json: Json
+          fact_pack_json: NonNullable<Json>
           figma_template_key: string | null
           id: string
           prompt_version: string | null
           published_at: string | null
-          selection_reason: Json
+          selection_reason: NonNullable<Json>
           series_id: string | null
           status: Database["public"]["Enums"]["editorial_draft_status"]
           updated_at: string
-          validation_results: Json
+          validation_results: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           ai_model?: string | null
           angle_id?: string | null
-          angle_json?: Json
+          angle_json?: NonNullable<Json>
           approved_at?: string | null
           approved_by?: string | null
           calendar_id?: string | null
           candidate_score?: number | null
           caption_style?: string | null
-          content_json?: Json
+          content_json?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           edited_content_json?: Json | null
           editor_notes?: string | null
           entity_id: string
           entity_type: string
-          fact_pack_json?: Json
+          fact_pack_json?: NonNullable<Json>
           figma_template_key?: string | null
           id?: string
           prompt_version?: string | null
           published_at?: string | null
-          selection_reason?: Json
+          selection_reason?: NonNullable<Json>
           series_id?: string | null
           status?: Database["public"]["Enums"]["editorial_draft_status"]
           updated_at?: string
-          validation_results?: Json
+          validation_results?: NonNullable<Json>
         }
         Update: {
           ai_model?: string | null
           angle_id?: string | null
-          angle_json?: Json
+          angle_json?: NonNullable<Json>
           approved_at?: string | null
           approved_by?: string | null
           calendar_id?: string | null
           candidate_score?: number | null
           caption_style?: string | null
-          content_json?: Json
+          content_json?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           edited_content_json?: Json | null
           editor_notes?: string | null
           entity_id?: string
           entity_type?: string
-          fact_pack_json?: Json
+          fact_pack_json?: NonNullable<Json>
           figma_template_key?: string | null
           id?: string
           prompt_version?: string | null
           published_at?: string | null
-          selection_reason?: Json
+          selection_reason?: NonNullable<Json>
           series_id?: string | null
           status?: Database["public"]["Enums"]["editorial_draft_status"]
           updated_at?: string
-          validation_results?: Json
+          validation_results?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -5246,12 +6165,13 @@ export type Database = {
           entity_id: string
           entity_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           platforms: string[]
           profession: string | null
           published_at: string
           series_id: string | null
         }
+        ComputedFields: never
         Insert: {
           angle?: string | null
           calendar_id?: string | null
@@ -5262,7 +6182,7 @@ export type Database = {
           entity_id: string
           entity_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           platforms?: string[]
           profession?: string | null
           published_at?: string
@@ -5278,7 +6198,7 @@ export type Database = {
           entity_id?: string
           entity_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           platforms?: string[]
           profession?: string | null
           published_at?: string
@@ -5322,6 +6242,7 @@ export type Database = {
           success: boolean
           task_type: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -5362,7 +6283,7 @@ export type Database = {
           event_date: string | null
           event_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           source_type: string
           source_url: string | null
           status: Database["public"]["Enums"]["editorial_event_status"]
@@ -5370,6 +6291,7 @@ export type Database = {
           updated_at: string
           urgency: string
         }
+        ComputedFields: never
         Insert: {
           confidence?: number | null
           created_at?: string
@@ -5381,7 +6303,7 @@ export type Database = {
           event_date?: string | null
           event_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           source_type?: string
           source_url?: string | null
           status?: Database["public"]["Enums"]["editorial_event_status"]
@@ -5400,7 +6322,7 @@ export type Database = {
           event_date?: string | null
           event_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           source_type?: string
           source_url?: string | null
           status?: Database["public"]["Enums"]["editorial_event_status"]
@@ -5428,6 +6350,7 @@ export type Database = {
           state_hash: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_user_id: string
           created_at?: string
@@ -5462,7 +6385,7 @@ export type Database = {
           last_error_message: string | null
           mentions: string[]
           platform: Database["public"]["Enums"]["social_platform"]
-          platform_options: Json
+          platform_options: NonNullable<Json>
           published_at: string | null
           scheduled_for: string | null
           selected_asset_id: string | null
@@ -5470,6 +6393,7 @@ export type Database = {
           title: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           caption?: string
           connection_id?: string | null
@@ -5483,7 +6407,7 @@ export type Database = {
           last_error_message?: string | null
           mentions?: string[]
           platform: Database["public"]["Enums"]["social_platform"]
-          platform_options?: Json
+          platform_options?: NonNullable<Json>
           published_at?: string | null
           scheduled_for?: string | null
           selected_asset_id?: string | null
@@ -5504,7 +6428,7 @@ export type Database = {
           last_error_message?: string | null
           mentions?: string[]
           platform?: Database["public"]["Enums"]["social_platform"]
-          platform_options?: Json
+          platform_options?: NonNullable<Json>
           published_at?: string | null
           scheduled_for?: string | null
           selected_asset_id?: string | null
@@ -5547,6 +6471,7 @@ export type Database = {
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -5591,6 +6516,7 @@ export type Database = {
           status: Database["public"]["Enums"]["social_job_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempt_count?: number
           available_at: string
@@ -5651,10 +6577,11 @@ export type Database = {
           is_active: boolean
           name: string
           slug: string
-          template_config: Json
+          template_config: NonNullable<Json>
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           content_type: string
           created_at?: string
@@ -5662,7 +6589,7 @@ export type Database = {
           is_active?: boolean
           name: string
           slug: string
-          template_config?: Json
+          template_config?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -5673,7 +6600,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           slug?: string
-          template_config?: Json
+          template_config?: NonNullable<Json>
           updated_at?: string
           version?: number
         }
@@ -5690,6 +6617,7 @@ export type Database = {
           story: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           featured_film_ids?: string[] | null
@@ -5730,6 +6658,7 @@ export type Database = {
           play_id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           billing_order?: number | null
           character_name?: string | null
@@ -5779,6 +6708,7 @@ export type Database = {
           source: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: Json | null
@@ -5807,6 +6737,57 @@ export type Database = {
         }
         Relationships: []
       }
+      talent_private_contacts: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          is_verified: boolean | null
+          notes: string | null
+          person_id: string
+          phone: string | null
+          raw_metadata: Json | null
+          source: string | null
+          updated_at: string
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_verified?: boolean | null
+          notes?: string | null
+          person_id: string
+          phone?: string | null
+          raw_metadata?: Json | null
+          source?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_verified?: boolean | null
+          notes?: string | null
+          person_id?: string
+          phone?: string | null
+          raw_metadata?: Json | null
+          source?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_private_contacts_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: true
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       talent_representations: {
         Row: {
           agent_name: string | null
@@ -5822,6 +6803,7 @@ export type Database = {
           representation_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agent_name?: string | null
           booking_url?: string | null
@@ -5874,6 +6856,7 @@ export type Database = {
           id: string
           rank: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           film_id: string
@@ -5912,6 +6895,7 @@ export type Database = {
           view_count: number | null
           youtube_video_id: string
         }
+        ComputedFields: never
         Insert: {
           channel_name?: string | null
           created_at?: string
@@ -5959,6 +6943,51 @@ export type Database = {
           },
         ]
       }
+      user_notifications: {
+        Row: {
+          action_url: string | null
+          body: string | null
+          created_at: string
+          film_id: string | null
+          id: string
+          is_read: boolean
+          title: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_url?: string | null
+          body?: string | null
+          created_at?: string
+          film_id?: string | null
+          id?: string
+          is_read?: boolean
+          title: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          action_url?: string | null
+          body?: string | null
+          created_at?: string
+          film_id?: string | null
+          id?: string
+          is_read?: boolean
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_notifications_film_id_fkey"
+            columns: ["film_id"]
+            isOneToOne: false
+            referencedRelation: "films"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           account_intent: string
@@ -5977,6 +7006,7 @@ export type Database = {
           whatsapp_enabled: boolean
           whatsapp_phone: string | null
         }
+        ComputedFields: never
         Insert: {
           account_intent?: string
           avatar_url?: string | null
@@ -6027,6 +7057,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -6047,6 +7078,7 @@ export type Database = {
           watched: boolean
           watched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           film_id: string
@@ -6078,6 +7110,109 @@ export type Database = {
           },
         ]
       }
+      whatsapp_casting_alert_log: {
+        Row: {
+          attempts: number
+          created_at: string
+          error_code: number | null
+          error_message: string | null
+          id: string
+          issue_notified_at: string | null
+          last_attempt_at: string
+          matched_category: string
+          message_id: string | null
+          next_retry_at: string | null
+          opportunity_id: string
+          phone: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error_code?: number | null
+          error_message?: string | null
+          id?: string
+          issue_notified_at?: string | null
+          last_attempt_at?: string
+          matched_category: string
+          message_id?: string | null
+          next_retry_at?: string | null
+          opportunity_id: string
+          phone: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error_code?: number | null
+          error_message?: string | null
+          id?: string
+          issue_notified_at?: string | null
+          last_attempt_at?: string
+          matched_category?: string
+          message_id?: string | null
+          next_retry_at?: string | null
+          opportunity_id?: string
+          phone?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_casting_alert_log_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_casting_alert_log_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_casting_alert_queue: {
+        Row: {
+          available_at: string
+          issue_notified_at: string | null
+          last_error: string | null
+          locked_until: string | null
+          opportunity_id: string
+          queued_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          available_at?: string
+          issue_notified_at?: string | null
+          last_error?: string | null
+          locked_until?: string | null
+          opportunity_id: string
+          queued_at?: string
+        }
+        Update: {
+          available_at?: string
+          issue_notified_at?: string | null
+          last_error?: string | null
+          locked_until?: string | null
+          opportunity_id?: string
+          queued_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_casting_alert_queue_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: true
+            referencedRelation: "marketplace_opportunities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_movie_alert_log: {
         Row: {
           attempts: number
@@ -6095,6 +7230,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -6153,6 +7289,7 @@ export type Database = {
           locked_until: string | null
           queued_at: string
         }
+        ComputedFields: never
         Insert: {
           available_at?: string
           film_id: string
@@ -6193,6 +7330,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           channel_id: string
@@ -6239,6 +7377,7 @@ export type Database = {
           view_count: number
           youtube_video_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_count?: number
           film_id: string
@@ -6277,6 +7416,7 @@ export type Database = {
           title: string | null
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           channel_id: string
           last_error?: string | null
@@ -6324,6 +7464,7 @@ export type Database = {
           updated_at: string
           youtube_channel_id: string
         }
+        ComputedFields: never
         Insert: {
           baseline_at?: string
           channel_id: string
@@ -6456,8 +7597,25 @@ export type Database = {
           id: string
         }[]
       }
+      claim_whatsapp_casting_alert: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          available_at: string
+          issue_notified_at: string | null
+          last_error: string | null
+          locked_until: string | null
+          opportunity_id: string
+          queued_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_casting_alert_queue"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_whatsapp_movie_alert: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           available_at: string
           film_id: string
@@ -6522,12 +7680,12 @@ export type Database = {
         }[]
       }
       get_duplicate_films: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           audience_rating: number | null
           audience_rating_count: number
           average_rating: number
-          awards: Json
+          awards: NonNullable<Json>
           backdrop: string | null
           backdrop_url: string | null
           box_office_currency: string | null
@@ -6574,6 +7732,7 @@ export type Database = {
           release_date: string | null
           release_type: string | null
           runtime_minutes: number | null
+          search_tsv: unknown
           season_count: number | null
           season_number: number | null
           series_id: string | null
@@ -6604,7 +7763,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      get_my_role: { Args: never; Returns: string }
+      get_my_role: { Args: Record<PropertyKey, never>; Returns: string }
       get_people_with_counts: {
         Args: {
           p_limit?: number
@@ -6648,7 +7807,7 @@ export type Database = {
         Args: { person_uuid: string }
         Returns: undefined
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_clickbait_title: { Args: { t: string }; Returns: boolean }
       is_company_admin_or_owner: {
         Args: { p_company_id: string; p_user_id: string }
@@ -6658,7 +7817,10 @@ export type Database = {
         Args: { p_company_id: string; p_user_id: string }
         Returns: boolean
       }
-      is_social_studio_admin: { Args: never; Returns: boolean }
+      is_social_studio_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       match_film_fuzzy: {
         Args: { query_title: string; threshold?: number }
         Returns: {
@@ -6771,7 +7933,10 @@ export type Database = {
         }
         Returns: string
       }
-      purge_old_deletion_logs: { Args: never; Returns: number }
+      purge_old_deletion_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       reaction_liked_blend: {
         Args: { base_liked: number; dislikes: number; likes: number }
         Returns: number
@@ -6784,8 +7949,14 @@ export type Database = {
         Args: { p_stale_after_minutes?: number }
         Returns: number
       }
-      refresh_all_popularity_scores: { Args: never; Returns: undefined }
-      refresh_people_enrichment_queue: { Args: never; Returns: number }
+      refresh_all_popularity_scores: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      refresh_people_enrichment_queue: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       refresh_platform_new_releases: {
         Args: { p_platform: string }
         Returns: undefined
@@ -6798,7 +7969,10 @@ export type Database = {
         Args: { p_catalog?: boolean }
         Returns: undefined
       }
-      reset_credit_harvest_queue_and_logs: { Args: never; Returns: undefined }
+      reset_credit_harvest_queue_and_logs: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       review_actor_credit_request: {
         Args: {
           p_admin_id: string
@@ -6819,155 +7993,86 @@ export type Database = {
       }
       rewind_fmt_views: { Args: { n: number }; Returns: string }
       score10_liked_pct: { Args: { score: number }; Returns: number }
+      search_films_fast: {
+        Args: { lim?: number; q: string }
+        Returns: {
+          audience_rating: number
+          average_rating: number
+          backdrop_url: string
+          content_type: string
+          countries: string[]
+          genres: string[]
+          id: string
+          language: string
+          liked_percent: number
+          nfvcb_rating: string
+          poster_url: string
+          release_type: string
+          runtime_minutes: number
+          slug: string
+          source: string
+          streaming_links: Json
+          title: string
+          tmdb_rating: number
+          view_count: number
+          year: number
+          youtube_watch_url: string
+        }[]
+      }
       search_films_fuzzy: {
         Args: { lim?: number; q: string }
         Returns: {
-          audience_rating: number | null
-          audience_rating_count: number
+          audience_rating: number
           average_rating: number
-          awards: Json
-          backdrop: string | null
-          backdrop_url: string | null
-          box_office_currency: string | null
-          box_office_domestic: number | null
-          box_office_opening_weekend: number | null
-          box_office_source: string | null
-          box_office_updated_at: string | null
-          box_office_worldwide: number | null
-          budget: number | null
-          coming_soon: boolean | null
-          comments_synced_at: string | null
-          content_kind: string | null
-          content_kind_checked_at: string | null
-          content_kind_confidence: number | null
-          content_type: string | null
-          countries: string[] | null
-          created_at: string
-          distributor: string | null
-          duration: number | null
-          episode_count: number | null
-          episode_number: number | null
-          genres: string[] | null
+          backdrop_url: string
+          content_type: string
+          countries: string[]
+          genres: string[]
           id: string
-          imdb_id: string | null
-          imdb_rating: number | null
-          imdb_vote_count: number | null
-          is_featured: boolean | null
-          is_in_cinemas: boolean | null
-          is_nollywood: boolean | null
-          is_published: boolean
-          is_top_10: boolean | null
-          is_trending: boolean | null
-          language: string | null
-          languages: string[] | null
-          liked_percent: number | null
-          mubi_id: number | null
-          mubi_slug: string | null
-          needs_review: boolean | null
-          nfvcb_rating: Database["public"]["Enums"]["nfvcb_rating"] | null
-          nfvcb_rating_source: string | null
-          nfvcb_rating_verified_at: string | null
-          original_title: string | null
-          poster_url: string | null
-          release_date: string | null
-          release_type: string | null
-          runtime_minutes: number | null
-          season_count: number | null
-          season_number: number | null
-          series_id: string | null
-          slug: string | null
-          source: string | null
-          source_video_id: string | null
-          status: Database["public"]["Enums"]["film_status"]
-          streaming_links: Json | null
-          synopsis: string | null
-          tagline: string | null
+          language: string
+          liked_percent: number
+          nfvcb_rating: string
+          poster_url: string
+          release_type: string
+          runtime_minutes: number
+          slug: string
+          source: string
+          streaming_links: Json
           title: string
-          title_locked: boolean
-          tmdb_id: number | null
-          tmdb_rating: number | null
-          tmdb_vote_count: number | null
-          trailer_external_url: string | null
-          trailer_source: string
-          trailer_youtube_id: string | null
-          updated_at: string
+          tmdb_rating: number
           view_count: number
-          year: number | null
-          youtube_watch_url: string | null
+          year: number
+          youtube_watch_url: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "films"
-          isOneToOne: false
-          isSetofReturn: true
-        }
+      }
+      search_people_fast: {
+        Args: { lim?: number; q: string }
+        Returns: {
+          aliases: string[]
+          film_count: number
+          id: string
+          is_spotlight: boolean
+          is_verified: boolean
+          known_for_department: string
+          name: string
+          photo_url: string
+          popularity_score: number
+          slug: string
+        }[]
       }
       search_people_fuzzy: {
         Args: { lim?: number; q: string }
         Returns: {
-          availability_note: string | null
-          availability_status: string | null
-          awards: Json
-          bio: string | null
-          birthplace: string | null
-          booking_email: string | null
-          booking_phone: string | null
-          booking_whatsapp: string | null
-          claimed_by: string | null
-          created_at: string
-          date_of_birth: string | null
-          date_of_death: string | null
-          death_month: number | null
-          death_year: number | null
-          facebook_url: string | null
-          film_count: number | null
-          gender: string | null
-          headshots: Json | null
+          film_count: number
           id: string
-          imdb_id: string | null
-          instagram_url: string | null
-          is_deceased: boolean | null
-          is_pro: boolean | null
-          is_spotlight: boolean | null
+          is_spotlight: boolean
           is_verified: boolean
-          known_for_department: string | null
-          management_company_id: string | null
-          mubi_id: number | null
-          mubi_slug: string | null
+          known_for_department: string
           name: string
-          name_key: string | null
-          nationality: string | null
-          needs_review: boolean | null
-          photo_cutout_attempted_at: string | null
-          photo_cutout_error: string | null
-          photo_cutout_source_url: string | null
-          photo_cutout_status: string | null
-          photo_cutout_url: string | null
-          photo_url: string | null
+          photo_url: string
           popularity_score: number
-          pro_expires_at: string | null
-          pro_plan: string | null
-          profile_views: number | null
-          showreel_urls: Json | null
-          slug: string | null
-          source: string | null
-          status: string | null
-          tiktok_url: string | null
-          tmdb_id: number | null
-          twitter_url: string | null
-          updated_at: string
-          view_count_total: number | null
-          view_count_weekly: number | null
-          youtube_channel_id: string | null
-          youtube_handle: string | null
-          youtube_stats: Json | null
+          slug: string
         }[]
-        SetofOptions: {
-          from: "*"
-          to: "people"
-          isOneToOne: false
-          isSetofReturn: true
-        }
       }
       set_credit_harvest_paused: {
         Args: { p_paused: boolean }

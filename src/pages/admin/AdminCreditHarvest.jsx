@@ -2256,10 +2256,10 @@ export default function AdminCreditHarvest() {
                       type="button"
                       disabled={busy || autoResolving || statusFilter !== 'pending' || pendingUnmatched === 0}
                       onClick={() => resolveSafeMatchesForRows(group.candidates, {
-                        useCohere: true,
+                        useCohere: false,
                       })}
                       className="flex-1 sm:flex-initial text-[10px] font-black px-2.5 py-2 sm:py-1.5 rounded-md bg-brand/15 text-brand border border-brand/30 hover:bg-brand/25 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 min-h-[36px]"
-                      title="Link safe existing-person matches before approval; uses AI ranking for harder names"
+                      title="Link safe existing-person matches before approval using fast indexed matching"
                     >
                       <Icon
                         icon={autoResolving ? 'solar:refresh-linear' : 'solar:link-circle-linear'}

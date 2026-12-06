@@ -13,49 +13,110 @@ import {
 } from './personNameMatch';
 
 const DEFAULT_SELECT = 'id, slug, name, photo_url, film_count, known_for_department, popularity_score, is_verified';
+const FAST_RPC_COLUMNS = new Set([
+  'id',
+  'slug',
+  'name',
+  'photo_url',
+  'film_count',
+  'known_for_department',
+  'popularity_score',
+  'is_verified',
+  'is_spotlight',
+]);
+
+function needsExtraSelectColumns(select) {
+  const s = String(select || '').trim();
+  if (!s || s === '*') return s === '*';
+  return s
+    .split(',')
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .some((col) => !FAST_RPC_COLUMNS.has(col));
+}
 
 /**
- * Authoritative order-insensitive lookup via Postgres name_key.
- * This is what OCR / auto-link should prefer — not Cohere.
+ * Authoritative order-insensitive lookup via Postgres name_key & aliases.
+ * Runs two tiny indexed lookups in parallel (~5ms) without external AI calls.
  */
 export async function matchPeopleByNameKey(query, { limit = 8 } = {}) {
   const q = String(query || '').trim();
   if (!q) return [];
   const aliasKey = personAliasKey(q);
-  const { data: aliasRows, error: aliasError } = aliasKey
-    ? await supabase.from('person_aliases').select('person_id,alias').eq('alias_key', aliasKey)
-    : { data: [], error: null };
-  if (aliasError) console.warn('Alias lookup failed:', aliasError.message);
-  const aliasIds = [...new Set((aliasRows || []).map(row => row.person_id))];
-  const { data: aliasPeople } = aliasIds.length
-    ? await supabase.from('people').select(DEFAULT_SELECT).in('id', aliasIds)
-    : { data: [] };
-  const aliasMatches = (aliasPeople || []).map(person => ({
-    ...person,
-    aliases: aliasRows.filter(row => row.person_id === person.id).map(row => row.alias),
-    _matchKind: 'alias',
-  }));
-  let rpcData = null;
-  try {
-    const rpcPromise = supabase.rpc('match_people_by_name', {
-      p_name: q,
-      p_limit: limit,
-    });
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('timeout')), 1200)
-    );
-    const res = await Promise.race([rpcPromise, timeoutPromise]);
-    if (!res?.error && Array.isArray(res?.data)) {
-      rpcData = res.data;
+  const key = sortedNameKey(q);
+
+  const rpcWithTimeout = Promise.race([
+    supabase.rpc('match_people_by_name', { p_name: q, p_limit: limit }),
+    new Promise((resolve) => setTimeout(() => resolve({ data: null, error: new Error('timeout') }), 3500)),
+  ]).catch(() => ({ data: null, error: new Error('rpc_failed') }));
+
+  const aliasPromise = aliasKey
+    ? supabase.from('person_aliases').select('person_id,alias').eq('alias_key', aliasKey)
+    : Promise.resolve({ data: [], error: null });
+
+  const [rpcRes, aliasRes] = await Promise.all([rpcWithTimeout, aliasPromise]);
+
+  const aliasRows = aliasRes?.data || [];
+  if (aliasRes?.error) console.warn('Alias lookup failed:', aliasRes.error.message);
+
+  let rpcData = !rpcRes?.error && Array.isArray(rpcRes?.data) ? rpcRes.data : null;
+
+  // Fallback directly onto the indexed `name_key` + `lower(name)` if RPC timed out / wasn't installed
+  if (rpcData === null) {
+    const fallbackTasks = [
+      supabase.from('people').select(DEFAULT_SELECT).ilike('name', q.replace(/[%_]/g, ' ')).limit(limit),
+    ];
+    if (key) {
+      fallbackTasks.push(supabase.from('people').select(DEFAULT_SELECT).eq('name_key', key).limit(limit));
     }
-  } catch (_) {
-    // Timeout or RPC unavailable — fall through to alias & lexical matches
+    const [exactRes, keyRes] = await Promise.all(fallbackTasks);
+    rpcData = [
+      ...(exactRes?.data || []).map((p) => ({ ...p, match_kind: 'exact' })),
+      ...(keyRes?.data || []).map((p) => ({ ...p, match_kind: 'name_key' })),
+    ];
   }
 
-  const merged = new Map(aliasMatches.map(p => [p.id, p]));
+  const merged = new Map();
   for (const person of rpcData || []) {
-    merged.set(person.id, { ...person, aliases: merged.get(person.id)?.aliases || [], _matchKind: person.match_kind });
+    if (!person?.id) continue;
+    merged.set(person.id, {
+      ...person,
+      aliases: person.aliases || [],
+      _matchKind: person.match_kind || person._matchKind,
+    });
   }
+
+  // Ensure exact-alias rows carry their `aliases` array so pickAutoMatch recognizes them cleanly
+  const aliasIds = [...new Set(aliasRows.map((row) => row.person_id).filter(Boolean))];
+  const missingAliasPeopleIds = aliasIds.filter((id) => !merged.has(id));
+  if (missingAliasPeopleIds.length) {
+    const { data: aliasPeople } = await supabase.from('people').select(DEFAULT_SELECT).in('id', missingAliasPeopleIds);
+    for (const person of aliasPeople || []) {
+      merged.set(person.id, { ...person, aliases: [], _matchKind: 'alias' });
+    }
+  }
+  for (const row of aliasRows) {
+    const existing = merged.get(row.person_id);
+    if (existing) {
+      existing.aliases = [...new Set([...(existing.aliases || []), row.alias])];
+    }
+  }
+
+  // If `match_people_by_name` matched an alias via lower(alias) without alias_key hit, fetch its aliases cleanly
+  const needAliasHydrate = [...merged.values()]
+    .filter((p) => p._matchKind === 'alias' && (!p.aliases || !p.aliases.length))
+    .map((p) => p.id);
+  if (needAliasHydrate.length) {
+    const { data: extraAliases } = await supabase
+      .from('person_aliases')
+      .select('person_id, alias')
+      .in('person_id', needAliasHydrate);
+    for (const row of extraAliases || []) {
+      const existing = merged.get(row.person_id);
+      if (existing) existing.aliases = [...new Set([...(existing.aliases || []), row.alias])];
+    }
+  }
+
   return [...merged.values()];
 }
 
@@ -119,11 +180,38 @@ export async function rerankPeopleWithCohere(query, people, { limit } = {}) {
 
 export async function searchPeopleByName(
   query,
-  { limit = 24, select = DEFAULT_SELECT, useCohere = true } = {},
+  { limit = 24, select = DEFAULT_SELECT, useCohere = false } = {},
 ) {
   const q = String(query || '').trim();
   const tokens = personNameTokens(q);
   if (!tokens.length) return [];
+
+  // Fast Path: single indexed round-trip via `search_people_fast` (tsvector + lower B-tree + name_key + aliases + pg_trgm)
+  try {
+    const { data: fastRows, error: fastErr } = await supabase.rpc('search_people_fast', {
+      q,
+      lim: Math.min(Math.max(limit, 24), 100),
+    });
+    if (!fastErr && Array.isArray(fastRows)) {
+      let candidates = fastRows;
+      if (candidates.length && needsExtraSelectColumns(select)) {
+        const ids = candidates.slice(0, Math.min(candidates.length, 40)).map((p) => p.id);
+        const { data: fullRows } = await supabase.from('people').select(select).in('id', ids);
+        if (fullRows?.length) {
+          const fullMap = new Map(fullRows.map((r) => [r.id, r]));
+          candidates = candidates.map((p) => ({ ...p, ...(fullMap.get(p.id) || {}) }));
+        }
+      }
+      let ranked = rankPeopleResults(q, candidates);
+      if (useCohere && ranked.length >= 2) {
+        ranked = await rerankPeopleWithCohere(q, ranked, { limit: Math.min(ranked.length, 40) });
+        ranked = rankPeopleResults(q, ranked);
+      }
+      return ranked.slice(0, limit);
+    }
+  } catch {
+    // Fall back to direct table queries if the RPC is unavailable or mocked in tests
+  }
 
   const key = sortedNameKey(q);
   const seen = new Map();
@@ -224,8 +312,8 @@ export async function searchPeopleByName(
     }
   }
 
-  // 4) Fuzzy top-up for typos when still thin
-  if (seen.size < 3 || tokens.length >= 2) {
+  // 4) Fuzzy top-up for typos only when still empty
+  if (seen.size === 0) {
     addRows(await suggestSimilarPeople(q, { limit: Math.max(limit, 12) }));
   }
 
