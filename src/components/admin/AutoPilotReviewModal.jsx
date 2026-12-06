@@ -8,6 +8,8 @@ import HtmlSocialTemplatePreview from './HtmlSocialTemplatePreview.jsx';
 import SocialCanvasViewport from './SocialCanvasViewport.jsx';
 import SocialVideoClipModal from './SocialVideoClipModal.jsx';
 
+const SOCIAL_REELS_PAUSED = true;
+
 const PLATFORMS = [
   { value: 'instagram', label: 'Instagram', icon: 'mdi:instagram', color: '#E1306C', maxLen: 2200 },
   { value: 'threads', label: 'Threads', icon: 'simple-icons:threads', color: '#FFFFFF', maxLen: 500 },
@@ -231,7 +233,7 @@ export default function AutoPilotReviewModal({
 
       // Select default angle based on series
       const slug = slotSeriesSlug;
-      const isReel = slug === 'where_to_watch' || slug === 'new_and_upcoming';
+      const isReel = !SOCIAL_REELS_PAUSED && (slug === 'where_to_watch' || slug === 'new_and_upcoming');
       if (isReel) {
         setSelectedPlatforms(['instagram', 'threads', 'facebook', 'tiktok']);
         setPlatformRatios({ instagram: '9:16', tiktok: '9:16', facebook: '9:16', threads: '9:16' });
@@ -523,7 +525,7 @@ export default function AutoPilotReviewModal({
 
   const displayImage = candidate?.imageUrl;
   const seriesSlug = (series?.slug || '').toLowerCase();
-  const isReelSeries = seriesSlug === 'where_to_watch' || seriesSlug === 'new_and_upcoming';
+  const isReelSeries = !SOCIAL_REELS_PAUSED && (seriesSlug === 'where_to_watch' || seriesSlug === 'new_and_upcoming');
   const isPerson = candidate?.type === 'person' ||
     series?.category === 'people' ||
     series?.category === 'craft' ||

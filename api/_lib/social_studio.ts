@@ -20,7 +20,7 @@ import type { SocialContentStatus } from './social-studio/domain/statuses.js';
 import { parseGenerateDraftRequest, createPublishJobIdempotencyKey } from './social-studio/domain/validation.js';
 import { deleteFromR2 } from './r2.js';
 export { parseGenerateDraftRequest };
-import type { SocialContentType } from './social-studio/domain/content-types.js';
+import { areSocialReelsPaused, type SocialContentType } from './social-studio/domain/content-types.js';
 import { defaultPlatformsFor, preferredAssetFormat, type SocialPlatform } from './social-studio/domain/platform-types.js';
 import { namesOnlyCaption } from './social-studio/content/names-only.js';
 import {
@@ -4042,7 +4042,7 @@ export async function approveEditorialSlot(
   }
   const isStagePlay = (input.candidateType === 'play' || (contentType as string) === 'theatre_spotlight' || (contentType as string) === 'whats_on_stage') && seriesSlug !== 'critics_say';
   const templateSlug = isStagePlay ? 'poster-only' : (input.templateSlug || defaultTemplateSlugForSeries(seriesSlug, input.candidateType));
-  const isReelRequiredSeries = contentType === 'upcoming_movie' || contentType === 'where_to_watch';
+  const isReelRequiredSeries = !areSocialReelsPaused() && (contentType === 'upcoming_movie' || contentType === 'where_to_watch');
   // Reel-required editorial slots include TikTok and video destinations; graphics omit TikTok by default.
   const platforms = input.platforms && input.platforms.length
     ? input.platforms
@@ -4395,6 +4395,9 @@ export async function generateAndAttachReelForContentItem(
   actor: SocialActor
 ) {
   if (!isSocialStudioEnabled()) throw httpError(409, 'Social Studio is disabled');
+  if (areSocialReelsPaused()) {
+    throw httpError(409, 'Automated 9:16 Reel generation is currently paused. Posts are running in image-only (4:5) mode.');
+  }
   const { supportsReelAutoGeneration } = await import('./social-studio/domain/content-types.js');
   const { renderAndStoreReelAsset } = await import('./social-studio/video/reel-generator.js');
 

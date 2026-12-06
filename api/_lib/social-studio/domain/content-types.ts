@@ -38,6 +38,20 @@ export function isSocialContentType(value: unknown): value is SocialContentType 
  * Nollywood Debate, Birthday Spotlight) remain static 4:5 portraits
  * or multi-slide carousels.
  */
+/**
+ * Global kill-switch to pause automated 9:16 Video Reel generation and fall back
+ * to static 4:5 editorial image posts across Social Studio. Flip to `false` (or set
+ * SOCIAL_REELS_PAUSED=false) when ready to resume reel generation.
+ */
+export const SOCIAL_REELS_PAUSED = true;
+
+export function areSocialReelsPaused(): boolean {
+  const envOverride = String(process.env.SOCIAL_REELS_PAUSED || '').trim().toLowerCase();
+  if (envOverride === 'false' || envOverride === '0' || envOverride === 'no') return false;
+  if (envOverride === 'true' || envOverride === '1' || envOverride === 'yes') return true;
+  return SOCIAL_REELS_PAUSED;
+}
+
 export const REEL_AUTO_GENERATION_CONTENT_TYPES = new Set<string>([
   'where_to_watch',
   'upcoming_movie',
@@ -50,6 +64,7 @@ export function supportsReelAutoGeneration(input?: {
   themeId?: string | null;
   seriesSlug?: string | null;
 }): boolean {
+  if (areSocialReelsPaused()) return false;
   const candidates = [
     input?.contentType,
     input?.themeId,

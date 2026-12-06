@@ -1,10 +1,12 @@
 name: Autonomous Editorial Reels Pre-Renderer
 
 on:
-  schedule:
-    # 23:30 WAT (UTC+1) = 22:30 UTC every night
-    # Runs 30 mins after daily_social_schedule plans the rolling calendar
-    - cron: '30 22 * * *'
+  # Nightly reel pre-render schedule paused by admin (image-only mode).
+  # Re-enable this schedule when resuming 9:16 reel generation.
+  # schedule:
+  #   # 23:30 WAT (UTC+1) = 22:30 UTC every night
+  #   # Runs 30 mins after daily_social_schedule plans the rolling calendar
+  #   - cron: '30 22 * * *'
   workflow_dispatch:
     inputs:
       days:

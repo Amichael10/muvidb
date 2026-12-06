@@ -5,6 +5,7 @@ dotenv.config();
 import { supabase } from '../api/_lib/supabase.js';
 import { resolveEligibleCandidate } from '../api/_lib/editorial/auto_scheduler.js';
 import { approveEditorialSlot, generateAndAttachReelForContentItem, scheduleContentItem } from '../api/_lib/social_studio.js';
+import { areSocialReelsPaused } from '../api/_lib/social-studio/domain/content-types.js';
 
 const SYSTEM_ACTOR = {
   id: '6e985a31-ca3b-42f2-80cc-faa2b7d3fb37',
@@ -13,6 +14,10 @@ const SYSTEM_ACTOR = {
 };
 
 export async function preRenderUpcomingReels(daysAhead: number = 7, startTomorrow: boolean = false) {
+  if (areSocialReelsPaused()) {
+    console.log('[auto_render_editorial_reels] Automated reel generation is paused (image-only mode). Exiting.');
+    return;
+  }
   const now = new Date();
   const startDate = startTomorrow
     ? new Date(now.getTime() + 24 * 3600 * 1000)
