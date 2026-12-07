@@ -807,16 +807,18 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
       }
 
       // 15. CREATORS & PORTFOLIOS SITEMAP (/sitemap-creators.xml)
+      // Scope strictly to claimed or pro creator accounts to avoid diluting crawl budget
+      // across tens of thousands of unclaimed stubs already canonicalized at /people/:slug.
       if (target === 'creators') {
         const creators = await fetchAllPaged(
           (from, to) =>
             supabase
               .from('people')
               .select('id, name, slug, photo_url, updated_at')
-              .or('film_count.gt.0,is_verified.eq.true')
+              .or('claimed_by.not.is.null,is_pro.eq.true')
               .order('film_count', { ascending: false })
               .range(from, to),
-          20000
+          5000
         );
 
         const urls: string[] = [];

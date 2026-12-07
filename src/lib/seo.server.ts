@@ -29,9 +29,11 @@ export function cleanSeoSynopsis(raw: unknown): string {
   let text = clean(raw);
   if (!text) return '';
   text = text
-    .replace(/(?:and\s+)?start earning on\s+pocket\s*option[^.!?]*[.!?]?/gi, ' ')
-    .replace(/use (?:the\s+)?promo\s*code\s+[A-Z0-9_-]+(?:\s+to get[^.!?]*)?[.!?]?/gi, ' ')
-    .replace(/\b(?:1xbet|bet9ja|sportybet|melbet|pocket\s*option|binary\s*options?)\b[^.!?]*[.!?]?/gi, ' ')
+    .replace(/follow the link and start earning[^.!?]*[.!?]?/gi, ' ')
+    .replace(/(?:and\s+)?start earning(?: money)? on\s+pocket\s*(?:option|broker)[^.!?]*[.!?]?/gi, ' ')
+    .replace(/earning with pocket\s*(?:option|broker)[^.!?]*[.!?]?/gi, ' ')
+    .replace(/(?:and\s+)?(?:use|with)\s+(?:the\s+)?promo\s*code\s+[A-Z0-9_-]+(?:\s+(?:to get|you will receive)[^.!?]*)?[.!?]?/gi, ' ')
+    .replace(/\b(?:1xbet|bet9ja|sportybet|melbet|pocket\s*(?:option|broker)|binary\s*options?)\b[^.!?]*[.!?]?/gi, ' ')
     .replace(/subscribe to (?:our|this|the) channel[^.!?]*[.!?]?/gi, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/\s+/g, ' ')

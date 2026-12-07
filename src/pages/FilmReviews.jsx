@@ -82,6 +82,13 @@ export default function FilmReviews() {
     }
   }, [searchParams]);
 
+  // If URL did not specify a tab and there are no audience reviews yet, show critic reviews instead of an empty state
+  useEffect(() => {
+    if (!loading && !searchParams.get('tab') && activeTab === 'all_audience' && audienceList.length === 0 && criticsList.length > 0) {
+      setActiveTab('all_critics');
+    }
+  }, [loading, searchParams, activeTab, audienceList.length, criticsList.length]);
+
   const handleTabChange = (newTab) => {
     setActiveTab(newTab);
     setSearchParams({ tab: newTab });
