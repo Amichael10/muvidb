@@ -1292,6 +1292,13 @@ export default function AdminCreditsExtractor() {
                 >
                   🎬 Crew / Technical
                 </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/credits/import')}
+                  className="px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-widest border bg-transparent text-text-muted border-transparent hover:text-brand hover:border-brand/20 transition-all"
+                >
+                  📄 Import .md
+                </button>
               </div>
 
               {/* Action Buttons */}

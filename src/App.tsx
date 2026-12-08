@@ -107,6 +107,7 @@ const AdminChannels = lazyWithRetry(() => import('./pages/admin/AdminChannels'))
 const AdminCinemaFilms = lazyWithRetry(() => import('./pages/admin/AdminCinemaFilms'));
 const AdminCinemaScraping = lazyWithRetry(() => import('./pages/admin/AdminCinemaScraping'));
 const AdminCreditsExtractor = lazyWithRetry(() => import('./pages/admin/AdminCreditsExtractor'));
+const AdminCreditsMarkdownImport = lazyWithRetry(() => import('./pages/admin/AdminCreditsMarkdownImport'));
 const AdminEditorial = lazyWithRetry(() => import('./pages/admin/AdminEditorial'));
 const AdminChannelDetail = lazyWithRetry(() => import('./pages/admin/AdminChannelDetail'));
 const AdminImport = lazyWithRetry(() => import('./pages/admin/AdminImport'));
@@ -425,6 +426,7 @@ export default function App() {
                   <Route path="people-enrichment" element={<ProtectedRoute allowedRoles={['admin']}><AdminPeopleEnrichment /></ProtectedRoute>} />
                   <Route path="credits" element={<AdminCredits />} />
                   <Route path="credits/extractor" element={<AdminCreditsExtractor />} />
+                  <Route path="credits/import" element={<AdminCreditsMarkdownImport />} />
                   <Route path="companies" element={<AdminCompanies />} />
                   <Route path="claims" element={<AdminClaims />} />
                   <Route path="outreach" element={<ProtectedRoute allowedRoles={['admin']}><AdminOutreach /></ProtectedRoute>} />

@@ -382,16 +382,22 @@ export default function AdminCredits() {
             Global attribution engine for the MuviDB ecosystem. Linking talent to production assets.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3">
           <button
             onClick={() => navigate('/admin/credits/extractor')}
-            className="bg-surface-2 border border-border hover:border-brand/30 text-text-muted hover:text-text-primary font-black px-6 py-3.5 rounded-lg text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-sm flex items-center gap-2"
+            className="bg-surface-2 border border-border hover:border-brand/30 text-text-muted hover:text-text-primary font-black px-5 py-3.5 rounded-lg text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-sm flex items-center gap-2"
           >
             📷 Launch Credits OCR Extractor
           </button>
           <button
+            onClick={() => navigate('/admin/credits/import')}
+            className="bg-surface-2 border border-border hover:border-brand/30 text-text-muted hover:text-text-primary font-black px-5 py-3.5 rounded-lg text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-sm flex items-center gap-2"
+          >
+            📄 Import Cast & Crew (.md)
+          </button>
+          <button
             onClick={openAddDrawer}
-            className="bg-brand text-white font-black px-8 py-3.5 rounded-lg text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-brand/20 flex items-center gap-2"
+            className="bg-brand text-white font-black px-7 py-3.5 rounded-lg text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-brand/20 flex items-center gap-2"
           >
             <span className="text-lg leading-none">＋</span> Create New Attribution
           </button>
