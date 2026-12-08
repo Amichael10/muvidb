@@ -713,12 +713,16 @@ export default function AdminCreditsMarkdownImport() {
           }
 
           if (rec.syncAction === 'update_credit' && rec.existingCreditId) {
+            const targetCredit = localFilmCredits.find((c) => c.id === rec.existingCreditId);
             const patch = {};
             if (creditRole === 'actor') {
               patch.role = 'actor';
               if (charName) patch.character_name = charName;
             } else {
               patch.role = creditRole;
+            }
+            if (row.billingOrder && (!targetCredit?.billing_order || targetCredit.billing_order >= 99)) {
+              patch.billing_order = row.billingOrder;
             }
 
             const { error: upErr } = await supabase
@@ -727,7 +731,6 @@ export default function AdminCreditsMarkdownImport() {
               .eq('id', rec.existingCreditId);
             if (upErr) throw upErr;
 
-            const targetCredit = localFilmCredits.find((c) => c.id === rec.existingCreditId);
             if (targetCredit) Object.assign(targetCredit, patch);
             updatedCount += 1;
             savedKeys.add(row.key);
@@ -1191,7 +1194,7 @@ export default function AdminCreditsMarkdownImport() {
                         className="w-4 h-4 accent-brand rounded cursor-pointer"
                       />
                     </th>
-                    <th className="px-4 py-3.5">Type</th>
+                    <th className="px-4 py-3.5">Type / Order</th>
                     <th className="px-4 py-3.5">Parsed Person (from .md)</th>
                     <th className="px-4 py-3.5">Role / Character</th>
                     <th className="px-4 py-3.5">DB Profile & Film Sync Plan</th>
@@ -1227,19 +1230,26 @@ export default function AdminCreditsMarkdownImport() {
                         </td>
 
                         <td className="px-4 py-3.5 align-top">
-                          <button
-                            type="button"
-                            disabled={row.saved}
-                            onClick={() => handleToggleCastCrew(row.key)}
-                            title="Click to switch between Cast and Crew"
-                            className={`px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-widest border ${
-                              row.creditType === 'cast'
-                                ? 'bg-blue-500/10 text-blue-400 border-blue-500/25'
-                                : 'bg-purple-500/10 text-purple-400 border-purple-500/25'
-                            }`}
-                          >
-                            {row.creditType === 'cast' ? 'Cast' : 'Crew'}
-                          </button>
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              type="button"
+                              disabled={row.saved}
+                              onClick={() => handleToggleCastCrew(row.key)}
+                              title="Click to switch between Cast and Crew"
+                              className={`px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-widest border ${
+                                row.creditType === 'cast'
+                                  ? 'bg-blue-500/10 text-blue-400 border-blue-500/25'
+                                  : 'bg-purple-500/10 text-purple-400 border-purple-500/25'
+                              }`}
+                            >
+                              {row.creditType === 'cast' ? 'Cast' : 'Crew'}
+                            </button>
+                            {row.billingOrder != null && (
+                              <span className="text-[10px] font-mono text-text-muted pl-0.5">
+                                #{row.billingOrder}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-4 py-3.5 align-top">

@@ -173,4 +173,96 @@ describe('markdownCreditsImport', () => {
     );
     expect(addSecondRole.syncAction).toBe('add_credit');
   });
+
+  it('parses 3-column Billing Order tables, skips uncredited placeholders, strips editorial notes, and ignores Notes section', () => {
+    const royalOathMd = `# Royal Oath — Cast & Crew
+
+## Cast
+
+### Main Cast
+| Billing Order | Actor | Role |
+| :---: | :--- | :--- |
+| 1 | Chizzy Alichi Mbah | Ugochi |
+| — | *(Not listed in credits)* | Udeji |
+
+### Maidens
+| Billing Order | Actor | Role |
+| :---: | :--- | :--- |
+| 19 | Josiah Miralce *(spelled "Miralce" in credits)* | Maiden |
+
+---
+
+## Crew
+| Order | Name | Role |
+| :---: | :--- | :--- |
+| 2 | Oguntade Olaitan | Continuity *(spelled "Continunity" in credits)* |
+| 15 | Fatoye Tosin [Tom City] | Gaffer |
+| 31 | Tagbo Ifechukwu Ability | Director |
+
+---
+
+## Notes from the Credits
+* **Emeka Enwerenmadu:** spelled Emeka Enweremmadu under Crew (Cam Tech).
+`;
+
+    const parsed = parseCreditsMarkdown(royalOathMd, { filename: 'royal_oath_cast_and_crew.md' });
+    expect(parsed.title).toBe('Royal Oath');
+
+    const cast = parsed.entries.filter((e) => e.creditType === 'cast');
+    const crew = parsed.entries.filter((e) => e.creditType === 'crew');
+
+    expect(cast).toHaveLength(2);
+    expect(cast[0]).toMatchObject({
+      billingOrder: 1,
+      role: 'actor',
+      characterName: 'Ugochi',
+    });
+    expect(cast[0].person.displayName).toBe('Chizzy Alichi Mbah');
+
+    expect(cast[1]).toMatchObject({
+      billingOrder: 19,
+      role: 'actor',
+      characterName: 'Maiden',
+    });
+    expect(cast[1].person.displayName).toBe('Josiah Miralce');
+    expect(cast[1].person.aliases).toEqual([]);
+
+    expect(crew).toHaveLength(3);
+    expect(crew[0]).toMatchObject({
+      billingOrder: 2,
+      role: 'continuity',
+      characterName: null,
+    });
+    expect(crew[0].person.displayName).toBe('Oguntade Olaitan');
+
+    expect(crew[1]).toMatchObject({
+      billingOrder: 15,
+      role: 'gaffer',
+    });
+    expect(crew[1].person.displayName).toBe('Fatoye Tosin');
+    expect(crew[1].person.aliases).toEqual(['Tom City']);
+
+    expect(crew[2]).toMatchObject({
+      billingOrder: 31,
+      role: 'director',
+    });
+    expect(crew[2].person.displayName).toBe('Tagbo Ifechukwu Ability');
+
+    // Re-uploading repairs previous numeric role/character bugs in-place cleanly
+    const repairCast = planFilmCreditReconciliation(
+      { creditType: 'cast', role: 'actor', characterName: 'Ugochi', rawRoleLabel: 'Ugochi' },
+      'p-1',
+      [{ id: 'cr-num-cast', person_id: 'p-1', role: 'actor', character_name: '1' }],
+    );
+    expect(repairCast.syncAction).toBe('update_credit');
+    expect(repairCast.existingCreditId).toBe('cr-num-cast');
+
+    const repairCrew = planFilmCreditReconciliation(
+      { creditType: 'crew', role: 'gaffer', characterName: null, rawRoleLabel: 'Gaffer' },
+      'p-2',
+      [{ id: 'cr-num-crew', person_id: 'p-2', role: '15', character_name: null }],
+    );
+    expect(repairCrew.syncAction).toBe('update_credit');
+    expect(repairCrew.existingCreditId).toBe('cr-num-crew');
+  });
 });

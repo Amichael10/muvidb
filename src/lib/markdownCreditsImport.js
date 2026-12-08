@@ -60,8 +60,27 @@ const ROLE_ACRONYMS = new Set([
 ]);
 
 const PERSON_GUILD_TAGS = new Set([
-  'cdgn', 'css', 'dgn', 'amp', 'agn', 'tampan', 'vfx', 'bts', 'pa', 'dop', 'dp', 'dir',
+  'cdgn', 'css', 'dgn', 'amp', 'agn', 'tampan', 'vfx', 'bts', 'pa', 'dop', 'dp', 'dir', 'sic',
 ]);
+
+const EDITORIAL_PAREN_RE = /\((?:spelled|misspelled|credited\s+as|not\s+listed|uncredited|as\s+credited|sic|typo)[^)]*\)/gi;
+const EDITORIAL_BRACKET_RE = /\[(?:spelled|misspelled|credited\s+as|not\s+listed|uncredited|as\s+credited|sic|typo)[^\]]*\]/gi;
+const PLACEHOLDER_NAME_RE = /^(?:—|–|-|\.|n\/a|na|none|nil|tbd|unknown|anonymous|uncredited|not\s+listed(?:\s+in\s+credits)?|not\s+credited|not\s+specified|\?+)$/i;
+
+export function stripEditorialAnnotations(value) {
+  return stripMarkdownInline(value)
+    .replace(EDITORIAL_PAREN_RE, ' ')
+    .replace(EDITORIAL_BRACKET_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isPlaceholderPersonName(value) {
+  const cleaned = stripEditorialAnnotations(value)
+    .replace(/^[()[\]\s]+|[()[\]\s]+$/g, '')
+    .trim();
+  return !cleaned || PLACEHOLDER_NAME_RE.test(cleaned);
+}
 
 /** Strip markdown emphasis (**bold**, *italic*, __bold__, _italic_). */
 export function stripMarkdownInline(value) {
@@ -148,12 +167,12 @@ export function formatCharacterLabel(rawCharacter) {
  * and strip trailing "FOR <STUDIO>" notes from individual names.
  */
 export function normalizeParsedPersonEntry(rawEntry) {
-  let working = stripMarkdownInline(rawEntry)
+  let working = stripEditorialAnnotations(rawEntry)
     .replace(/\s*-\s*/g, '-')
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (!working) {
+  if (!working || isPlaceholderPersonName(working)) {
     return {
       raw: rawEntry,
       displayName: '',
@@ -174,17 +193,17 @@ export function normalizeParsedPersonEntry(rawEntry) {
   }
 
   const aliases = [];
-  // Extract *(aka Foo Bar)* or (Nickname) tags cleanly before stripping parens
-  const parenRegex = /\(([^)]+)\)/g;
-  let match;
-  while ((match = parenRegex.exec(working)) !== null) {
-    const inner = stripMarkdownInline(match[1])
+  // Extract *(aka Foo Bar)*, (Nickname), or [Tom City] tags cleanly before stripping parens/brackets
+  const bracketMatches = [...working.matchAll(/\(([^)]+)\)|\[([^\]]+)\]/g)];
+  for (const match of bracketMatches) {
+    const rawInner = match[1] ?? match[2] ?? '';
+    const inner = stripMarkdownInline(rawInner)
       .replace(/^a\.?k\.?a\.?:?\s+/i, '')
       .replace(/^[_\s]+|[_\s]+$/g, '')
       .trim();
     if (!inner) continue;
     if (PERSON_GUILD_TAGS.has(inner.toLowerCase())) continue;
-    // Skip pure handles starting with non-alphanumeric or obvious crew codes
+    if (/^\d+$/.test(inner)) continue;
     if (inner.length >= 2) {
       aliases.push(formatDisplayName(inner));
     }
@@ -277,14 +296,28 @@ export function isLikelyCrewRole(label) {
   });
 }
 
+const IGNORED_HEADING_KEYWORDS = [
+  'notes', 'note', 'trivia', 'synopsis', 'summary', 'disclaimer', 'references', 'sources',
+];
+
 function classifyHeadingSection(headingText, currentSection) {
   const clean = stripMarkdownInline(headingText).toLowerCase();
   if (!clean) return { section: currentSection, departmentHint: '' };
 
+  if (IGNORED_HEADING_KEYWORDS.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(clean))) {
+    return { section: 'ignore', departmentHint: stripMarkdownInline(headingText) };
+  }
   if (CAST_HEADING_KEYWORDS.some((kw) => new RegExp(`\\b${kw}\\b`, 'i').test(clean)) && !clean.includes('chaperone')) {
     return { section: 'cast', departmentHint: stripMarkdownInline(headingText) };
   }
-  if (CREW_HEADING_KEYWORDS.some((kw) => clean.includes(kw))) {
+  if (
+    /^for\s+/i.test(clean) ||
+    CREW_HEADING_KEYWORDS.some((kw) => {
+      const k = kw.trim();
+      const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`\\b${escaped}\\b`, 'i').test(clean);
+    })
+  ) {
     return { section: 'crew', departmentHint: stripMarkdownInline(headingText) };
   }
   return { section: currentSection, departmentHint: stripMarkdownInline(headingText) };
@@ -330,32 +363,39 @@ function isMarkdownTableSeparator(cells) {
 }
 
 function inferTableLayout(headerCells, currentSection) {
-  const h0 = (headerCells[0] || '').toLowerCase();
-  const h1 = (headerCells[1] || '').toLowerCase();
+  const normalized = (headerCells || []).map((h) => String(h || '').trim().toLowerCase());
 
-  const isNameCol = (h) => /\b(actor|actress|cast|name|talent|person|member|crew\s*member)\b/i.test(h);
-  const isRoleCol = (h) => /\b(role|character|part|department|function|position|credit|job|title)\b/i.test(h);
+  const isOrderHeader = (h) =>
+    /^(?:#|no\.?|order|billing|billing\s*order|pos|position|rank|seq|sequence|s\/n)$/i.test(h) ||
+    /\b(billing\s*order|s\/n|serial)\b/i.test(h);
+  const isNameHeader = (h) =>
+    /\b(actor|actress|cast|name|talent|person|performer|artist|member|crew\s*member)\b/i.test(h);
+  const isRoleHeader = (h) =>
+    !isOrderHeader(h) &&
+    /\b(role|character|part|department|function|credit|job|title|position)\b/i.test(h);
 
-  let nameCol = 0;
-  let roleCol = 1;
-  if (isRoleCol(h0) && isNameCol(h1)) {
-    nameCol = 1;
-    roleCol = 0;
-  } else if (isNameCol(h0) && isRoleCol(h1)) {
-    nameCol = 0;
-    roleCol = 1;
-  } else if (isNameCol(h1) && !isNameCol(h0)) {
-    nameCol = 1;
-    roleCol = 0;
+  let orderCol = normalized.findIndex(isOrderHeader);
+  let nameCol = normalized.findIndex((h, idx) => idx !== orderCol && isNameHeader(h));
+  let roleCol = normalized.findIndex((h, idx) => idx !== orderCol && idx !== nameCol && isRoleHeader(h));
+
+  // Sensible fallbacks for partially labeled tables (including 3-col Order | Name | Role tables)
+  if (nameCol < 0) {
+    nameCol = normalized.findIndex((_, idx) => idx !== orderCol && idx !== roleCol);
+    if (nameCol < 0) nameCol = 0;
+  }
+  if (roleCol < 0) {
+    roleCol = normalized.findIndex((_, idx) => idx !== orderCol && idx !== nameCol);
+    if (roleCol < 0) roleCol = nameCol === 0 ? 1 : 0;
   }
 
   let section = currentSection;
+  const headerBlob = normalized.join(' ');
   if (!section) {
-    if (/\b(actor|actress|character|cast)\b/i.test(`${h0} ${h1}`)) section = 'cast';
-    else if (/\b(department|crew|position|function)\b/i.test(`${h0} ${h1}`)) section = 'crew';
+    if (/\b(actor|actress|character|cast)\b/i.test(headerBlob)) section = 'cast';
+    else if (/\b(department|crew|position|function)\b/i.test(headerBlob)) section = 'crew';
   }
 
-  return { nameCol, roleCol, section: section || 'cast' };
+  return { orderCol, nameCol, roleCol, section: section || 'cast' };
 }
 
 function parseKeyValueLine(rawLine) {
@@ -441,6 +481,11 @@ export function parseCreditsMarkdown(markdownText, { filename = '' } = {}) {
       continue;
     }
 
+    // Ignore non-credit notes/summary sections cleanly
+    if (section === 'ignore') {
+      continue;
+    }
+
     // Markdown Table row
     const cells = parseTableCells(trimmed);
     if (cells) {
@@ -456,12 +501,17 @@ export function parseCreditsMarkdown(markdownText, { filename = '' } = {}) {
           expectingTableSeparator = true;
           continue;
         }
-        tableLayout = { nameCol: 0, roleCol: 1, section: section || 'cast' };
+        const firstIsNumericOrder = cells.length >= 3 && /^(?:\d+|—|-)$/.test(cells[0].trim());
+        tableLayout = firstIsNumericOrder
+          ? { orderCol: 0, nameCol: 1, roleCol: 2, section: section || 'cast' }
+          : { orderCol: -1, nameCol: 0, roleCol: 1, section: section || 'cast' };
       }
       if (isMarkdownTableSeparator(cells)) continue;
 
+      const rawOrderCell = tableLayout.orderCol >= 0 ? (cells[tableLayout.orderCol] || '').trim() : '';
+      const explicitBillingOrder = /^\d+$/.test(rawOrderCell) ? Number(rawOrderCell) : null;
       const rawNamesCell = cells[tableLayout.nameCol] || '';
-      const rawRoleCell = cells[tableLayout.roleCol] || '';
+      const rawRoleCell = stripEditorialAnnotations(cells[tableLayout.roleCol] || '');
       const rowNames = splitPeopleNames(rawNamesCell);
       const effectiveType = tableLayout.section === 'crew' || (section !== 'cast' && isLikelyCrewRole(rawRoleCell))
         ? 'crew'
@@ -477,9 +527,9 @@ export function parseCreditsMarkdown(markdownText, { filename = '' } = {}) {
             creditType: 'cast',
             role: 'actor',
             characterName: formatCharacterLabel(rawRoleCell),
-            rawRoleLabel: stripMarkdownInline(rawRoleCell),
+            rawRoleLabel: rawRoleCell,
             departmentHint: '',
-            billingOrder: castOrder++,
+            billingOrder: explicitBillingOrder ?? castOrder++,
             person: parsedPerson,
           });
         } else {
@@ -490,9 +540,9 @@ export function parseCreditsMarkdown(markdownText, { filename = '' } = {}) {
             creditType: 'crew',
             role: canon,
             characterName: null,
-            rawRoleLabel: stripMarkdownInline(rawRoleCell),
+            rawRoleLabel: rawRoleCell,
             departmentHint,
-            billingOrder: crewOrder++,
+            billingOrder: explicitBillingOrder ?? crewOrder++,
             person: parsedPerson,
           });
         }
@@ -675,12 +725,22 @@ export function evaluatePersonMatchCandidates(parsedPerson, rawCandidates = []) 
   return { status: 'new', match: null, reason: null, candidates: [] };
 }
 
-export function isBlankOrGenericCreditRole(role, creditType, characterName = '') {
+const NUMERIC_OR_DASH_RE = /^(?:\d+|—|–|-)+$/;
+
+function isGenericOrNumericRole(role) {
   const normRole = normalizeRole(role);
-  if (GENERIC_EMPTY_ROLES.has(normRole)) return true;
+  return GENERIC_EMPTY_ROLES.has(normRole) || NUMERIC_OR_DASH_RE.test(normRole);
+}
+
+function isGenericOrNumericCharacter(characterName) {
+  const normChar = normalizeRole(characterName);
+  return GENERIC_EMPTY_CHARACTERS.has(normChar) || NUMERIC_OR_DASH_RE.test(normChar);
+}
+
+export function isBlankOrGenericCreditRole(role, creditType, characterName = '') {
+  if (isGenericOrNumericRole(role)) return true;
   if (creditType === 'cast' && canonicalizeRole(role) === 'actor') {
-    const normChar = normalizeRole(characterName);
-    return GENERIC_EMPTY_CHARACTERS.has(normChar);
+    return isGenericOrNumericCharacter(characterName);
   }
   return false;
 }
@@ -722,13 +782,13 @@ export function planFilmCreditReconciliation(entry, personId, existingFilmCredit
   if (entry.creditType === 'cast') {
     // Zero-Duplicate Actor Guarantee: prefer existing 'actor' credit, then any blank-role credit
     const actorCredit = personCredits.find((c) => canonicalizeRole(c.role) === 'actor');
-    const blankRoleCredit = personCredits.find((c) => GENERIC_EMPTY_ROLES.has(normalizeRole(c.role)));
+    const blankRoleCredit = personCredits.find((c) => isGenericOrNumericRole(c.role));
     const target = actorCredit || blankRoleCredit;
 
     if (target) {
       const curChar = String(target.character_name || '').trim();
-      const curRoleBlank = GENERIC_EMPTY_ROLES.has(normalizeRole(target.role));
-      const curCharBlank = GENERIC_EMPTY_CHARACTERS.has(normalizeRole(curChar));
+      const curRoleBlank = isGenericOrNumericRole(target.role);
+      const curCharBlank = isGenericOrNumericCharacter(curChar);
 
       if (!targetChar && !curRoleBlank) {
         return {
@@ -797,8 +857,8 @@ export function planFilmCreditReconciliation(entry, personId, existingFilmCredit
     };
   }
 
-  // Existing credit on film has blank / missing / generic role ("", null, "crew", "staff")
-  const blankCrew = personCredits.find((c) => GENERIC_EMPTY_ROLES.has(normalizeRole(c.role)));
+  // Existing credit on film has blank / missing / generic / numeric role ("", null, "crew", "15")
+  const blankCrew = personCredits.find((c) => isGenericOrNumericRole(c.role));
   if (blankCrew) {
     return {
       syncAction: 'update_credit',
