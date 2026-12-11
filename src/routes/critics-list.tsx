@@ -1,6 +1,13 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadCriticsDirectory } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/CriticsList';
+
+export async function loader() {
+  const payload = await loadCriticsDirectory();
+  return data(payload, { headers: { 'Cache-Control': CACHE_OK } });
+}
 
 export function meta() {
   const title = 'African Film & Theatre Critics | MuviDB';

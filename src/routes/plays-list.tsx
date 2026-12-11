@@ -1,6 +1,13 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadPlaysDirectory } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/PlaysList';
+
+export async function loader() {
+  const payload = await loadPlaysDirectory();
+  return data(payload, { headers: { 'Cache-Control': CACHE_OK } });
+}
 
 export function meta() {
   const title = 'Nigerian Stage Plays & Theatre | MuviDB';

@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLoaderData } from 'react-router';
 import { Icon } from '@iconify/react';
 import { fetchCritics, formatScaleRating, getCriticCoverageLabel, getReviewTarget } from '../lib/critics';
 import SEO from '../components/SEO';
@@ -30,14 +30,21 @@ function getScoreBadge(avgRating, avgScale = 10) {
 }
 
 export default function CriticsList() {
-  const [critics, setCritics] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded && (loaderData.critics?.length ?? 0) > 0;
+  const [critics, setCritics] = useState(loaderData?.critics ?? []);
+  const [loading, setLoading] = useState(!seeded);
+  const skipInitialFetch = useRef(seeded);
   const [search, setSearch] = useState('');
   const [coverageFilter, setCoverageFilter] = useState('all'); // 'all' | 'film' | 'theatre'
   const [selectedPublication, setSelectedPublication] = useState('all');
   const [sortBy, setSortBy] = useState('reviews-desc');
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
     async function load() {
       const data = await fetchCritics();
       setCritics(data);

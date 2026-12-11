@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useParams, Link } from 'react-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useLoaderData, Link } from 'react-router';
 import { Icon } from '@iconify/react';
 import { fetchCriticBySlug, getCriticCoverageLabel, getReviewTarget } from '../lib/critics';
 import SEO from '../components/SEO';
@@ -61,8 +61,17 @@ function normalizeRating(rawRating) {
 
 export default function CriticDetail() {
   const { slug } = useParams();
-  const [critic, setCritic] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seededCritic =
+    loaderData?.critic &&
+    (String(loaderData.critic.slug) === String(slug) || String(loaderData.critic.id) === String(slug))
+      ? loaderData.critic
+      : null;
+  const seeded = Boolean(seededCritic && loaderData?.seeded);
+
+  const [critic, setCritic] = useState(seededCritic);
+  const [loading, setLoading] = useState(!seeded);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
   const [viewMode, setViewMode] = useState('list'); // 'list' (Metacritic editorial) | 'grid'
   const [sentimentFilter, setSentimentFilter] = useState('all'); // 'all' | 'positive' | 'mixed' | 'negative'
   const [mediaFilter, setMediaFilter] = useState('all'); // 'all' | 'film' | 'play'
@@ -75,6 +84,14 @@ export default function CriticDetail() {
   const PAGE_SIZE = 12;
 
   useEffect(() => {
+    if (seededCritic) {
+      setCritic(seededCritic);
+      setLoading(false);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     async function load() {
       if (!slug) return;
       setLoading(true);

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLoaderData } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { useAuth } from '../../context/AuthContext';
 import { authHeaders } from '../../lib/apiAuth';
@@ -9,8 +9,11 @@ const DEPARTMENTS = ['all', 'Acting', 'Directing', 'Writing', 'Producing', 'Came
 
 export default function TalentsDirectory() {
   const { isAuthenticated } = useAuth();
-  const [talents, setTalents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded;
+  const [talents, setTalents] = useState(loaderData?.talents ?? []);
+  const [loading, setLoading] = useState(!seeded);
+  const skipInitialFetch = useRef(seeded);
   const [q, setQ] = useState('');
   const [department, setDepartment] = useState('all');
   const [location, setLocation] = useState('');
@@ -34,6 +37,11 @@ export default function TalentsDirectory() {
   }
 
   useEffect(() => {
+    if (skipInitialFetch.current && !isAuthenticated) {
+      skipInitialFetch.current = false;
+      return;
+    }
+    skipInitialFetch.current = false;
     loadTalents();
   }, [department, isAuthenticated]);
 

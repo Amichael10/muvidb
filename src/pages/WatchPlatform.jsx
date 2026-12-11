@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, Link, Navigate, useLoaderData } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { supabase } from '../lib/supabase';
 import FilmCard from '../components/film/FilmCard';
@@ -12,13 +12,16 @@ import { collapseSeriesFilms } from '../utils/series';
 export default function WatchPlatform() {
   const { platform: platformId } = useParams();
   const platform = getPlatform(platformId);
+  const loaderData = useLoaderData();
+  const seeded = Boolean(loaderData?.seeded && (loaderData.films?.length ?? 0) > 0);
   // YouTube thumbnails are 16:9, so those cards use the richer landscape layout
   // shared with the homepage feed. Cinema/streaming posters stay portrait.
   const isYoutube = platformId === 'youtube';
 
-  const [films, setFilms] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [films, setFilms] = useState(seeded ? (loaderData.films ?? []) : []);
+  const [totalCount, setTotalCount] = useState(seeded ? (loaderData.totalCount ?? 0) : 0);
+  const [loading, setLoading] = useState(!seeded);
+  const hydratedPlatformRef = useRef(seeded ? platformId : null);
   const [selectedGenre, setSelectedGenre] = useState('');
   const [yearMin, setYearMin] = useState(0);
   const [newThisMonth, setNewThisMonth] = useState(false);
@@ -26,6 +29,10 @@ export default function WatchPlatform() {
   useEffect(() => {
     if (!platform) return;
     document.title = `Where to Watch Nollywood on ${platform.name} | MuviDB`;
+    if (hydratedPlatformRef.current === platformId && seeded) {
+      hydratedPlatformRef.current = null;
+      return;
+    }
     fetchFilms();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [platformId]);

@@ -206,7 +206,6 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           { url: '/plays', priority: '0.8', changefreq: 'daily' },
           { url: '/awards', priority: '0.8', changefreq: 'weekly' },
           // Streaming platforms
-          { url: '/watch', priority: '0.8', changefreq: 'daily' },
           { url: '/watch/netflix', priority: '0.7', changefreq: 'daily' },
           { url: '/watch/prime_video', priority: '0.7', changefreq: 'daily' },
           { url: '/watch/youtube', priority: '0.7', changefreq: 'daily' },
@@ -225,15 +224,11 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           { url: '/brand', priority: '0.6', changefreq: 'monthly' },
           // Marketplace & Casting
           { url: '/marketplace', priority: '0.8', changefreq: 'daily' },
-          { url: '/marketplace/opportunities', priority: '0.8', changefreq: 'daily' },
           { url: '/marketplace/equipment', priority: '0.8', changefreq: 'daily' },
           { url: '/talents', priority: '0.8', changefreq: 'daily' },
           { url: '/casting-calls', priority: '0.8', changefreq: 'daily' },
-          // Submissions & user actions
+          // Submissions & classification
           { url: '/submit', priority: '0.7', changefreq: 'weekly' },
-          { url: '/submit/film', priority: '0.6', changefreq: 'weekly' },
-          { url: '/submit/person', priority: '0.6', changefreq: 'weekly' },
-          { url: '/submit/company', priority: '0.6', changefreq: 'weekly' },
           { url: '/classification', priority: '0.7', changefreq: 'monthly' },
           // Careers
           { url: '/careers', priority: '0.7', changefreq: 'weekly' },
@@ -641,6 +636,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
               .from('films')
               .select('id, title, slug, poster_url, updated_at, created_at')
               .eq('content_type', 'series')
+              .eq('is_published', true)
               .order('updated_at', { ascending: false, nullsFirst: false })
               .range(fromOffset, fromOffset + BATCH_SIZE - 1);
           });

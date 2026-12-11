@@ -1,6 +1,19 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadPublicEquipment } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/marketplace/EquipmentDirectory';
+
+export async function loader({ request }: { request: Request }) {
+  const url = new URL(request.url);
+  const payload = await loadPublicEquipment({
+    category: url.searchParams.get('category') || '',
+    city: url.searchParams.get('city') || '',
+    q: url.searchParams.get('q') || '',
+    limit: 24,
+  });
+  return data(payload, { headers: { 'Cache-Control': CACHE_OK } });
+}
 
 export function meta() {
   const title = 'Film Equipment Rentals in Nigeria | MuviDB Marketplace';

@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { useParams, useLoaderData, Link } from 'react-router';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { fetchPlayBySlug, getPlayDateLabel, formatPlayBoxOffice } from '../lib/plays';
@@ -16,9 +16,18 @@ import MobilePlayDetailView from '../components/plays/mobile/MobilePlayDetailVie
 export default function PlayDetail() {
   const { slug } = useParams();
   const { user } = useAuth();
+  const loaderData = useLoaderData();
+  const seededPlay =
+    loaderData?.play &&
+    (String(loaderData.play.slug) === String(slug) || String(loaderData.play.id) === String(slug))
+      ? loaderData.play
+      : null;
+  const seeded = Boolean(seededPlay && loaderData?.seeded);
+
   const isAdmin = user?.role === 'admin' || user?.role === 'admin_limited';
-  const [play, setPlay] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [play, setPlay] = useState(seededPlay);
+  const [loading, setLoading] = useState(!seeded);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
   const [showBoxOfficeModal, setShowBoxOfficeModal] = useState(false);
   const [showPlayEdit, setShowPlayEdit] = useState(false);
   const [showAdminBoxOffice, setShowAdminBoxOffice] = useState(false);
@@ -31,9 +40,17 @@ export default function PlayDetail() {
   }, [slug]);
 
   useEffect(() => {
+    if (seededPlay) {
+      setPlay(seededPlay);
+      setLoading(false);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     setLoading(true);
     loadPlay().finally(() => setLoading(false));
-  }, [loadPlay]);
+  }, [loadPlay, slug]);
 
   const rawCredits = play?.credits || [];
   const playDateLabel = play ? getPlayDateLabel(play, '') : '';

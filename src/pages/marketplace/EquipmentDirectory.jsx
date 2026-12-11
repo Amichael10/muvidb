@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLoaderData, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
@@ -22,9 +22,12 @@ const CATEGORIES = [
 
 export default function EquipmentDirectory() {
   const { user } = useAuth();
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [equipment, setEquipment] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [equipment, setEquipment] = useState(loaderData?.equipment ?? []);
+  const [loading, setLoading] = useState(!seeded);
+  const skipInitialFetch = useRef(seeded);
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('all');
   const [city, setCity] = useState('');
@@ -76,6 +79,10 @@ export default function EquipmentDirectory() {
   }
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
     loadEquipment();
   }, [category]);
 

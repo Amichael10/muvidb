@@ -1,6 +1,7 @@
 User-agent: Googlebot
 Allow: /
 Allow: /search?q=
+Allow: /api/media
 Disallow: /search
 Disallow: /search/
 Disallow: /admin
@@ -15,11 +16,13 @@ Disallow: /watchlist
 
 User-agent: Googlebot-Image
 Allow: /
+Allow: /api/media
 Disallow: /admin/
 Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Allow: /api/media
 Disallow: /search
 Disallow: /search/
 Disallow: /admin
@@ -34,6 +37,7 @@ Disallow: /watchlist
 
 User-agent: *
 Allow: /
+Allow: /api/media
 Disallow: /search
 Disallow: /search/
 Disallow: /admin

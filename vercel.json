@@ -139,6 +139,11 @@
       "source": "/docs/:path*",
       "destination": "https://docs.muvidb.com/:path*",
       "permanent": true
+    },
+    {
+      "source": "/watch",
+      "destination": "/browse",
+      "permanent": true
     }
   ],
   "rewrites": [

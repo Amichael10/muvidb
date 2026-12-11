@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLoaderData, useParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
@@ -8,8 +8,17 @@ import { useAuth } from '../../context/AuthContext';
 export default function EquipmentDetail() {
   const { slug } = useParams();
   const { user } = useAuth();
-  const [item, setItem] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seededItem =
+    loaderData?.equipment &&
+    (String(loaderData.equipment.slug) === String(slug) || String(loaderData.equipment.id) === String(slug))
+      ? loaderData.equipment
+      : null;
+  const seeded = Boolean(seededItem && loaderData?.seeded);
+
+  const [item, setItem] = useState(seededItem);
+  const [loading, setLoading] = useState(!seeded);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
   const [activePhoto, setActivePhoto] = useState(0);
 
   const [submitting, setSubmitting] = useState(false);
@@ -39,6 +48,14 @@ export default function EquipmentDetail() {
   }
 
   useEffect(() => {
+    if (seededItem) {
+      setItem(seededItem);
+      setLoading(false);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     loadDetail();
   }, [slug]);
 

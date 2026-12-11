@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useNavigate, useLoaderData, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { formatViewCount, resolveChannelId, fetchRecentVideosFromChannel } from '../utils/youtube';
 import { Icon } from '@iconify/react';
@@ -173,15 +173,23 @@ function isRegularMovie(video) {
 export default function ChannelDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  
-  const [channel, setChannel] = useState(null);
+  const loaderData = useLoaderData();
+  const seededChannel =
+    loaderData?.channel &&
+    (String(loaderData.channel.slug) === String(slug) || String(loaderData.channel.id) === String(slug))
+      ? loaderData.channel
+      : null;
+  const seeded = Boolean(seededChannel && loaderData?.seeded);
+
+  const [channel, setChannel] = useState(seededChannel);
   const [ytStats, setYtStats] = useState(null);
-  const [allVideos, setAllVideos] = useState([]);
+  const [allVideos, setAllVideos] = useState(seeded ? (loaderData.videos ?? []) : []);
   
-  const [owner, setOwner] = useState(null);
-  const [relatedChannels, setRelatedChannels] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [owner, setOwner] = useState(seeded ? (loaderData.owner ?? null) : null);
+  const [relatedChannels, setRelatedChannels] = useState(seeded ? (loaderData.relatedChannels ?? []) : []);
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState(null);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
 
   // Filter & Pagination States
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'premieres', 'popular', 'latest'
@@ -189,6 +197,18 @@ export default function ChannelDetail() {
   const [visibleCount, setVisibleCount] = useState(18);
 
   useEffect(() => {
+    if (seededChannel) {
+      setChannel(seededChannel);
+      setAllVideos(loaderData.videos ?? []);
+      setOwner(loaderData.owner ?? null);
+      setRelatedChannels(loaderData.relatedChannels ?? []);
+      setLoading(false);
+      setError(null);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     fetchChannelData();
   }, [slug]);
 

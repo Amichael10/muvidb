@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate, Link } from 'react-router';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useNavigate, useLoaderData, Link } from 'react-router';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { Icon } from '@iconify/react';
@@ -37,19 +37,37 @@ export default function CompanyDetail() {
   const slug = slugParam || id;
   const navigate = useNavigate();
   const { user } = useAuth();
+  const loaderData = useLoaderData();
+  const seededComp =
+    loaderData?.company &&
+    (String(loaderData.company.slug) === String(slug) || String(loaderData.company.id) === String(slug))
+      ? loaderData.company
+      : null;
+  const seeded = Boolean(seededComp && loaderData?.seeded);
 
-  const [company, setCompany] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [company, setCompany] = useState(seededComp);
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isBioExpanded, setIsBioExpanded] = useState(false);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
 
   // Primary view section: 'films' | 'talents' | 'collaborators' | 'about'
-  const [primarySection, setPrimarySection] = useState('films');
+  const [primarySection, setPrimarySection] = useState(() => {
+    if (seededComp && (seededComp.company_type === 'academy' || seededComp.company_type === 'talent_agency' || seededComp.company_type === 'guild')) {
+      return 'talents';
+    }
+    return 'films';
+  });
 
   // View mode: 'ledger' (financial/commercial table) vs 'grid' (poster cards)
   const [viewMode, setViewMode] = useState('ledger');
-  const [activeTab, setActiveTab] = useState('all'); // 'all', 'box_office', 'youtube', 'production', 'distribution', 'top'
+  const [activeTab, setActiveTab] = useState(() => {
+    if (seededComp && (seededComp.filmsWithRole || []).length === 0 && (seededComp.stagePlays || []).length > 0) {
+      return 'theatre';
+    }
+    return 'all';
+  }); // 'all', 'box_office', 'youtube', 'production', 'distribution', 'top'
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('box_office'); // 'box_office', 'views', 'year-desc', 'rating-desc', 'title'
   const [visibleCount, setVisibleCount] = useState(48);
@@ -64,6 +82,15 @@ export default function CompanyDetail() {
   const [visibleCollabCount, setVisibleCollabCount] = useState(18);
 
   useEffect(() => {
+    if (seededComp) {
+      setCompany(seededComp);
+      setLoading(false);
+      setError(null);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     fetchCompany();
   }, [slug]);
 

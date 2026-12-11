@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useParams, useNavigate, useLoaderData, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Icon } from '@iconify/react'
@@ -197,17 +197,34 @@ const getFilmSub = (film) => {
 const CinemaDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const [cinema, setCinema] = useState(null)
-  const [showtimes, setShowtimes] = useState([])
-  const [nearbyCinemas, setNearbyCinemas] = useState([])
-  const [loading, setLoading] = useState(true)
+  const loaderData = useLoaderData()
+  const seededCinema = loaderData?.cinema && String(loaderData.cinema.id) === String(id) ? loaderData.cinema : null
+  const seeded = Boolean(seededCinema && loaderData?.seeded)
+
+  const [cinema, setCinema] = useState(seededCinema)
+  const [showtimes, setShowtimes] = useState(seeded ? (loaderData.showtimes ?? []) : [])
+  const [nearbyCinemas, setNearbyCinemas] = useState(seeded ? (loaderData.nearbyCinemas ?? []) : [])
+  const [loading, setLoading] = useState(!seeded)
   const [error, setError] = useState(null)
   const [currentTime, setCurrentTime] = useState(() => new Date())
-  const [selectedDate, setSelectedDate] = useState(() => getZonedClock().date)
+  const [selectedDate, setSelectedDate] = useState(() => (seeded && loaderData?.selectedDate) || getZonedClock().date)
+  const hydratedIdRef = useRef(seeded ? id : null)
 
   useEffect(() => {
-    fetchCinema()
-    fetchShowtimes()
+    if (seededCinema) {
+      setCinema(seededCinema)
+      setShowtimes(loaderData.showtimes ?? [])
+      setNearbyCinemas(loaderData.nearbyCinemas ?? [])
+      if (loaderData?.selectedDate) setSelectedDate(loaderData.selectedDate)
+      setLoading(false)
+      setError(null)
+    }
+    if (hydratedIdRef.current === id && seeded) {
+      hydratedIdRef.current = null
+    } else {
+      fetchCinema()
+      fetchShowtimes()
+    }
 
     const clockRefresh = window.setInterval(() => {
       setCurrentTime(new Date())
@@ -217,7 +234,7 @@ const CinemaDetail = () => {
   }, [id])
 
   useEffect(() => {
-    if (cinema) {
+    if (cinema && nearbyCinemas.length === 0) {
       fetchNearbyCinemas(cinema.city, cinema.id)
     }
   }, [cinema])

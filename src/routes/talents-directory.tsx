@@ -1,6 +1,13 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadPublicTalents } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/marketplace/TalentsDirectory';
+
+export async function loader() {
+  const payload = await loadPublicTalents();
+  return data(payload, { headers: { 'Cache-Control': CACHE_OK } });
+}
 
 export function meta() {
   const title = 'Verified Nollywood Actors, Crew & Talents | MuviDB';

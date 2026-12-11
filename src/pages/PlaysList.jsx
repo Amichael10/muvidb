@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { Link, useLoaderData } from 'react-router';
 import ViewAllLink from '../components/ui/ViewAllLink';
 import { Icon } from '@iconify/react';
 import { fetchPlays, getPlayDateLabel } from '../lib/plays';
@@ -10,13 +10,20 @@ import DesktopPlayCard from '../components/plays/desktop/DesktopPlayCard';
 import PageHeader from '../components/ui/PageHeader';
 
 export default function PlaysList() {
-  const [plays, setPlays] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded && (loaderData.plays?.length ?? 0) > 0;
+  const [plays, setPlays] = useState(loaderData?.plays ?? []);
+  const [loading, setLoading] = useState(!seeded);
+  const skipInitialFetch = useRef(seeded);
   const [activeTab, setActiveTab] = useState('all');
   const [selectedCity, setSelectedCity] = useState('all');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
     async function load() {
       const data = await fetchPlays();
       setPlays(data);

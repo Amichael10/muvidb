@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, Link, useSearchParams, useLoaderData } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { Icon } from '@iconify/react';
 import ImageWithFallback from '../components/ui/ImageWithFallback';
@@ -62,15 +62,27 @@ function StarDisplay({ score, scale = 5, maxStars = 5 }) {
 export default function FilmReviews() {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') || 'all_audience';
+  const loaderData = useLoaderData();
+  const seededFilm =
+    loaderData?.film &&
+    (String(loaderData.film.slug) === String(slug) || String(loaderData.film.id) === String(slug))
+      ? loaderData.film
+      : null;
+  const seeded = Boolean(seededFilm && loaderData?.seeded);
+  const initialTab =
+    searchParams.get('tab') ||
+    (seeded && (loaderData.audienceList?.length ?? 0) === 0 && (loaderData.criticsList?.length ?? 0) > 0
+      ? 'all_critics'
+      : 'all_audience');
   const [activeTab, setActiveTab] = useState(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [film, setFilm] = useState(null);
-  const [criticsList, setCriticsList] = useState([]);
-  const [audienceList, setAudienceList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [film, setFilm] = useState(seededFilm);
+  const [criticsList, setCriticsList] = useState(seeded ? (loaderData.criticsList ?? []) : []);
+  const [audienceList, setAudienceList] = useState(seeded ? (loaderData.audienceList ?? []) : []);
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState(null);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
 
   const { user } = useAuth();
 
@@ -97,6 +109,17 @@ export default function FilmReviews() {
   // Fetch Film and all Reviews (Critics + Audience)
   useEffect(() => {
     if (!slug) return;
+    if (seededFilm) {
+      setFilm(seededFilm);
+      setCriticsList(loaderData.criticsList ?? []);
+      setAudienceList(loaderData.audienceList ?? []);
+      setLoading(false);
+      setError(null);
+    }
+    if (hydratedSlugRef.current === slug && seeded) {
+      hydratedSlugRef.current = null;
+      return;
+    }
     let isMounted = true;
 
     async function loadData() {

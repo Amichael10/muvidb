@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLoaderData, useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { motion, AnimatePresence } from 'motion/react';
 import toast from 'react-hot-toast';
@@ -17,8 +17,17 @@ export default function OpportunityDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [opportunity, setOpportunity] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seededOpp =
+    loaderData?.opportunity &&
+    (String(loaderData.opportunity.slug) === String(slug) || String(loaderData.opportunity.id) === String(slug))
+      ? loaderData.opportunity
+      : null;
+  const seeded = Boolean(seededOpp && loaderData?.seeded);
+
+  const [opportunity, setOpportunity] = useState(seededOpp);
+  const [loading, setLoading] = useState(!seeded);
+  const hydratedSlugRef = useRef(seeded ? slug : null);
   const [ownerBusy, setOwnerBusy] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [expandedMonologues, setExpandedMonologues] = useState({});
@@ -46,16 +55,25 @@ export default function OpportunityDetail() {
   });
 
   useEffect(() => {
+    if (seededOpp) {
+      setOpportunity(seededOpp);
+      setLoading(false);
+    }
+    if (hydratedSlugRef.current === slug && seeded && !user) {
+      hydratedSlugRef.current = null;
+      return;
+    }
+    hydratedSlugRef.current = null;
     let cancelled = false;
     async function load() {
-      setLoading(true);
+      if (!seededOpp) setLoading(true);
       try {
         const headers = user ? await authHeaders() : {};
         const res = await fetch(`/api/marketplace?resource=opportunity&slug=${encodeURIComponent(slug || '')}`, { headers });
         const data = await res.json();
         if (!cancelled) setOpportunity(data.opportunity || null);
       } catch {
-        if (!cancelled) setOpportunity(null);
+        if (!cancelled && !seededOpp) setOpportunity(null);
       } finally {
         if (!cancelled) setLoading(false);
       }

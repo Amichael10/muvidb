@@ -1,6 +1,23 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadPublicEquipment, loadPublicOpportunities } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/marketplace/MarketplaceHome';
+
+export async function loader() {
+  const [oppsRes, equipRes] = await Promise.all([
+    loadPublicOpportunities({ limit: 6 }),
+    loadPublicEquipment({ limit: 6 }),
+  ]);
+  return data(
+    {
+      opportunities: oppsRes.opportunities,
+      equipment: equipRes.equipment,
+      seeded: oppsRes.seeded || equipRes.seeded,
+    },
+    { headers: { 'Cache-Control': CACHE_OK } },
+  );
+}
 
 export function meta() {
   const title = 'MuviDB Marketplace | Nollywood Casting Calls, Talent & Film Gear';

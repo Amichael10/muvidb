@@ -1,6 +1,20 @@
+import { data } from 'react-router';
 import { CACHE_OK } from '../lib/seo';
+import { loadPublicOpportunities } from '../lib/ssrLoaders.server';
 
 export { default } from '../pages/marketplace/OpportunitiesDirectory';
+
+export async function loader({ request }: { request: Request }) {
+  const url = new URL(request.url);
+  const payload = await loadPublicOpportunities({
+    discipline: url.searchParams.get('discipline') || '',
+    city: url.searchParams.get('city') || '',
+    q: url.searchParams.get('q') || '',
+    paidOnly: url.searchParams.get('paid_only') === '1',
+    limit: 24,
+  });
+  return data(payload, { headers: { 'Cache-Control': CACHE_OK } });
+}
 
 export function meta() {
   const title = 'Nollywood Casting Calls & Auditions | MuviDB';

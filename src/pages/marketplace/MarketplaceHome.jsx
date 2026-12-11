@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLoaderData } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import PageHeader from '../../components/ui/PageHeader';
 import { getOpportunityPoster } from '../../lib/opportunityImage';
 
 export default function MarketplaceHome() {
-  const [opportunities, setOpportunities] = useState([]);
-  const [equipment, setEquipment] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded;
+  const [opportunities, setOpportunities] = useState(loaderData?.opportunities ?? []);
+  const [equipment, setEquipment] = useState(loaderData?.equipment ?? []);
+  const [loading, setLoading] = useState(!seeded);
 
   useEffect(() => {
+    if (seeded) return;
     let cancelled = false;
     async function load() {
       try {
@@ -31,7 +34,7 @@ export default function MarketplaceHome() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [seeded]);
 
   return (
     <div className="min-h-screen bg-bg text-text-primary pb-20 overflow-x-clip">

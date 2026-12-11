@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLoaderData, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
@@ -46,9 +46,12 @@ function getCategoryMeta(cat) {
 
 export default function OpportunitiesDirectory() {
   const { user } = useAuth();
+  const loaderData = useLoaderData();
+  const seeded = !!loaderData?.seeded;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [opportunities, setOpportunities] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [opportunities, setOpportunities] = useState(loaderData?.opportunities ?? []);
+  const [loading, setLoading] = useState(!seeded);
+  const skipInitialFetch = useRef(seeded);
 
   const [q, setQ] = useState('');
   const [discipline, setDiscipline] = useState('all');
@@ -121,6 +124,10 @@ export default function OpportunitiesDirectory() {
   }
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
     loadOpportunities();
   }, [discipline, paidOnly]);
 

@@ -4,6 +4,39 @@ import { CACHE_OK } from '../lib/seo';
 
 export { default } from '../pages/BoxOffice';
 
+export function meta() {
+  const title = 'Nollywood Box Office & YouTube Earnings | MuviDB';
+  const description =
+    'Official Nigerian cinema box office grosses, ₦1 Billion Club rankings, stage play box office, and estimated Nollywood YouTube film earnings on MuviDB.';
+  const canonical = 'https://muvidb.com/box-office';
+  const image = 'https://muvidb.com/images/MuviDB%20Brand/og-image.png';
+  return [
+    { title },
+    { name: 'description', content: description },
+    { name: 'robots', content: 'index, follow' },
+    { tagName: 'link', rel: 'canonical', href: canonical },
+    { property: 'og:title', content: title },
+    { property: 'og:description', content: description },
+    { property: 'og:url', content: canonical },
+    { property: 'og:image', content: image },
+    { name: 'twitter:card', content: 'summary_large_image' },
+    { name: 'twitter:image', content: image },
+    {
+      'script:ld+json': {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: title,
+        url: canonical,
+        description,
+      },
+    },
+  ];
+}
+
+export function headers({ loaderHeaders }: { loaderHeaders: Headers }) {
+  return { 'Cache-Control': loaderHeaders.get('Cache-Control') ?? CACHE_OK };
+}
+
 export async function loader() {
   try {
     const [filmsRes, playsRes, youtubeRes] = await Promise.all([
