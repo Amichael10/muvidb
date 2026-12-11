@@ -11,16 +11,22 @@ const WINDOW_MS = 5 * 60 * 1000;
 const HIT_THRESHOLD = Number(process.env.SCRAPE_ALERT_THRESHOLD || 50);
 const COOLDOWN_MS = Number(process.env.SCRAPE_ALERT_COOLDOWN_MS || 30 * 60 * 1000);
 
-const GOOD_BOT_RE = /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot/i;
+const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
+
+export function isTrustedSearchBot(ua: string): boolean {
+  if (!ua) return false;
+  return GOOD_BOT_RE.test(ua);
+}
 
 /**
  * Malicious, unauthorized, or aggressive AI dataset scrapers blocked across all IPs.
- * Includes malformed rotating-proxy bot signatures (e.g. `...Safari/537.36; c`).
+ * Includes CrolBot (cloro.dev) and malformed rotating-proxy bot signatures (e.g. `...Safari/537.36; c`).
  */
-export const BLOCKED_BOT_RE = /sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|cohere-ai|youbot|Safari\/537\.36;\s*c\s*$/i;
+export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|cohere-ai|youbot|gptbot|claudebot|claude-web|anthropic-ai|google-extended|ccbot|petalbot|amazonbot|Safari\/537\.36;\s*c\s*$/i;
 
 export function isBlockedUserAgent(ua: string): boolean {
   if (!ua) return false;
+  if (isTrustedSearchBot(ua)) return false;
   return BLOCKED_BOT_RE.test(ua);
 }
 
@@ -68,6 +74,10 @@ export function trackPageHit(req: any, path: string, kind: HitKind = 'page'): vo
 export async function rejectIfBlocked(req: any): Promise<boolean> {
   try {
     const ua = String(readHeader(req?.headers, 'user-agent') || '');
+    // Search-engine crawlers (e.g. Googlebot) must never receive decoy or blocked responses.
+    if (isTrustedSearchBot(ua)) {
+      return false;
+    }
     if (isBlockedUserAgent(ua)) {
       return true;
     }

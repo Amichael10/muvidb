@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './_lib/supabase.js';
-import { trackSeoHit } from './_lib/scrape_guard.js';
+import { rejectIfBlocked, trackSeoHit } from './_lib/scrape_guard.js';
+import { applyDecoyResponseHeaders, renderDecoySitemapXml } from './_lib/ai_decoy.js';
 
 const WATCH_NAMES: Record<string, string> = {
   netflix: 'Netflix',
@@ -65,6 +66,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (type === 'sitemap') {
+      if (await rejectIfBlocked(req)) {
+        applyDecoyResponseHeaders(res, 'text/xml; charset=utf-8');
+        res.setHeader('X-MuviDB-SEO', 'decoy');
+        return res.status(200).send(renderDecoySitemapXml(baseUrl, 1000));
+      }
       const target = String(slug || 'index').replace(/\.xml$/, '').toLowerCase();
       trackSeoHit(req, 'sitemap', target);
 

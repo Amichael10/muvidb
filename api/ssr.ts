@@ -85,15 +85,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const pathname = pathnameFromReq(req);
 
-    // Soft IP block + scrape tracking (dynamic import — never crash SSR shell).
+    // Serve synthetic 1,000-person decoy HTML to blocked AI scrapers / blocked IPs
+    // while explicitly sparing Googlebot and other verified search engines inside rejectIfBlocked.
     try {
       const { rejectIfBlocked, trackPageHit } = await import('./_lib/scrape_guard.js');
       if (await rejectIfBlocked(req)) {
-        res.status(403);
-        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('X-MuviDB-SSR', 'blocked');
-        res.end('Forbidden');
+        const { getDecoyPageTitleAndHtml, applyDecoyResponseHeaders } = await import('./_lib/ai_decoy.js');
+        const proto = headerString(req.headers['x-forwarded-proto']) || 'https';
+        const host =
+          headerString(req.headers['x-forwarded-host']) ||
+          headerString(req.headers.host) ||
+          'muvidb.com';
+        const { html } = getDecoyPageTitleAndHtml(pathname, `${proto}://${host}`);
+        res.status(200);
+        applyDecoyResponseHeaders(res, 'text/html; charset=utf-8');
+        res.setHeader('X-MuviDB-SSR', 'decoy');
+        res.end(html);
         return;
       }
       if (
