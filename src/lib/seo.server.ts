@@ -369,38 +369,38 @@ export async function companySeo(slug: string, base: string) {
   const s = String(slug || '').toLowerCase();
   let compData: any = null;
 
-  if (s.includes('del-york') || s.includes('academy')) {
-    compData = {
-      name: 'Del-York Creative Academy',
-      slug: 'del-york-creative-academy',
-      description: "Africa's premier film, animation, VFX, and media capacity-building institution in partnership with Warner Bros. Discovery.",
-      logo_url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=400&q=80',
-    };
-  } else if (s.includes('temple')) {
-    compData = {
-      name: 'The Temple Company',
-      slug: 'the-temple-company',
-      description: 'Leading creative agency and talent management firm representing top-tier African actors, directors, screenwriters, and musical artists.',
-      logo_url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=400&q=80',
-    };
-  } else if (s.includes('roverman')) {
-    compData = {
-      name: 'Roverman Productions',
-      slug: 'roverman-productions',
-      description: "Ghana's foremost theatrical production company founded by renowned playwright James Ebo Whyte (Uncle Ebo Whyte).",
-      logo_url: 'https://korba-website-assets.s3.eu-west-1.amazonaws.com/projects/roverman/roverman_logo.png',
-    };
+  try {
+    const { data } = await Promise.race([
+      supabaseServer.from('companies').select('*').eq(keyFor(slug), slug).maybeSingle(),
+      new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000)),
+    ]);
+    compData = data;
+  } catch {
+    compData = null;
   }
 
   if (!compData) {
-    try {
-      const { data } = await Promise.race([
-        supabaseServer.from('companies').select('*').eq(keyFor(slug), slug).maybeSingle(),
-        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500)),
-      ]);
-      compData = data;
-    } catch {
-      compData = null;
+    if (s.includes('del-york')) {
+      compData = {
+        name: 'Del-York Creative Academy',
+        slug: 'del-york-creative-academy',
+        description: "Africa's premier film, animation, VFX, and media capacity-building institution in partnership with Warner Bros. Discovery.",
+        logo_url: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=400&q=80',
+      };
+    } else if (s.includes('temple')) {
+      compData = {
+        name: 'The Temple Company',
+        slug: 'the-temple-company',
+        description: 'Leading creative agency and talent management firm representing top-tier African actors, directors, screenwriters, and musical artists.',
+        logo_url: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=400&q=80',
+      };
+    } else if (s.includes('roverman')) {
+      compData = {
+        name: 'Roverman Productions',
+        slug: 'roverman-productions',
+        description: "Ghana's foremost theatrical production company founded by renowned playwright James Ebo Whyte (Uncle Ebo Whyte).",
+        logo_url: 'https://korba-website-assets.s3.eu-west-1.amazonaws.com/projects/roverman/roverman_logo.png',
+      };
     }
   }
 
