@@ -3,22 +3,22 @@ name: Lumi Data Sync
 on:
   schedule:
     # 6:00 AM WAT (UTC+1) = 5:00 AM UTC (Cinemas - Daily)
-    - cron: '0 5 * * *'
+    - cron: '17 5 * * *'
     # YouTube Sync: 3 times a day (every 8 hours)
-    - cron: '0 */8 * * *'
+    - cron: '13 */8 * * *'
     # Back-mine sweep: drains the pre-bait-filter backlog, then no-ops.
     - cron: '30 */4 * * *'
     # 10:00 AM WAT (UTC+1) = 9:00 AM UTC (TMDB/Kava - Daily)
-    - cron: '0 9 * * *'
+    - cron: '23 9 * * *'
     # AI Maintenance: Twice a day (every 12 hours)
-    - cron: '0 2,14 * * *'
+    - cron: '11 2,14 * * *'
     # NFVCB approved-movies: 03:00 UTC on the 1st, covering the month just
     # ended. The Board publishes late (the March 2026 list is dated 30 June
     # 2026), so each run re-checks a trailing six-month window rather than
     # only the month that just closed.
-    - cron: '0 3 1 * *'
+    - cron: '5 3 1 * *'
     # Daily Critics & Theatre Reviews Sync (4:00 AM UTC = 5:00 AM WAT)
-    - cron: '0 4 * * *'
+    - cron: '7 4 * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -43,10 +43,12 @@ on:
           - critics
           - theatre
           - box_office_digest
+          - streaming
 
 jobs:
   sync:
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
     env:
       BASE_URL: 'https://muvidb.com'
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -112,7 +114,7 @@ jobs:
           npx playwright install chromium --with-deps
 
       - name: Install Scrapling (Cloudflare-capable fetcher for JS-heavy cinema sites)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
         run: |
           python3 -m pip install --upgrade pip
           pip install scrapling
@@ -120,7 +122,7 @@ jobs:
         continue-on-error: true
 
       - name: Sync Cinemas (6 AM Local)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
         run: |
           echo "Syncing Cinemas (Local Playwright Script)..."
           npx tsx scripts/run-scrape-all.ts
@@ -151,7 +153,7 @@ jobs:
           SMARTPROXY_USER: ${{ secrets.SMARTPROXY_USER }}
           SMARTPROXY_PASS: ${{ secrets.SMARTPROXY_PASS }}
       - name: Sync Filmhouse (6 AM Local)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
         run: |
           echo "Syncing Filmhouse (Local API Script)..."
           npx tsx scripts/sync-filmhouse.ts
@@ -163,7 +165,7 @@ jobs:
           VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY }}
 
       - name: Sync Reach Cinema Ticket Admissions (Daily 6 AM Local)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes'))
         run: |
           echo "Syncing Reach Cinema Daily Admissions & POS Sales..."
           npx tsx scripts/sync_reach_ticket_sales.ts
@@ -175,7 +177,7 @@ jobs:
           REACH_CINEMA_JWT: ${{ secrets.REACH_CINEMA_JWT }}
 
       - name: Sync Box Office Digest (Daily 6 AM Local & Mondays/Fridays)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes' || github.event.inputs.task == 'box_office_digest'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'showtimes' || github.event.inputs.task == 'box_office_digest'))
         run: |
           echo "Syncing Weekly Box Office Digest from Substack..."
           npx tsx scripts/sync_box_office_digest.ts
@@ -184,9 +186,18 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
       - name: Sync YouTube Videos (Every 8 Hours)
-        if: github.event.schedule == '0 */8 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'videos'))
+        if: github.event.schedule == '13 */8 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'videos'))
         run: |
           echo "Syncing YouTube Videos (Local Action Script)..."
           npx tsx scripts/sync-youtube.ts
@@ -217,7 +228,7 @@ jobs:
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
 
       - name: Sync NFVCB Approved Movies (Monthly)
-        if: github.event.schedule == '0 3 1 * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'nfvcb'))
+        if: github.event.schedule == '5 3 1 * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'nfvcb'))
         run: |
           echo "Importing official NFVCB classifications and credits…"
           npx tsx scripts/nfvcb_sync.ts
@@ -228,7 +239,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Mine YouTube Comment Reviews (Every 8 Hours & Daily Morning)
-        if: github.event.schedule == '0 */8 * * *' || github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'comments'))
+        if: github.event.schedule == '13 */8 * * *' || github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'comments'))
         run: |
           echo "Mining YouTube comments into audience reviews + ratings…"
           npx tsx scripts/sync-comments.ts
@@ -278,7 +289,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
       - name: Sync TMDB & Feed Kappa (10 AM Local)
-        if: github.event.schedule == '0 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'tmdb' || github.event.inputs.task == 'feed_kappa'))
+        if: github.event.schedule == '23 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'tmdb' || github.event.inputs.task == 'feed_kappa'))
         run: |
           echo "Syncing TMDB (Vercel API)..."
           curl -v -X GET "$BASE_URL/api/cron/sync?task=tmdb" \
@@ -295,7 +306,7 @@ jobs:
           FEED_KAPPA_BASE_URL: ${{ secrets.FEED_KAPPA_BASE_URL }}
 
       - name: Sync Feed Gamma (10 AM Local)
-        if: github.event.schedule == '0 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_gamma'))
+        if: github.event.schedule == '23 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_gamma'))
         run: |
           echo "Syncing Feed Gamma (Local Playwright Script)..."
           npx tsx scripts/sync_feed_gamma.ts
@@ -309,7 +320,7 @@ jobs:
           FEED_GAMMA_CHANNEL_NAME: ${{ secrets.FEED_GAMMA_CHANNEL_NAME }}
 
       - name: Sync Feed Zeta (10 AM Local)
-        if: github.event.schedule == '0 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_zeta'))
+        if: github.event.schedule == '23 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_zeta'))
         run: |
           echo "Syncing Feed Zeta (Local Playwright Script)..."
           npx tsx scripts/sync_feed_zeta.ts
@@ -321,7 +332,7 @@ jobs:
           FEED_ZETA_URL: ${{ secrets.FEED_ZETA_URL }}
 
       - name: Harvest Feed Delta (Daily)
-        if: github.event.schedule == '0 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_delta'))
+        if: github.event.schedule == '23 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'feed_delta'))
         run: |
           echo "Harvesting Feed Delta..."
           npx tsx scripts/harvest_feed_delta.ts
@@ -333,7 +344,7 @@ jobs:
           FEED_DELTA_BASE_URL: ${{ secrets.FEED_DELTA_BASE_URL }}
 
       - name: AI Maintenance (Extract Cast + Synopses)
-        if: github.event.schedule == '0 2,14 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'ai_maintenance'))
+        if: github.event.schedule == '11 2,14 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'ai_maintenance'))
         timeout-minutes: 30
         run: |
           echo "Running AI Maintenance directly (Extract Cast → Synopses)..."
@@ -385,7 +396,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 
       - name: Sync Critics & Theatre Reviews (Daily)
-        if: github.event.schedule == '0 4 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'critics'))
+        if: github.event.schedule == '7 4 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'critics'))
         run: |
           echo "Scanning Nollywood critic publications & syncing film/theatre reviews..."
           npx tsx scripts/sync-critics.ts
@@ -396,7 +407,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Sync Theatre Plays & Live Stages (Daily)
-        if: github.event.schedule == '0 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'theatre'))
+        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'theatre'))
         run: |
           echo "Scraping live stages (Terra Kulture, BAP Productions, MUSON) & auditing play statuses..."
           npx tsx scripts/sync_all_theatres_and_scrape.ts
@@ -405,4 +416,150 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+  streaming_sync:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    if: github.event.schedule == '23 9 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'streaming'))
+    steps:
+      - name: Fix Git Permissions
+        run: git config --global --add safe.directory "*"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Verify Environment
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          missing=""
+          for v in SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::FATAL — required secret(s) missing:$missing"
+            exit 1
+          fi
+          echo "✅ Supabase credentials present"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Dependencies
+        run: |
+          npm install
+          npx playwright install chromium --with-deps
+
+      - name: Sync Circuits (Daily)
+        run: npx tsx scripts/circuits_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CIRCUITS_EMAIL: ${{ secrets.CIRCUITS_EMAIL }}
+          CIRCUITS_PASSWORD: ${{ secrets.CIRCUITS_PASSWORD }}
+
+      - name: Sync HomiTV (Daily)
+        run: npx tsx scripts/homitv_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Sync Filmporte (Daily)
+        run: npx tsx scripts/filmporte_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Sync NolliStream (Daily)
+        run: |
+          if [ -n "$NOLLISTREAM_EMAIL" ] && [ -n "$NOLLISTREAM_PASSWORD" ]; then
+            echo "Running authenticated NolliStream API sync..."
+            npx tsx scripts/nollistream_sync.ts || npx tsx scripts/scrape_nollistream_public.ts
+          else
+            echo "::warning::NOLLISTREAM_EMAIL/NOLLISTREAM_PASSWORD not set — running public NolliStream scraper"
+            npx tsx scripts/scrape_nollistream_public.ts
+          fi
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NOLLISTREAM_EMAIL: ${{ secrets.NOLLISTREAM_EMAIL }}
+          NOLLISTREAM_PASSWORD: ${{ secrets.NOLLISTREAM_PASSWORD }}
+
+      - name: Sync EbonyLifeON Plus (Daily)
+        run: npx tsx scripts/ebonylife_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Sync IronFlix (Daily)
+        run: npx tsx scripts/ironflix_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Sync MUBI (Daily)
+        run: npx tsx scripts/mubi_playwright.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Sync Netflix (Daily)
+        run: npx tsx scripts/netflix_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NETFLIX_SESSION_STATE: ${{ secrets.NETFLIX_SESSION_STATE }}
+          NETFLIX_EMAIL: ${{ secrets.NETFLIX_EMAIL }}
+          NETFLIX_PASSWORD: ${{ secrets.NETFLIX_PASSWORD }}
+          NETFLIX_HEADLESS: 'true'
+          NETFLIX_NO_PROXY: 'true'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Sync Prime Video (Daily)
+        run: npx tsx scripts/prime_sync.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PRIME_EMAIL: ${{ secrets.PRIME_EMAIL }}
+          PRIME_PASSWORD: ${{ secrets.PRIME_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 

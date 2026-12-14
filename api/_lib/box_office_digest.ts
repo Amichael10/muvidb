@@ -1,5 +1,6 @@
 import { supabase } from './supabase.js';
 import { resolveMissingNollywoodFilm } from './cinema-adapters/resolve-film.js';
+import { generateAIContent, parseJSON } from './ai_service.js';
 
 export interface DigestEntry {
   title: string;
@@ -266,15 +267,53 @@ export async function fetchAndExtractDigest(): Promise<DigestEntry[]> {
 
     const sentences = text.split(/(?<=[.?!])\s+|\n+/).map(p => p.trim()).filter(Boolean);
 
+    const issueRecs: DigestEntry[] = [];
     for (const sent of sentences) {
       const rec = parseFilmSentence(sent, issueTitle, sourceDate);
-      if (rec) extractedData.push(rec);
+      if (rec) issueRecs.push(rec);
     }
 
     const specialRecs = parseSpecialSentences(text, issueTitle, sourceDate);
     for (const s of specialRecs) {
-      extractedData.push(s);
+      issueRecs.push(s);
     }
+
+    // AI fallback if a Box Office newsletter mentions Naira figures (₦) but regex matched nothing
+    if (issueRecs.length === 0 && text.includes('₦') && /box office|weekend|gross|cinemas/i.test(text)) {
+      try {
+        const prompt = `Extract Nigerian cinema box office figures from this Film Intelligence Digest issue.
+Issue: ${issueTitle} (${sourceDate})
+Text:
+"""
+${text.slice(0, 7000)}
+"""
+Return ONLY JSON:
+{"entries":[{"title":"Film Title","weekendGross":12300000,"totalGross":45000000,"admissionsWeekend":1200,"admissionsTotal":5000,"locations":50,"weekNumber":1}]}`;
+        const aiRes = await generateAIContent(prompt);
+        const parsed = parseJSON(aiRes.text);
+        if (Array.isArray(parsed?.entries)) {
+          for (const e of parsed.entries) {
+            if (!e?.title || (!e.weekendGross && !e.totalGross)) continue;
+            issueRecs.push({
+              title: String(e.title).trim(),
+              weekendGross: Number(e.weekendGross) || undefined,
+              totalGross: Number(e.totalGross) || undefined,
+              admissionsWeekend: Number(e.admissionsWeekend) || undefined,
+              admissionsTotal: Number(e.admissionsTotal) || undefined,
+              locations: Number(e.locations) || undefined,
+              weekNumber: Number(e.weekNumber) || undefined,
+              sourceIssue: issueTitle,
+              sourceDate,
+              notes: 'AI digest extraction',
+            });
+          }
+        }
+      } catch (err: any) {
+        console.warn(`[box_office_digest] AI fallback failed for "${issueTitle}":`, err?.message || err);
+      }
+    }
+
+    extractedData.push(...issueRecs);
   }
 
   return extractedData;

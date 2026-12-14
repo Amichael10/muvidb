@@ -298,35 +298,36 @@ Instructions:
    - format: standard format details (e.g., "IMAX", "3D", "VIP", "Standard"), if visible.
    - ticket_url: direct booking link for this showtime slot if available.
 
-Return ONLY a valid JSON object matching this schema (do not include any conversational text or formatting other than valid JSON):
+Return ONLY a valid JSON object matching this schema (omit null fields when unknown, and do not include any conversational text):
 {
   "films": [
     {
       "title": "Movie Title",
-      "poster_url": "Optional absolute URL to the poster if visible in text, else null",
-      "rating": "Optional rating like PG, 18, else null",
       "showtimes": [
         {
           "date": "Today" or "YYYY-MM-DD" or day name,
-          "time": "Show time (e.g. 6:00pm or 18:00)",
-          "screen": "Screen name or null",
-          "format": "IMAX" or "3D" or "VIP" or "Standard" or null,
-          "ticket_url": "Optional slot ticket URL or null"
+          "time": "Show time (e.g. 6:00pm or 18:00)"
         }
       ]
     }
   ]
 }
+Include optional fields "poster_url", "rating", "screen", "format", "ticket_url" only when present on the page.
 `;
 
   let extracted: ExtractedSchedule;
   try {
     const aiRes = await generateAIContent(aiPrompt);
     const parsed = parseJSON(aiRes.text);
-    if (!parsed || !parsed.films) {
+    const normalized = Array.isArray(parsed)
+      ? { films: parsed }
+      : parsed && Array.isArray(parsed.data)
+        ? { films: parsed.data }
+        : parsed;
+    if (!normalized || !Array.isArray(normalized.films)) {
       throw new Error('AI Response did not match the required films schema');
     }
-    extracted = parsed as ExtractedSchedule;
+    extracted = normalized as ExtractedSchedule;
   } catch (err: any) {
     console.error(`[Local Scraper] AI extraction failed for ${cinema.name}:`, err.message);
     return {

@@ -10,36 +10,58 @@
  * - Entire nationwide scan takes under 25 seconds.
  */
 
-import dns from 'dns';
 import fs from 'fs';
 import path from 'path';
-import { createClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
+import { supabase } from './lib/db.js';
+import { startSyncLog } from './lib/sync.js';
+import { cinemaFetch } from '../api/_lib/cinema-adapters/cinema-fetch.js';
+import { cleanCinemaListingTitle } from '../api/_lib/cinema-adapters/index.js';
 
-dotenv.config();
-dns.setDefaultResultOrder('ipv4first');
-
-const supabase = createClient(
-  process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '',
-  process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-);
-
-const JWT =
-  process.env.REACH_CINEMA_JWT ||
+const DEFAULT_JWT =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiQ2luZW1hQXBpIiwiQ2luZW1hSWQiOiJ2aXYtMjdmZDQxZGMiLCJuYmYiOjE3NzAzOTkwNjAsImV4cCI6MTgwMTkzNTA2MCwiaWF0IjoxNzcwMzk5MDYwLCJpc3MiOiJodHRwczovL2Z1c2lvbmludGVsLmlvIiwiYXVkIjoiVXNlciJ9.BivgaldX_3fh-iwGNlbGeIHcC4TF9QmlT7-nGfjHoEs';
+const JWT = process.env.REACH_CINEMA_JWT || DEFAULT_JWT;
 
 const BASE = 'https://max-api-readonly.fusionintel.io/api/v1';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function getTargetDateRange(): { dateFrom: string; dateTo: string; yesterdayStr: string } {
-  // Query yesterday through today in WAT (UTC+1)
-  const now = new Date();
-  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
+async function fetchReachShowtimes(url: string, branchJwt: string): Promise<Response> {
+  const tokens = [...new Set([branchJwt, JWT, DEFAULT_JWT].filter(Boolean))];
+  let lastErr: Error | null = null;
 
-  const yesterdayStr = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
-  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = tokens[Math.min(attempt, tokens.length - 1)];
+    try {
+      const res = await cinemaFetch(url, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        },
+        timeoutMs: 18000,
+      });
+      if (res.ok) return res;
+      if ((res.status === 401 || res.status === 403) && attempt === 0 && tokens.length > 1) {
+        continue;
+      }
+      return res;
+    } catch (err: any) {
+      lastErr = err;
+      await sleep(800);
+    }
+  }
+  throw lastErr || new Error('Reach ticket fetch failed');
+}
+
+function getTargetDateRange(): { dateFrom: string; dateTo: string; yesterdayStr: string } {
+  // Query yesterday through today in Africa/Lagos (WAT, UTC+1)
+  const lagosNow = new Date(Date.now() + 60 * 60 * 1000);
+  const lagosYesterday = new Date(lagosNow.getTime() - 24 * 60 * 60 * 1000);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+
+  const yesterdayStr = fmt(lagosYesterday);
+  const todayStr = fmt(lagosNow);
 
   return {
     dateFrom: yesterdayStr,
@@ -123,9 +145,11 @@ export async function syncReachTicketSales() {
     avgTicketPrice: number;
   }
 
+  const syncLog = await startSyncLog('reach_ticket_sales', `Syncing Reach Cinema admissions (${dateFrom}..${dateTo})...`);
   const filmMap = new Map<string, FilmDailyAggregate>();
 
   let successfulBranches = 0;
+  let failedBranches = 0;
 
   for (const branch of branches) {
     const url = `${BASE}/Showtimes/get-showtimes?cinemaId=${encodeURIComponent(
@@ -133,15 +157,7 @@ export async function syncReachTicketSales() {
     )}&DateFrom=${dateFrom}&DateTo=${dateTo}`;
 
     try {
-      const res = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${branch.jwt || JWT}`,
-          Accept: 'application/json',
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        },
-        signal: AbortSignal.timeout(12000),
-      });
+      const res = await fetchReachShowtimes(url, branch.jwt || JWT);
 
       if (res.ok) {
         const json = await res.json();
@@ -194,25 +210,37 @@ export async function syncReachTicketSales() {
           }
         }
         successfulBranches++;
+      } else {
+        failedBranches++;
+        console.warn(`  ⚠️ ${branch.name} (${branch.id}) returned HTTP ${res.status}`);
       }
-    } catch {
-      // Silently proceed
+    } catch (err: any) {
+      failedBranches++;
+      console.warn(`  ⚠️ ${branch.name} (${branch.id}) failed: ${err?.message || err}`);
     }
 
     // Stealth jitter delay: 600ms - 900ms
     await sleep(600 + Math.random() * 300);
   }
 
-  console.log(`\nCompleted scan across ${successfulBranches}/${branches.length} branches.`);
+  console.log(`\nCompleted scan across ${successfulBranches}/${branches.length} branches (${failedBranches} failed).`);
+
+  if (successfulBranches === 0) {
+    await syncLog.fail(new Error(`All ${branches.length} Reach branches failed during ticket admissions scan.`));
+    process.exitCode = 1;
+    return;
+  }
 
   // Save/Update in Database
   let updatedFilms = 0;
 
   for (const [rawTitle, stats] of filmMap.entries()) {
     if (stats.ticketsSold === 0) continue;
+    syncLog.counters.processed++;
 
-    // Fuzzy look up in films
-    const cleanSearch = rawTitle.replace(/^(agbara\s*nla).*/i, '$1').trim();
+    // Fuzzy look up in films (strip format/screening suffixes first)
+    const stripped = cleanCinemaListingTitle(rawTitle) || rawTitle;
+    const cleanSearch = stripped.replace(/^(agbara\s*nla).*/i, '$1').trim();
     const { data: matchedFilms } = await supabase
       .from('films')
       .select('id, title, year, streaming_links')
@@ -289,17 +317,26 @@ export async function syncReachTicketSales() {
 
     if (!updErr) {
       updatedFilms++;
+      syncLog.counters.updated++;
       console.log(
         `  ✓ ${film.title}: +${stats.ticketsSold} tickets sold (₦${stats.estimatedRevenue.toLocaleString()} est. revenue, ${occupancyRate}% occupancy)`
       );
+    } else {
+      syncLog.counters.failed++;
     }
   }
 
+  syncLog.counters.failed += failedBranches;
+  await syncLog.finish(
+    `Reach admissions sync complete (${yesterdayStr}): ${updatedFilms} films updated across ${successfulBranches}/${branches.length} branches.`,
+    { dateFrom, dateTo, successfulBranches, failedBranches, filmsWithSales: filmMap.size }
+  );
   console.log(`\n🎉 Finished! Synced Reach ticket metrics for ${updatedFilms} films.`);
 }
 
 if (process.argv[1]?.includes('sync_reach_ticket_sales')) {
   syncReachTicketSales().catch((err) => {
     console.error('Fatal error:', err);
+    process.exitCode = 1;
   });
 }

@@ -42,32 +42,13 @@ function normFormat(s: string): string {
   return 'Standard';
 }
 
-export const genesisAdapter: CinemaAdapter = async (cinema: CinemaRow): Promise<AdapterResult> => {
-  const url: string | undefined = cinema.scrape_config?.url;
-  if (!url) {
-    return { cinemaId: cinema.id, showtimes: [], error: 'genesis adapter: scrape_config.url is required' };
-  }
+/**
+ * Extract all `.singlefilmperfs` showtimes from a Jacro HTML fragment or document.
+ */
+function parsePerformances(htmlFragment: string, showDate: string): ScrapedShowtime[] {
+  const $ = cheerio.load(htmlFragment);
+  const parsed: ScrapedShowtime[] = [];
 
-  let html: string;
-  try {
-    const res = await cinemaFetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Referer': new URL(url).origin + '/',
-      },
-    });
-    if (!res.ok) return { cinemaId: cinema.id, showtimes: [], error: `Genesis ${res.status} @ ${url}` };
-    html = await res.text();
-  } catch (e: any) {
-    return { cinemaId: cinema.id, showtimes: [], error: `Genesis fetch failed: ${e.message}` };
-  }
-
-  const $ = cheerio.load(html);
-  const showDate = ($('#film_date').attr('value') || '').trim() || todayLagos(0);
-
-  const showtimes: ScrapedShowtime[] = [];
   $('.singlefilmperfs').each((_i, el) => {
     const node = $(el);
     const rawFilm = (node.find('.conf_screen_film').attr('value') || '').trim();
@@ -80,7 +61,7 @@ export const genesisAdapter: CinemaAdapter = async (cinema: CinemaRow): Promise<
     const ticketUrl = node.find('.perfbtn').first().attr('href') || null;
     const screen = (node.find('.conf_screen_location').attr('value') || '').trim() || null;
 
-    showtimes.push({
+    parsed.push({
       externalFilmId: title.toLowerCase().replace(/\s+/g, '-'),
       filmTitle: title,
       showDate,
@@ -90,6 +71,36 @@ export const genesisAdapter: CinemaAdapter = async (cinema: CinemaRow): Promise<
       ticketUrl,
     });
   });
+
+  return parsed;
+}
+
+export const genesisAdapter: CinemaAdapter = async (cinema: CinemaRow): Promise<AdapterResult> => {
+  const url: string | undefined = cinema.scrape_config?.url;
+  if (!url) {
+    return { cinemaId: cinema.id, showtimes: [], error: 'genesis adapter: scrape_config.url is required' };
+  }
+
+  let html: string;
+  const origin = new URL(url).origin;
+  const baseHeaders = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Referer': `${origin}/`,
+  };
+
+  try {
+    const res = await cinemaFetch(url, { headers: baseHeaders });
+    if (!res.ok) return { cinemaId: cinema.id, showtimes: [], error: `Genesis ${res.status} @ ${url}` };
+    html = await res.text();
+  } catch (e: any) {
+    return { cinemaId: cinema.id, showtimes: [], error: `Genesis fetch failed: ${e.message}` };
+  }
+
+  const $ = cheerio.load(html);
+  const initialDate = ($('#film_date').attr('value') || '').trim() || todayLagos(0);
+  const showtimes = parsePerformances(html, initialDate);
 
   const warnings: string[] = [];
   if (showtimes.length === 0) warnings.push('No showtimes parsed — page layout may have changed or no screenings today.');
