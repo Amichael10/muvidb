@@ -11,6 +11,7 @@ const FIRECRAWL_KEYS = [
   process.env.FIRECRAWL_API_KEY_2,
   process.env.FIRECRAWL_API_KEY_3,
   process.env.FIRECRAWL_API_KEY_4,
+  process.env.FIRECRAWL_API_KEY_5,
 ].filter(Boolean) as string[];
 
 let keyIdx = 0;
