@@ -9,7 +9,10 @@ export async function loader({ params, request }: { params: any; request: Reques
   const base = baseUrlFrom(request);
   const { seo, status, data: channel } = await channelSeo(String(params.slug), base);
   const extra = channel ? await loadChannelDetailData(channel) : { owner: null, relatedChannels: [], videos: [], seeded: false };
-  return data({ seo, channel, ...extra }, {
+  const effectiveSeo = status === 200 && (extra.videos?.length || 0) === 0
+    ? { ...seo, robots: 'noindex, follow' }
+    : seo;
+  return data({ seo: effectiveSeo, channel, ...extra }, {
     status,
     headers: { 'Cache-Control': status === 200 ? CACHE_OK : CACHE_404 },
   });

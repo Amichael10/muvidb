@@ -247,7 +247,7 @@ export async function loadCinemaDetailData(cinema: any) {
   if (!cinema?.id) return { showtimes: [], nearbyCinemas: [], selectedDate: getZonedClock().date, seeded: false };
   const today = getZonedClock().date;
 
-  const [showsRes, cityRes] = await Promise.all([
+  const [showsRes, cityRes, fbRes] = await Promise.all([
     safeSsrQuery(
       supabaseServer
         .from('showtimes')
@@ -278,22 +278,26 @@ export async function loadCinemaDetailData(cinema: any) {
         .limit(4),
       { data: [] } as any,
     ),
-  ]);
-
-  let nearby = cityRes?.data || [];
-  if (nearby.length < 4) {
-    const fbRes = await safeSsrQuery(
+    safeSsrQuery(
       supabaseServer
         .from('cinemas')
         .select('id, name, address, city, logo_url, chain')
         .eq('is_active', true)
         .neq('id', cinema.id)
-        .limit(4 - nearby.length),
+        .limit(4),
       { data: [] } as any,
-    );
+    ),
+  ]);
+
+  const nearby = [...(cityRes?.data || [])];
+  if (nearby.length < 4) {
     const seen = new Set(nearby.map((c: any) => c.id));
     for (const c of fbRes?.data || []) {
-      if (!seen.has(c.id)) nearby.push(c);
+      if (!seen.has(c.id)) {
+        nearby.push(c);
+        seen.add(c.id);
+        if (nearby.length >= 4) break;
+      }
     }
   }
 

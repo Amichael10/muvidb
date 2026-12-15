@@ -176,9 +176,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           'reviews'
         );
 
+        const indexLastmod = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
         const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    <lastmod>${new Date().toISOString()}</lastmod>\n  </sitemap>`).join('\n')}
+${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    <lastmod>${indexLastmod}</lastmod>\n  </sitemap>`).join('\n')}
 </sitemapindex>`;
         setSuccessHeaders();
         return res.status(200).send(sitemapIndex);
@@ -358,18 +359,43 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
       }
 
       // 7. CHANNELS SITEMAP (/sitemap-channels.xml)
+      // Exclude empty channels (0 visible channel_videos and 0 published films) to avoid Soft 404s.
       if (target === 'channels') {
-        const data = await fetchAllPaged((from, to) =>
-          supabase
+        const data = await withRetry(async () =>
+          await supabase
             .from('channels')
-            .select('id, name, slug, created_at, videos_last_fetched_at')
-            .range(from, to)
+            .select('id, name, slug, created_at, videos_last_fetched_at, channel_videos!left(id)')
+            .neq('channel_videos.is_hidden', true)
+            .limit(1, { referencedTable: 'channel_videos' })
+            .range(0, 999)
+        );
+
+        const candidateEmptyIds = (data || [])
+          .filter((c: any) => !c.channel_videos || c.channel_videos.length === 0)
+          .map((c: any) => c.id);
+
+        const filmLinkedChannelIds = new Set<string>();
+        if (candidateEmptyIds.length > 0) {
+          const { data: filmLinked } = await supabase
+            .from('films')
+            .select('streaming_links')
+            .eq('is_published', true)
+            .in('streaming_links->>youtube_channel_id', candidateEmptyIds)
+            .limit(100);
+          for (const f of filmLinked || []) {
+            const cid = (f?.streaming_links as any)?.youtube_channel_id;
+            if (cid) filmLinkedChannelIds.add(cid);
+          }
+        }
+
+        const nonEmptyChannels = (data || []).filter(
+          (c: any) => (c.channel_videos && c.channel_videos.length > 0) || filmLinkedChannelIds.has(c.id),
         );
 
         setSuccessHeaders();
         return res.status(200).send(
           urlset(
-            (data || [])
+            nonEmptyChannels
               .map(
                 (c: any) => `  <url>
     <loc>${baseUrl}/channels/${c.slug || c.id}</loc>
