@@ -19,10 +19,12 @@ export function isTrustedSearchBot(ua: string): boolean {
 }
 
 /**
- * Malicious, unauthorized, or aggressive AI dataset scrapers blocked across all IPs.
+ * Malicious, unauthorized, or aggressive dataset scrapers blocked across all IPs.
  * Includes CrolBot (cloro.dev) and malformed rotating-proxy bot signatures (e.g. `...Safari/537.36; c`).
+ * Interactive AI chat assistants (e.g. Google-Extended, GPTBot/ChatGPT-User, ClaudeBot/Claude-Web, PerplexityBot)
+ * are allowed to read public SSR pages instead of receiving decoy responses.
  */
-export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|cohere-ai|youbot|gptbot|claudebot|claude-web|anthropic-ai|google-extended|ccbot|petalbot|amazonbot|Safari\/537\.36;\s*c\s*$/i;
+export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|youbot|ccbot|petalbot|amazonbot|Safari\/537\.36;\s*c\s*$/i;
 
 export function isBlockedUserAgent(ua: string): boolean {
   if (!ua) return false;

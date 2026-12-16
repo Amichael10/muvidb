@@ -79,6 +79,37 @@ describe('ai_decoy & CloroBot scrape guard', () => {
     }
   });
 
+  it('allows interactive AI chat assistants while continuing to block aggressive scrapers', async () => {
+    const allowedAssistants = [
+      'Google-Extended',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +claudebot@anthropic.com',
+      'Claude-Web/1.0',
+      'anthropic-ai',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot',
+    ];
+
+    for (const ua of allowedAssistants) {
+      expect(isBlockedUserAgent(ua)).toBe(false);
+      expect(
+        await rejectIfBlocked({
+          headers: { 'user-agent': ua, 'x-forwarded-for': '203.0.113.10' },
+        }),
+      ).toBe(false);
+    }
+
+    const stillBlocked = [
+      'Mozilla/5.0 (compatible; SofyaBot/1.0)',
+      'ElevenlabsCrawler/1.0',
+      'CCBot/2.0 (https://commoncrawl.org/faq/)',
+    ];
+    for (const ua of stillBlocked) {
+      expect(isBlockedUserAgent(ua)).toBe(true);
+    }
+  });
+
   it('renders noindex, no-store decoy HTML and 1,000-URL decoy XML sitemap', () => {
     const personPage = getDecoyPageTitleAndHtml('/people/olaniyi-afonja');
     expect(personPage.html).toContain('noindex, nofollow, noarchive, nosnippet');

@@ -50,8 +50,8 @@ Disallow: /login
 Disallow: /user/
 Disallow: /watchlist
 
-# AI search and user-requested assistants follow the public-page rules above.
-# Block training crawlers & commercial SEO dataset harvesters.
+# AI search and AI assistants (Google-Extended, GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-Web, Claude-User, PerplexityBot, Applebot-Extended, Meta-ExternalAgent, cohere-ai) follow the User-agent: * public-page rules above.
+# Block aggressive dataset harvesters & commercial SEO crawlers.
 User-agent: SofyaBot
 Disallow: /
 
@@ -67,31 +67,7 @@ Disallow: /
 User-agent: Elevenlabs
 Disallow: /
 
-User-agent: GPTBot
-Disallow: /
-
-User-agent: ClaudeBot
-Disallow: /
-
-User-agent: Claude-Web
-Disallow: /
-
-User-agent: anthropic-ai
-Disallow: /
-
-User-agent: Google-Extended
-Disallow: /
-
-User-agent: Applebot-Extended
-Disallow: /
-
-User-agent: Meta-ExternalAgent
-Disallow: /
-
 User-agent: FacebookBot
-Disallow: /
-
-User-agent: cohere-ai
 Disallow: /
 
 User-agent: CCBot
