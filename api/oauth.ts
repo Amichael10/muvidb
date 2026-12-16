@@ -42,6 +42,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const action = req.query.action || req.query._action;
 
+  // 0. OpenAI Apps domain verification challenge
+  if (action === 'openai_apps_challenge' || req.url?.includes('openai-apps-challenge')) {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send('m_0b4mCpRWDZRD25278enGpQIBeLk3bZhUIT5yt7GJs');
+  }
+
   // 1. RFC 9728: OAuth 2.0 Protected Resource Metadata
   if (action === 'protected_resource' || req.url?.includes('oauth-protected-resource')) {
     return res.status(200).json({

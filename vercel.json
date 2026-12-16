@@ -162,6 +162,10 @@
   ],
   "rewrites": [
     {
+      "source": "/.well-known/openai-apps-challenge",
+      "destination": "/api/oauth?action=openai_apps_challenge"
+    },
+    {
       "source": "/.well-known/oauth-protected-resource",
       "destination": "/api/oauth?action=protected_resource"
     },
