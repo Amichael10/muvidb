@@ -1,0 +1,202 @@
+{
+  "feature1": {
+    "durationSeconds": 66.0,
+    "durationInFrames": 1980,
+    "fps": 30,
+    "voice": "af_heart",
+    "cues": [
+      {
+        "text": "Planning a cinema night shouldn't mean checking ten websites. On MuviDB, every screen and showtime lives in one place.",
+        "startFrame": 18,
+        "endFrame": 233,
+        "startMs": 600,
+        "endMs": 7768
+      },
+      {
+        "text": "Browse live schedules across Nigeria \u2014 Filmhouse, Silverbird, Viva, Genesis, EbonyLife, and Ozone \u2014 by city or format.",
+        "startFrame": 285,
+        "endFrame": 529,
+        "startMs": 9500,
+        "endMs": 17628
+      },
+      {
+        "text": "Check today's exact screening times, spot IMAX or VIP halls fast, and tap right into ticket booking before seats fill up.",
+        "startFrame": 630,
+        "endFrame": 867,
+        "startMs": 21000,
+        "endMs": 28915
+      },
+      {
+        "text": "For industry pros and fans, track Nigeria's weekly Box Office leaderboard, live cinema admissions, and hall occupancy.",
+        "startFrame": 1035,
+        "endFrame": 1264,
+        "startMs": 34500,
+        "endMs": 42137
+      },
+      {
+        "text": "Even live stage plays at Terra Kulture, MUSON Centre, and BAP Productions are listed with dates and venues.",
+        "startFrame": 1380,
+        "endFrame": 1587,
+        "startMs": 46000,
+        "endMs": 52891
+      },
+      {
+        "text": "Every screen. Every weekend gross. Visit muvidb.com slash showtimes today.",
+        "startFrame": 1650,
+        "endFrame": 1809,
+        "startMs": 55000,
+        "endMs": 60312
+      }
+    ]
+  },
+  "feature2": {
+    "durationSeconds": 66.0,
+    "durationInFrames": 1980,
+    "fps": 30,
+    "voice": "am_michael",
+    "cues": [
+      {
+        "text": "Seen a movie clip online and had no idea where to watch the full film? Meet MuviDB's discovery engine.",
+        "startFrame": 18,
+        "endFrame": 241,
+        "startMs": 600,
+        "endMs": 8045
+      },
+      {
+        "text": "Search any Nollywood or African title once to see where it streams \u2014 Netflix, Prime Video, YouTube, Kava, Circuits, and more.",
+        "startFrame": 285,
+        "endFrame": 535,
+        "startMs": 9500,
+        "endMs": 17820
+      },
+      {
+        "text": "Love an actor or director? Tap Follow on their MuviDB profile and save your WhatsApp number once.",
+        "startFrame": 660,
+        "endFrame": 868,
+        "startMs": 22000,
+        "endMs": 28933
+      },
+      {
+        "text": "The moment their new movie drops in cinemas or on streaming, MuviDB alerts you straight on WhatsApp with the watch link.",
+        "startFrame": 945,
+        "endFrame": 1177,
+        "startMs": 31500,
+        "endMs": 39223
+      },
+      {
+        "text": "Not sure what's worth watching? Check real Audience Pulse scores and verified African critic reviews before hitting play.",
+        "startFrame": 1305,
+        "endFrame": 1535,
+        "startMs": 43500,
+        "endMs": 51180
+      },
+      {
+        "text": "Find every film. Follow your stars. Start exploring at muvidb.com.",
+        "startFrame": 1665,
+        "endFrame": 1819,
+        "startMs": 55500,
+        "endMs": 60620
+      }
+    ]
+  },
+  "feature3": {
+    "durationSeconds": 66.0,
+    "durationInFrames": 1980,
+    "fps": 30,
+    "voice": "bf_emma",
+    "cues": [
+      {
+        "text": "You put in the work on every film set. Now make sure producers and casting directors can verify every single credit.",
+        "startFrame": 18,
+        "endFrame": 222,
+        "startMs": 600,
+        "endMs": 7384
+      },
+      {
+        "text": "Claim your verified MuviDB profile to unite your cinema releases, streaming originals, YouTube films, and stage plays.",
+        "startFrame": 294,
+        "endFrame": 511,
+        "startMs": 9800,
+        "endMs": 17032
+      },
+      {
+        "text": "No messy duplicates. Organize your billing, showcase headshots and reels, and stand out inside the Verified Talents directory.",
+        "startFrame": 675,
+        "endFrame": 889,
+        "startMs": 22500,
+        "endMs": 29647
+      },
+      {
+        "text": "Ready for film festivals and meetings? Share your scannable QR Career Passport straight from your dashboard.",
+        "startFrame": 1065,
+        "endFrame": 1237,
+        "startMs": 35500,
+        "endMs": 41239
+      },
+      {
+        "text": "Running a production house? Claim your Company Page to manage studio filmographies, trailers, and upcoming slates.",
+        "startFrame": 1395,
+        "endFrame": 1583,
+        "startMs": 46500,
+        "endMs": 52772
+      },
+      {
+        "text": "Your craft deserves an archive that works for you. Claim your profile at muvidb.com slash claim.",
+        "startFrame": 1680,
+        "endFrame": 1845,
+        "startMs": 56000,
+        "endMs": 61504
+      }
+    ]
+  },
+  "feature4": {
+    "durationSeconds": 66.0,
+    "durationInFrames": 1980,
+    "fps": 30,
+    "voice": "bm_george",
+    "cues": [
+      {
+        "text": "Great productions need more than talent. MuviDB powers Nigeria's entire film ecosystem from pre-production to critique.",
+        "startFrame": 18,
+        "endFrame": 283,
+        "startMs": 600,
+        "endMs": 9432
+      },
+      {
+        "text": "Producers post moderated casting calls and crew gigs, while verified talent apply cleanly with one-click portfolios.",
+        "startFrame": 300,
+        "endFrame": 545,
+        "startMs": 10000,
+        "endMs": 18171
+      },
+      {
+        "text": "Need cinema cameras, lights, or sound kits on set? Browse verified equipment rentals by city and daily Naira rate.",
+        "startFrame": 660,
+        "endFrame": 904,
+        "startMs": 22000,
+        "endMs": 30128
+      },
+      {
+        "text": "Publishing new projects or stage plays? Submit upcoming titles and verified credits directly through MuviDB Submit.",
+        "startFrame": 1020,
+        "endFrame": 1278,
+        "startMs": 34000,
+        "endMs": 42597
+      },
+      {
+        "text": "Accredited film and theatre critics get dedicated portfolios, while developers tap live Nollywood data via our API and MCP server.",
+        "startFrame": 1335,
+        "endFrame": 1642,
+        "startMs": 44500,
+        "endMs": 54719
+      },
+      {
+        "text": "Cast faster, rent smart, and build on muvidb.com slash marketplace.",
+        "startFrame": 1680,
+        "endFrame": 1836,
+        "startMs": 56000,
+        "endMs": 61205
+      }
+    ]
+  }
+}

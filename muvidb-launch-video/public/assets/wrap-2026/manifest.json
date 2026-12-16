@@ -1,0 +1,96 @@
+{
+  "savedActors": [
+    {
+      "id": "bedfc784-d1ab-414b-a76a-58fa162a022d",
+      "name": "Odunlade Adekola",
+      "count": 135,
+      "slug": "odunlade-adekola",
+      "photo": "assets/wrap-2026/actors/odunlade-adekola.jpg"
+    },
+    {
+      "id": "f878823b-4ebd-41b0-aa5b-2b97668a8426",
+      "name": "Ayo Olaiya",
+      "count": 127,
+      "slug": "ayo-olaiya-2",
+      "photo": "assets/wrap-2026/actors/ayo-olaiya-2.jpg"
+    },
+    {
+      "id": "2318f172-1619-41b2-9e66-540e018e6ebb",
+      "name": "Anike Ami",
+      "count": 127,
+      "slug": "anike-ami",
+      "photo": "assets/wrap-2026/actors/anike-ami.jpg"
+    },
+    {
+      "id": "00bae1b6-ce93-477b-9b56-74791b056526",
+      "name": "Saliu Gbolagade",
+      "count": 120,
+      "slug": "saliu-gbolagade-ogboluke",
+      "photo": "assets/wrap-2026/actors/saliu-gbolagade-ogboluke.jpg"
+    },
+    {
+      "id": "98bf177a-1d3d-40bd-a50f-2891cb4e45d2",
+      "name": "Habeeb Alagbe",
+      "count": 120,
+      "slug": "habeeb-alagbe",
+      "photo": "assets/wrap-2026/actors/habeeb-alagbe.jpg"
+    },
+    {
+      "id": "bcd1b27a-2e50-4ffd-9f0e-65cd89733eac",
+      "name": "Maurice Sam",
+      "count": 100,
+      "slug": "maurice-sam",
+      "photo": "assets/wrap-2026/actors/maurice-sam.jpg"
+    }
+  ],
+  "savedPosters": [
+    {
+      "title": "My 30th Wedding",
+      "file": "assets/wrap-2026/posters/poster_01.jpg"
+    },
+    {
+      "title": "Beyond Blood",
+      "file": "assets/wrap-2026/posters/poster_02.jpg"
+    },
+    {
+      "title": "Sibe (The Movie)",
+      "file": "assets/wrap-2026/posters/poster_03.jpg"
+    },
+    {
+      "title": "Second Chances",
+      "file": "assets/wrap-2026/posters/poster_04.jpg"
+    },
+    {
+      "title": "Mother's Bargain",
+      "file": "assets/wrap-2026/posters/poster_05.jpg"
+    },
+    {
+      "title": "Class Character",
+      "file": "assets/wrap-2026/posters/poster_06.jpg"
+    },
+    {
+      "title": "Love Me Twice",
+      "file": "assets/wrap-2026/posters/poster_07.jpg"
+    },
+    {
+      "title": "Blood Not Sisters",
+      "file": "assets/wrap-2026/posters/poster_08.jpg"
+    },
+    {
+      "title": "Just Before Forever",
+      "file": "assets/wrap-2026/posters/poster_09.jpg"
+    },
+    {
+      "title": "7 Years Silence",
+      "file": "assets/wrap-2026/posters/poster_10.jpg"
+    },
+    {
+      "title": "Mother's Bargain 2",
+      "file": "assets/wrap-2026/posters/poster_11.jpg"
+    },
+    {
+      "title": "Koleoso Part 11",
+      "file": "assets/wrap-2026/posters/poster_12.jpg"
+    }
+  ]
+}

@@ -1,71 +1,197 @@
 {
-  "version": 1,
   "skills": {
     "agents-sdk": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "f25904403ae7cced1a2f1d4a114170fd5a0b4b9f8bf79ca67d05deea0073883c",
       "skillPath": "skills/agents-sdk/SKILL.md",
-      "computedHash": "01515ef239bee4ab1464d0eb735a857de3832a304fccd9315bf439837c053e62"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "cloudflare": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "440c0d01051a3b7c7cae1a2dda917e86658b621315c5355704cdddb8bc7d10aa",
       "skillPath": "skills/cloudflare/SKILL.md",
-      "computedHash": "8581f52e9f307d6ae298e016f93720bae2739d13a2169fa96d47df516c38f63c"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "cloudflare-email-service": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "6e7f09c2758db02ccd14867186cfe9467c485a8d93809345fe2d514109f8d521",
       "skillPath": "skills/cloudflare-email-service/SKILL.md",
-      "computedHash": "72992561f31a3e70cdaf7353610b8d2739fda6a6d519163539f658632f9c00d1"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "cloudflare-one": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "53ce8165f629dc9dd4cad4a8d60483f1660058b535d698e7d20e9784381b3314",
       "skillPath": "skills/cloudflare-one/SKILL.md",
-      "computedHash": "be7a9490568452e0ea8b9575dc8ae4129f2f7e115403c3778544a79e35de6ce1"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "cloudflare-one-migrations": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "3fda2d2f40bd21334af73051d3c2c5364c0504490c763cbe4d57f9421a4a5e78",
       "skillPath": "skills/cloudflare-one-migrations/SKILL.md",
-      "computedHash": "bc6c9fc5dbfcd512dbceb7c6940e351b617897ee2429561a183fef358b4fbef5"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "code-to-video-cpp": {
+      "commit": "839fc738a85513fc7bd14fb36076029e3d6ac89f",
+      "computedHash": "1c2606c2d5c8a9446060ad311195d4035e84e69d3945766cbfe342774cd69b5b",
+      "skillPath": "skills/code-to-video-cpp/SKILL.md",
+      "source": "petergpt/cpp-3d-styles",
+      "sourceType": "github"
+    },
+    "deploy-to-vercel": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "66b99dfa063b1c405155e9bffd99c04ca3e312e81b168d540b757bb194b7400a",
+      "skillPath": "skills/deploy-to-vercel/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     },
     "durable-objects": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "2e576280f566588b3ccf6cf950dc7bbf15070af2833d79d7c3b863547e78d0e3",
       "skillPath": "skills/durable-objects/SKILL.md",
-      "computedHash": "afa5e9dfcbbe3b70107d9f263a1c183ef89afbb5eb97f42be01cad7bd942958f"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "fastapi": {
+      "commit": "a11076c7e22a1d756f3641e7e4a8d8b4b886b229",
+      "computedHash": "a5529d014b102d93a927eac9f3a04645884090d71ba728de56115a5c244a47af",
+      "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
+      "source": "fastapi/fastapi",
+      "sourceType": "github"
+    },
+    "firecrawl": {
+      "commit": "1566b63fd27183cff8640923a61b271067f21a65",
+      "computedHash": "968d601a4015b995d8b226b48b5fad9454073be83a15eb278ffb942904483a67",
+      "skillPath": "skills/firecrawl/SKILL.md",
+      "source": "firecrawl/cli",
+      "sourceType": "github"
+    },
+    "hyperframes": {
+      "commit": "7f6261c1286722e60558f7dcc883fdff3b245edc",
+      "computedHash": "4538fb1f9dd34f7be278395b956562f699a58fea7f67bfe5ee5da1653741f8bd",
+      "skillPath": "skills/hyperframes/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "mcp-builder": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "5a699fa929d99d7e6b1ebe10f13bf960d9ad452b70bd0733efd5d1de9524e285",
+      "skillPath": "skills/mcp-builder/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "skillPath": "playwright-best-practices/SKILL.md",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
+    "react-email": {
+      "commit": "923ea5c71b5b7917027d2ac8cbdbc09d17e88b53",
+      "computedHash": "a8c0238afbc32c6c279b5594cea69e11e53f591dec16bb60d8c77e26fb4bc672",
+      "skillPath": "skills/react-email/SKILL.md",
+      "source": "resend/react-email",
+      "sourceType": "github"
+    },
+    "react-router-framework-mode": {
+      "commit": "33578aae4aa36a90c9f8f602105a1ccb0f4efe45",
+      "computedHash": "aee6b24c178c335eb9eb65a8b06a2a0df69bc8a9ecf3a38111e9ca902b7d26d0",
+      "skillPath": "skills/react-router-framework-mode/SKILL.md",
+      "source": "remix-run/agent-skills",
+      "sourceType": "github"
+    },
+    "remotion-best-practices": {
+      "commit": "95b307d6c8b2de01548b5c8f8a1e396c18c83bbd",
+      "computedHash": "f4dfae9c1b7d3ae4af86983b706fbbeb539e9b771927d86daf0541d55186135e",
+      "skillPath": "skills/remotion-best-practices/SKILL.md",
+      "source": "remotion-dev/skills",
+      "sourceType": "github"
+    },
+    "resend": {
+      "commit": "5ac4f42e1b50a6f507c77195c36c1cbde0484725",
+      "computedHash": "ee35dbcef6360f260ed46d15d1a105de966b256d687bdb024b0e168d94fa0532",
+      "skillPath": "skills/resend/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
     },
     "sandbox-sdk": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "808f84c17ed5717d624f26cea6457ef28e5ebbb9f42e5cb8f11852ef34ef778b",
       "skillPath": "skills/sandbox-sdk/SKILL.md",
-      "computedHash": "684861194888ff4ff36d32273c2ad73b5148c4ff1e45c216c9ed38d0e72db1da"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "seo-audit": {
+      "commit": "64d38bd2457a813a7c8db1f2f7d0a0cd87bdecb1",
+      "computedHash": "387228e77445bde085ab9ed4041283af5209c412ad7e594f6b49cef4084d68ea",
+      "skillPath": "skills/seo-audit/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
     },
     "turnstile-spin": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "5f2b074310a7f6fa8b7ceaf7871c9847bd81a0617133c6bbfcede9bb85cc726a",
       "skillPath": "skills/turnstile-spin/SKILL.md",
-      "computedHash": "5a0782ee40ef5a4833f7a414ec3e40be60dc70543033256fd1e746ad72368906"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vite": {
+      "commit": "816b8d1a39fb785ebfc3a4f37fa0f3eab759e2eb",
+      "computedHash": "db9eea82d8bf6ce0f60a4a1d94a626c718df7d97160b5f1d5b150647e0c401b3",
+      "skillPath": "skills/vite/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "816b8d1a39fb785ebfc3a4f37fa0f3eab759e2eb",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
     },
     "web-perf": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "6225b9dea3eed7edc196efa0c5f0d76b1b1f393813eba5c3666e56dc1145e7e1",
       "skillPath": "skills/web-perf/SKILL.md",
-      "computedHash": "a411d7a1d052e39069ad7c898d6b7e22100945a3f104794e0b76e3af480d3f44"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "workers-best-practices": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "1b3d7c9775b20a8437c4a886f613984c8f2fc9b1caa6ad3facc218c085658f60",
       "skillPath": "skills/workers-best-practices/SKILL.md",
-      "computedHash": "c919a93c9db826a0ee2818f6f7977c40c1a43bb87abc848b22181fdbabe2ef80"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "wrangler": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "computedHash": "055566dd7351b7b375964ab2e6a3200f37dc62e683ed3cd34010d8256a8f4bd9",
       "skillPath": "skills/wrangler/SKILL.md",
-      "computedHash": "d2094f7a5a76414fc0cd365fd8ddba3258c2135a1d468b78213c0fa02c309b9b"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

@@ -1,0 +1,71 @@
+{
+  "durationSeconds": 60.0,
+  "durationInFrames": 1800,
+  "fps": 30,
+  "voOffsetSeconds": 2.8,
+  "cues": [
+    {
+      "text": "It\u2019s Friday, 5:30 PM. You finally made it out of work \u2014",
+      "startFrame": 84,
+      "endFrame": 204,
+      "startMs": 2800,
+      "endMs": 6800
+    },
+    {
+      "text": "and all you want tonight is a great movie, fresh popcorn, and zero stress.",
+      "startFrame": 204,
+      "endFrame": 352,
+      "startMs": 6800,
+      "endMs": 11750
+    },
+    {
+      "text": "Normally? You\u2019re opening six cinema tabs, guessing what\u2019s showing in Lekki, Surulere, or Abuja tonight,",
+      "startFrame": 356,
+      "endFrame": 542,
+      "startMs": 11850,
+      "endMs": 18050
+    },
+    {
+      "text": "arguing in the group chat while the best seats disappear.",
+      "startFrame": 542,
+      "endFrame": 632,
+      "startMs": 18050,
+      "endMs": 21050
+    },
+    {
+      "text": "Now picture opening one screen instead. By 5:32, every cinema chain near you is right in front of you.",
+      "startFrame": 635,
+      "endFrame": 830,
+      "startMs": 21150,
+      "endMs": 27650
+    },
+    {
+      "text": "Exact screening times, which hall is IMAX or VIP, and which Nollywood film is packing the Nigerian Box Office.",
+      "startFrame": 834,
+      "endFrame": 1072,
+      "startMs": 27800,
+      "endMs": 35750
+    },
+    {
+      "text": "Even if tonight calls for live theatre at Terra Kulture or MUSON Centre instead,",
+      "startFrame": 1075,
+      "endFrame": 1236,
+      "startMs": 35850,
+      "endMs": 41200
+    },
+    {
+      "text": "your whole night is settled before traffic even clears.",
+      "startFrame": 1236,
+      "endFrame": 1333,
+      "startMs": 41200,
+      "endMs": 44450
+    },
+    {
+      "text": "No guessing. No missed trailers. Just pull up to your seat. Find tonight\u2019s screen on muvidb.com.",
+      "startFrame": 1336,
+      "endFrame": 1527,
+      "startMs": 44550,
+      "endMs": 50900
+    }
+  ]
+}

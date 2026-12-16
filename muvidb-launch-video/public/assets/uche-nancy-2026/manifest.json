@@ -1,0 +1,109 @@
+{
+  "channelLogo": "assets/uche-nancy-2026/channel-avatar.jpg",
+  "actorFiles": {
+    "Chioma Nwosu": "assets/uche-nancy-2026/actors/chioma-nwosu.jpg",
+    "Nadia Buari": "assets/uche-nancy-2026/actors/nadia-buari.webp",
+    "Chinenye Nnebe": "assets/uche-nancy-2026/actors/chinenye-nnebe.webp",
+    "Uche Nancy": "assets/uche-nancy-2026/actors/uche-nancy.webp",
+    "Victory Michael": "assets/uche-nancy-2026/actors/victory-michael.jpg",
+    "Samuel Onot": null
+  },
+  "savedPosters": [
+    {
+      "rank": 1,
+      "title": "The Promise",
+      "rating": 8.9,
+      "liked": 59,
+      "views": 1627306,
+      "file": "assets/uche-nancy-2026/posters/poster_01.jpg"
+    },
+    {
+      "rank": 2,
+      "title": "Less Than Lovers",
+      "rating": 8.9,
+      "liked": 44,
+      "views": 666718,
+      "file": "assets/uche-nancy-2026/posters/poster_02.jpg"
+    },
+    {
+      "rank": 3,
+      "title": "Mama the Feminist",
+      "rating": 8.8,
+      "liked": 61,
+      "views": 1328672,
+      "file": "assets/uche-nancy-2026/posters/poster_03.jpg"
+    },
+    {
+      "rank": 4,
+      "title": "Cheap Wife Wanted",
+      "rating": 8.8,
+      "liked": 67,
+      "views": 1718474,
+      "file": "assets/uche-nancy-2026/posters/poster_04.jpg"
+    },
+    {
+      "rank": 5,
+      "title": "Love and Wahala",
+      "rating": 8.7,
+      "liked": 72,
+      "views": 3235529,
+      "file": "assets/uche-nancy-2026/posters/poster_05.jpg"
+    },
+    {
+      "rank": 6,
+      "title": "Love That Stays",
+      "rating": 8.7,
+      "liked": 67,
+      "views": 1554011,
+      "file": "assets/uche-nancy-2026/posters/poster_06.jpg"
+    },
+    {
+      "rank": 7,
+      "title": "Under This Roof",
+      "rating": 8.7,
+      "liked": 61,
+      "views": 2715515,
+      "file": "assets/uche-nancy-2026/posters/poster_07.jpg"
+    },
+    {
+      "rank": 8,
+      "title": "Between Dad & Us",
+      "rating": 8.7,
+      "liked": 69,
+      "views": 891970,
+      "file": "assets/uche-nancy-2026/posters/poster_08.jpg"
+    },
+    {
+      "rank": 9,
+      "title": "Broken Cradle",
+      "rating": 8.7,
+      "liked": 61,
+      "views": 1254849,
+      "file": "assets/uche-nancy-2026/posters/poster_09.webp"
+    },
+    {
+      "rank": 10,
+      "title": "Twins and Tangle",
+      "rating": 8.6,
+      "liked": 35,
+      "views": 3221378,
+      "file": "assets/uche-nancy-2026/posters/poster_10.jpg"
+    },
+    {
+      "rank": 11,
+      "title": "Desperate Chic",
+      "rating": 8.6,
+      "liked": 59,
+      "views": 2828480,
+      "file": "assets/uche-nancy-2026/posters/poster_11.jpg"
+    },
+    {
+      "rank": 12,
+      "title": "Surprise Package",
+      "rating": 8.6,
+      "liked": 61,
+      "views": 2063682,
+      "file": "assets/uche-nancy-2026/posters/poster_12.jpg"
+    }
+  ]
+}

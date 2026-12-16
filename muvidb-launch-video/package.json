@@ -46,7 +46,19 @@
     "rewind:studio": "remotion studio",
     "rewind:video": "remotion render RewindVideo out/rewind-video.mp4 --codec=h264 --pixel-format=yuv420p --image-format=png --muted",
     "rewind:story": "remotion still RewindStory out/rewind-story.png",
-    "rewind:feed": "remotion still RewindFeed out/rewind-feed.png"
+    "rewind:feed": "remotion still RewindFeed out/rewind-feed.png",
+    "wrap:2026": "remotion render MuviDB2026Wrap out/muvidb-2026-wrap.mp4 --codec=h264 --pixel-format=yuv420p --image-format=png --muted",
+    "wrap:2026:cover": "remotion still MuviDB2026WrapCover out/muvidb-2026-wrap-cover.png",
+    "recap:uchenancy": "remotion render UcheNancy2026Recap out/uche-nancy-2026-recap.mp4 --codec=h264 --pixel-format=yuv420p --image-format=png --muted",
+    "recap:uchenancy:cover": "remotion still UcheNancy2026RecapCover out/uche-nancy-2026-recap-cover.png",
+    "features:audio": "python scripts/build-feature-series-audio.py",
+    "features:f1": "remotion render src/feature-series/entry.ts Feature1CinemaVertical out/muvidb-feature1-cinema-vertical.mp4 --codec=h264 --pixel-format=yuv420p",
+    "features:f2": "remotion render src/feature-series/entry.ts Feature2DiscoveryVertical out/muvidb-feature2-discovery-vertical.mp4 --codec=h264 --pixel-format=yuv420p",
+    "features:f3": "remotion render src/feature-series/entry.ts Feature3ProVertical out/muvidb-feature3-pro-vertical.mp4 --codec=h264 --pixel-format=yuv420p",
+    "features:f4": "remotion render src/feature-series/entry.ts Feature4EcosystemVertical out/muvidb-feature4-ecosystem-vertical.mp4 --codec=h264 --pixel-format=yuv420p",
+    "features:all": "npm run features:f1 && npm run features:f2 && npm run features:f3 && npm run features:f4",
+    "origami:audio": "python scripts/build-origami-friday-audio.py",
+    "origami:friday": "remotion render src/origami-friday/entry.ts OrigamiFridayVertical out/muvidb-origami-friday-vertical.mp4 --codec=h264 --pixel-format=yuv420p"
   },
   "sideEffects": [
     "*.css"

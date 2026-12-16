@@ -1,0 +1,324 @@
+{
+  "asOf": "2026-12-14T10:32:10.276Z",
+  "totalEntriesCount": 4005,
+  "movieCount": 3709,
+  "seriesCount": 296,
+  "nollywoodCount": 3799,
+  "youtubeCount": 2986,
+  "cinemaCount": 571,
+  "taggedMoviesCount": 2200,
+  "totalActorCredits": 29804,
+  "uniqueActorsCount": 13175,
+  "totalViews2026": 3044993330,
+  "playsCount": 554,
+  "rewindEligibleCount": 780,
+  "topGenres": [
+    {
+      "name": "Drama",
+      "count": 1912
+    },
+    {
+      "name": "Romance",
+      "count": 366
+    },
+    {
+      "name": "Comedy",
+      "count": 253
+    },
+    {
+      "name": "Thriller",
+      "count": 235
+    },
+    {
+      "name": "Family",
+      "count": 201
+    },
+    {
+      "name": "Action",
+      "count": 107
+    },
+    {
+      "name": "Crime",
+      "count": 88
+    },
+    {
+      "name": "Mystery",
+      "count": 80
+    },
+    {
+      "name": "Epic",
+      "count": 76
+    },
+    {
+      "name": "Documentary",
+      "count": 74
+    },
+    {
+      "name": "Juju & Supernatural",
+      "count": 60
+    },
+    {
+      "name": "Faith",
+      "count": 35
+    }
+  ],
+  "topActors": [
+    {
+      "rank": 1,
+      "id": "bedfc784-d1ab-414b-a76a-58fa162a022d",
+      "name": "Odunlade Adekola",
+      "slug": "odunlade-adekola",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/baba-segi-odunlade-adekola-bedfc784.jpg",
+      "count": 169
+    },
+    {
+      "rank": 2,
+      "id": "f878823b-4ebd-41b0-aa5b-2b97668a8426",
+      "name": "Ayo Olaiya",
+      "slug": "ayo-olaiya-2",
+      "photo_url": "https://1s8yfxw74q.ufs.sh/f/QCXeBA9u0PphhKxtjz58ym9Of1XHKluV6U8NFSnrdciLCpPv",
+      "count": 130
+    },
+    {
+      "rank": 3,
+      "id": "2318f172-1619-41b2-9e66-540e018e6ebb",
+      "name": "Anike Ami",
+      "slug": "anike-ami",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/d3c32679-eec1-4c7a-be35-d1d36d6a1e03.webp",
+      "count": 129
+    },
+    {
+      "rank": 4,
+      "id": "98bf177a-1d3d-40bd-a50f-2891cb4e45d2",
+      "name": "Habeeb Alagbe",
+      "slug": "habeeb-alagbe",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/da524a14-de56-4579-b648-381abe141e16.webp",
+      "count": 123
+    },
+    {
+      "rank": 5,
+      "id": "00bae1b6-ce93-477b-9b56-74791b056526",
+      "name": "Saliu Gbolagade",
+      "slug": "saliu-gbolagade-ogboluke",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/40997ce1-2912-4840-b927-e26fef92a86f.webp",
+      "count": 120
+    },
+    {
+      "rank": 6,
+      "id": "bcd1b27a-2e50-4ffd-9f0e-65cd89733eac",
+      "name": "Maurice Sam",
+      "slug": "maurice-sam",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/41edb573-0ca8-4741-adf7-e5f50f852ff4.webp",
+      "count": 104
+    },
+    {
+      "rank": 7,
+      "id": "b2230b44-ddc4-4be0-9284-0109bdb041cc",
+      "name": "Juliet Jatto",
+      "slug": "juliet-jatto",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/60c98b1e-a786-4e42-b546-09599d2c85cb.webp",
+      "count": 97
+    },
+    {
+      "rank": 8,
+      "id": "675faaf1-4f69-4365-a789-eb1fbdabac15",
+      "name": "Toyin Oladiran",
+      "slug": "toyin-oladiran-abeni-agbon",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/e7e3d9ed-78b0-445f-9e9d-abb5d21c0ce8.webp",
+      "count": 93
+    },
+    {
+      "rank": 9,
+      "id": "f385594c-a982-42a7-aac2-b702062097b0",
+      "name": "Damilola Oni",
+      "slug": "damilola-oni",
+      "photo_url": "https://1s8yfxw74q.ufs.sh/f/QCXeBA9u0PphEPmQ3jXvnjrShWcJCBqYKofIUzx94kvZXD3N",
+      "count": 87
+    },
+    {
+      "rank": 10,
+      "id": "f8a53d1d-84a8-48a4-9e83-b3ec2ac16e6f",
+      "name": "Lanre Adediwura",
+      "slug": "lanre-adediwura",
+      "photo_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/people/0fbb6b49-9f38-4c23-9c49-e9428fad4398.webp",
+      "count": 84
+    }
+  ],
+  "topFilmsByViews": [
+    {
+      "id": "42aa8ce8-1eea-4d27-b619-8f0d092772e8",
+      "title": "My 30th Wedding",
+      "slug": "my-30th-wedding",
+      "view_count": 31479508,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/my-30th-wedding-42aa8c.jpg",
+      "release_type": "youtube",
+      "genres": [
+        "Romance"
+      ]
+    },
+    {
+      "id": "608155f3-be65-4cf3-8e03-d14c631ee449",
+      "title": "Beyond Blood",
+      "slug": "beyond-blood",
+      "view_count": 24108962,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/060532d9-5833-4ac8-8b45-cd18ea18e2d8.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Drama",
+        "Family"
+      ]
+    },
+    {
+      "id": "0be52c88-35a6-4fa8-8fd5-9b67bfc72d36",
+      "title": "Sibe (The Movie)",
+      "slug": "sibe-the-movie-2026",
+      "view_count": 22680842,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/a55cdd5f-1d86-4f48-abb3-0d156b0ad7fd.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Comedy",
+        "Drama"
+      ]
+    },
+    {
+      "id": "eac5d9e8-a504-433a-8818-9e181fef8b38",
+      "title": "Second Chances",
+      "slug": "second-chances",
+      "view_count": 18852151,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/films/second-chances-poster.jpg",
+      "release_type": "youtube",
+      "genres": null
+    },
+    {
+      "id": "e0ba6d29-3799-48f5-ac28-65519291cc85",
+      "title": "Mirrors and Reflections",
+      "slug": "mirrors-and-reflections-starring-bimbo-ademoye-sonia-uche-clinton-joshua-latest-2026-movie",
+      "view_count": 17572666,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/e0ba6d29-mirrors-and-reflections.jpg",
+      "release_type": "youtube",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": "6cd8f58d-a7d2-4976-bc38-b7791c083dd2",
+      "title": "Mother's Bargain",
+      "slug": "mothers-bargain",
+      "view_count": 16170128,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/mothers-bargain-6cd8f5.jpg",
+      "release_type": "youtube",
+      "genres": [
+        "Drama"
+      ]
+    },
+    {
+      "id": "22dd8623-9bb0-4eda-a5fe-0852cf83b040",
+      "title": "Class Character",
+      "slug": "class-character",
+      "view_count": 14804190,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/films/class-character-poster.jpg",
+      "release_type": "youtube",
+      "genres": null
+    },
+    {
+      "id": "5f95c36f-946a-445b-a842-9f905d5c2b5a",
+      "title": "Love Me Twice",
+      "slug": "love-me-twice-3",
+      "view_count": 12608320,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/films/twice-the-love-poster.webp",
+      "release_type": "youtube",
+      "genres": null
+    },
+    {
+      "id": "3af2c493-3858-4033-8ff2-3a63176fff3d",
+      "title": "A Place with You",
+      "slug": "a-place-with-you-2",
+      "view_count": 12200405,
+      "poster_url": "https://africanmoviedb.com/image/title/zg9oj1dw2ytixedcy0v2zzny.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Romance"
+      ]
+    },
+    {
+      "id": "4e32b8f3-d8b1-448a-aa8f-4541d2397114",
+      "title": "Blood Not Sisters",
+      "slug": "blood-not-sisters",
+      "view_count": 11927102,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/dbfc23f6-cee7-4fa1-aa70-99e7144f3d63.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Romance",
+        "Family"
+      ]
+    },
+    {
+      "id": "4bb3cb32-9848-4d0c-b471-a89d05216f5f",
+      "title": "7 Years Silence",
+      "slug": "7-years-silence",
+      "view_count": 11763533,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/3ecc2503-bf3a-4e32-867e-9e3cfac8a0aa.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Drama",
+        "Romance",
+        "Family"
+      ]
+    },
+    {
+      "id": "9e668214-0c8b-4223-bd3f-2c36b688daa9",
+      "title": "Just Before Forever",
+      "slug": "just-before-forever",
+      "view_count": 11557765,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/films/just-a-crush-poster.jpg",
+      "release_type": "youtube",
+      "genres": null
+    },
+    {
+      "id": "2e62277c-a698-472d-a36c-5de6ca8fedfb",
+      "title": "The Long Way Home",
+      "slug": "the-long-way-home",
+      "view_count": 11039303,
+      "poster_url": "https://www.nollymeter.com/uploads/poster/poster_1783380367.jpg",
+      "release_type": "youtube",
+      "genres": null
+    },
+    {
+      "id": "7857ac33-63d9-47d4-a013-505fa89dd93c",
+      "title": "Mother's Bargain 2",
+      "slug": "mothers-bargain-2",
+      "view_count": 11035769,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/628799b9-6156-48fb-98dc-35e435e42fa1.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Drama",
+        "Romance"
+      ]
+    },
+    {
+      "id": "dec7292f-0a48-46d6-b490-9de4ddd9a36a",
+      "title": "Koleoso Part 14",
+      "slug": "koleoso-part-14-2",
+      "view_count": 10822034,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/949ba365-8be0-465f-ac34-886923113bed.webp",
+      "release_type": "youtube",
+      "genres": [
+        "Mystery",
+        "Crime",
+        "Drama",
+        "Juju & Supernatural"
+      ]
+    },
+    {
+      "id": "43b66ac2-b6a4-41f8-aa49-bb665acaaf06",
+      "title": "Child of Thunder",
+      "slug": "child-of-thunder",
+      "view_count": 10738720,
+      "poster_url": "https://pkenrmorywmuvnzfoylp.supabase.co/storage/v1/object/public/posters/films/child-of-thunder-poster.jpg",
+      "release_type": "youtube",
+      "genres": [
+        "Drama"
+      ]
+    }
+  ]
+}
