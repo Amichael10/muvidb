@@ -286,9 +286,9 @@ export const PERSON_SUBMIT_FIELDS = [
     placeholder: 'A few sentences about their career',
   },
   {
-    key: 'films', label: "Films they've worked on", kind: 'textarea', step: 3, rows: 3,
-    placeholder: 'One title per line, or comma-separated',
-    help: 'Free text — an editor links these to the catalogue by hand.',
+    key: 'films', label: "Films they've worked on", kind: 'film_picker', step: 3, rows: 3,
+    placeholder: 'Search MuviDB films (e.g. Chasing Shadows) or type unlisted titles',
+    help: 'Pick the matching film from the catalogue so we link the exact title and year.',
   },
   { key: 'date_of_birth', label: 'Date of birth', kind: 'date', step: 3 },
   { key: 'birthplace', label: 'Birthplace', kind: 'text', step: 3, placeholder: 'City, country' },
@@ -505,12 +505,12 @@ export function compactFields(fields = {}) {
 // --- Typed helpers --------------------------------------------------------
 
 // Suggest a missing actor/crew member. Required: name, socials, sex. Optional:
-// bio, photo (URL), date_of_birth, films (free-text list of titles).
-export function suggestNewPerson({ name, social_link, sex, bio, image_path, date_of_birth, films, note }) {
+// bio, photo (URL), date_of_birth, films (text list) + linked_films ([{ id, title, year, role }]).
+export function suggestNewPerson({ name, social_link, sex, bio, image_path, date_of_birth, films, linked_films, note }) {
   return submit({
     type: CONTRIBUTION_TYPES.NEW_PERSON,
     target_table: 'people',
-    payload: { name, social_link, sex, bio, date_of_birth, films },
+    payload: compactFields({ name, social_link, sex, bio, date_of_birth, films, linked_films }),
     image_path,
     note,
   });

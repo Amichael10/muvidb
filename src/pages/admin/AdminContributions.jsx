@@ -20,6 +20,8 @@ import { fetchChannelData } from '../../lib/youtube';
 import { authHeaders } from '../../lib/apiAuth';
 import PendingMediaReview from '../../components/admin/PendingMediaReview';
 import AdminActorCredits from './AdminActorCredits';
+import AdminPersonFilmMatcher from '../../components/admin/AdminPersonFilmMatcher';
+import { defaultCreditRole, parseFilmTitleList } from '../../lib/filmContributionMatch';
 
 // Map a single submitted social URL to the right people.* column.
 function socialField(url = '') {
@@ -149,7 +151,7 @@ function proposedEntries(item) {
   const source = CREATE_TYPES.has(item.type) ? item.payload || {} : proposedParts(item).fields;
   const order = (SCHEMA_FIELDS[item.type] || []).map((f) => f.key);
   return Object.keys(source)
-    .filter((k) => hasValue(source[k]))
+    .filter((k) => k !== 'linked_films' && hasValue(source[k]))
     .sort((a, b) => {
       const ia = order.indexOf(a);
       const ib = order.indexOf(b);
@@ -313,10 +315,13 @@ function FieldEditor({ def, value, onChange }) {
   const kind = def.kind || 'text';
 
   if (kind === 'textarea') {
+    const str = String(value ?? '');
+    const estLines = str.split('\n').reduce((acc, line) => acc + Math.max(1, Math.ceil(line.length / 72)), 0);
+    const compactRows = Math.min(def.rows || 5, Math.max(1, estLines));
     return (
       <textarea
-        rows={def.rows || 3}
-        value={value ?? ''}
+        rows={compactRows}
+        value={str}
         onChange={(e) => onChange(e.target.value)}
         className={`${inputCls} resize-y leading-relaxed`}
       />
@@ -428,11 +433,17 @@ function parseYoutubeId(val) {
 }
 
 /** One review row: tick it to apply, and correct it in place before you do. */
-function ReviewField({ def, original, value, selected, onToggle, onChange, onRevert, currentDbValue }) {
+function ReviewField({ def, original, value, selected, onToggle, onChange, onRevert, currentDbValue, extraWide = false, children }) {
   const edited = !sameValue(value, original);
-  const wide = def.kind === 'textarea' || def.kind === 'multiselect';
+  const wide = extraWide || def.kind === 'textarea' || def.kind === 'multiselect' || def.kind === 'film_picker';
   const [showPlayer, setShowPlayer] = useState(false);
   const ytId = (def?.key === 'trailer_youtube_id' || def?.label?.toLowerCase().includes('trailer') || def?.label?.toLowerCase().includes('youtube')) ? parseYoutubeId(value) : null;
+  const looksInvalidUrl =
+    def.kind === 'url' &&
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    !/^(https?:\/\/|@)/i.test(value.trim()) &&
+    !/\.(com|ng|tv|org|io|net|co)\//i.test(value.trim());
 
   return (
     <div
@@ -531,12 +542,19 @@ function ReviewField({ def, original, value, selected, onToggle, onChange, onRev
           {displayValue(currentDbValue)}
         </p>
       )}
+      {looksInvalidUrl && (
+        <p className="text-amber-400 text-[10px] font-semibold mt-1.5 flex items-center gap-1">
+          <Icon icon="solar:danger-triangle-bold" width="12" />
+          Not a link — edit to a valid URL or untick before approving
+        </p>
+      )}
       {edited && (
         <p className="text-amber-400/90 text-[10px] mt-1 truncate" title={displayValue(original)}>
           <span className="font-bold">Original: </span>
           {displayValue(original) || '—'}
         </p>
       )}
+      {children}
     </div>
   );
 }
@@ -554,6 +572,8 @@ export default function AdminContributions() {
   // Admin corrections, keyed contribution id -> payload key. A key is only
   // present once it has been touched; everything else falls back to the payload.
   const [edits, setEdits] = useState({});
+  // Selected catalogue film credits to link when approving `new_person`
+  const [selectedFilmCredits, setSelectedFilmCredits] = useState({});
 
   useEffect(() => { fetchItems(); }, []);
 
@@ -768,11 +788,18 @@ export default function AdminContributions() {
           else unusable.push(k);
         }
 
-        // `films` is free text the contributor typed; there is nothing to link
-        // it to yet, so it rides along in the bio for an editor to work from.
+        // `films` can be linked directly to catalogue `credits` rows via the
+        // disambiguator above; only unlinked titles stay in bio as a note.
+        const linkedSelection = selectedFilmCredits[item.id] || [];
+        const linkedTitleKeys = linkedSelection.map((c) => String(c.title || '').trim().toLowerCase()).filter(Boolean);
+        const rawSubmittedTitles = hasValue(picked.films) ? parseFilmTitleList(picked.films) : [];
+        const unmatchedTitles = rawSubmittedTitles.filter(
+          (t) => !linkedTitleKeys.some((lt) => lt.includes(t.toLowerCase()) || t.toLowerCase().includes(lt))
+        );
+
         const bioBits = [];
         if (hasValue(picked.bio)) bioBits.push(String(picked.bio).trim());
-        if (hasValue(picked.films)) bioBits.push(`Filmography (community-submitted): ${String(picked.films).trim()}`);
+        if (unmatchedTitles.length) bioBits.push(`Filmography (community-submitted): ${unmatchedTitles.join(', ')}`);
         if (bioBits.length) insert.bio = bioBits.join('\n\n');
 
         if (sel.__image && item.image_path) {
@@ -781,9 +808,45 @@ export default function AdminContributions() {
           insert.photo_url = url;
         }
 
-        const { error: insErr } = await supabase.from('people').insert(insert);
+        const { data: createdPerson, error: insErr } = await supabase
+          .from('people')
+          .insert(insert)
+          .select('id, slug, name')
+          .single();
         if (insErr) throw insErr;
+
+        // Zero-duplicate credit insertion for every matched film picked on review
+        const linkedNames = [];
+        for (const credit of linkedSelection) {
+          if (!credit?.filmId || !createdPerson?.id) continue;
+          const creditRole = credit.role || defaultCreditRole(insert.known_for_department);
+          const { data: existingCredit } = await supabase
+            .from('credits')
+            .select('id')
+            .eq('film_id', credit.filmId)
+            .eq('person_id', createdPerson.id)
+            .eq('role', creditRole)
+            .maybeSingle();
+
+          if (!existingCredit) {
+            const { error: credErr } = await supabase.from('credits').insert({
+              film_id: credit.filmId,
+              person_id: createdPerson.id,
+              role: creditRole,
+              character_name: credit.character_name?.trim() || null,
+              billing_order: 99,
+            });
+            if (credErr) {
+              console.warn('Credit insert warning on new_person:', credErr);
+              notes.push(`credit link skipped on "${credit.title}"`);
+              continue;
+            }
+          }
+          linkedNames.push(`${credit.title}${credit.year ? ` (${credit.year})` : ''}`);
+        }
+
         appliedSummary = `Created person with: ${Object.keys(insert).join(', ')}`;
+        if (linkedNames.length) notes.push(`credits linked: ${linkedNames.join(', ')}`);
         if (unusable.length) notes.push(`no column for: ${unusable.join(', ')}`);
       } else if (item.type === 'new_film') {
         const { picked, edited } = pickValues(item, sel, editRow);
@@ -1269,21 +1332,50 @@ export default function AdminContributions() {
                       {entries.map(([k, original]) => {
                         const targetEntity = item.target_id ? targets[item.target_table]?.[item.target_id] : null;
                         const currentDbVal = targetEntity ? targetEntity[k] : null;
+                        const val = currentValue(editRow, k, original);
+                        const deptVal = currentValue(editRow, 'known_for_department', item.payload?.known_for_department);
                         return (
                           <ReviewField
                             key={k}
                             def={fieldDef(item.type, k)}
                             original={original}
-                            value={currentValue(editRow, k, original)}
+                            value={val}
                             selected={!!sel[k]}
                             onToggle={() => toggleField(item.id, k)}
                             onChange={(v) => setFieldValue(item.id, k, v)}
                             onRevert={() => revertField(item.id, k)}
                             currentDbValue={currentDbVal}
-                          />
+                            extraWide={item.type === 'new_person' && k === 'films'}
+                          >
+                            {item.type === 'new_person' && k === 'films' && (
+                              <AdminPersonFilmMatcher
+                                rawFilmsText={String(val ?? '')}
+                                prelinkedFilms={item.payload?.linked_films || []}
+                                defaultRole={defaultCreditRole(deptVal)}
+                                selectedCredits={selectedFilmCredits[item.id] || []}
+                                onSelectedCreditsChange={(next) =>
+                                  setSelectedFilmCredits((prev) => ({ ...prev, [item.id]: next }))
+                                }
+                              />
+                            )}
+                          </ReviewField>
                         );
                       })}
                     </div>
+
+                    {item.type === 'new_person' && !entries.some(([k]) => k === 'films') && (
+                      <div className="rounded-xl p-3 border border-border/40 bg-surface-2">
+                        <AdminPersonFilmMatcher
+                          rawFilmsText=""
+                          prelinkedFilms={item.payload?.linked_films || []}
+                          defaultRole={defaultCreditRole(currentValue(editRow, 'known_for_department', item.payload?.known_for_department))}
+                          selectedCredits={selectedFilmCredits[item.id] || []}
+                          onSelectedCreditsChange={(next) =>
+                            setSelectedFilmCredits((prev) => ({ ...prev, [item.id]: next }))
+                          }
+                        />
+                      </div>
+                    )}
 
                     {legacyNote && isEdit && (
                       <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-xs text-amber-200">

@@ -16,6 +16,8 @@ import {
   compactFields,
 } from '../../lib/contributions';
 import { uploadContributionImage } from '../../lib/imageUpload';
+import FilmCreditSearchPicker from './FilmCreditSearchPicker';
+import { parseFilmTitleList } from '../../lib/filmContributionMatch';
 
 // Shared modal shell ---------------------------------------------------------
 function ModalShell({ title, subtitle, onClose, children }) {
@@ -162,6 +164,7 @@ export function SuggestPersonModal({ onClose }) {
   const [f, setF] = useState({
     name: '', social_link: '', sex: '', bio: '', date_of_birth: '', films: '',
   });
+  const [linkedFilms, setLinkedFilms] = useState([]);
   const [imagePath, setImagePath] = useState(null);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -171,7 +174,19 @@ export function SuggestPersonModal({ onClose }) {
       toast.error('Name, a social link, and sex are required.');
       return;
     }
-    run(() => suggestNewPerson({ ...f, image_path: imagePath }));
+    const combinedTitles = [
+      ...linkedFilms.map((lf) => lf.title),
+      ...parseFilmTitleList(f.films),
+    ].filter((v, idx, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx);
+
+    run(() =>
+      suggestNewPerson({
+        ...f,
+        films: combinedTitles.join(', '),
+        linked_films: linkedFilms.length ? linkedFilms : undefined,
+        image_path: imagePath,
+      })
+    );
   };
 
   return (
@@ -195,7 +210,12 @@ export function SuggestPersonModal({ onClose }) {
           </select>
         </Field>
         <Field label="Films they've acted in / worked on">
-          <textarea className={`${inputCls} resize-none h-20`} value={f.films} onChange={set('films')} placeholder="One title per line, or comma-separated" />
+          <FilmCreditSearchPicker
+            linkedFilms={linkedFilms}
+            onLinkedFilmsChange={setLinkedFilms}
+            unlistedText={f.films}
+            onUnlistedTextChange={(val) => setF((p) => ({ ...p, films: val }))}
+          />
         </Field>
         <Field label="Date of birth">
           <input type="date" className={inputCls} value={f.date_of_birth} onChange={set('date_of_birth')} />

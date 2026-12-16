@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { uploadContributionImage } from '../lib/imageUpload';
 import { useLocalStorageDraft } from '../hooks/useLocalStorageDraft';
+import FilmCreditSearchPicker from '../components/contribute/FilmCreditSearchPicker';
+import { defaultCreditRole, parseFilmTitleList } from '../lib/filmContributionMatch';
 import {
   SUBMIT_KINDS,
   SUBMIT_STEPS,
@@ -155,7 +157,21 @@ function ImageField({ field, path, onUploaded }) {
   );
 }
 
-function FieldInput({ field, value, onChange }) {
+function FieldInput({ field, value, onChange, linkedFilms = [], onLinkedFilmsChange, defaultRole = 'actor' }) {
+  if (field.kind === 'film_picker') {
+    return (
+      <FieldShell field={field}>
+        <FilmCreditSearchPicker
+          linkedFilms={linkedFilms}
+          onLinkedFilmsChange={onLinkedFilmsChange}
+          unlistedText={value ?? ''}
+          onUnlistedTextChange={onChange}
+          defaultRole={defaultRole}
+        />
+      </FieldShell>
+    );
+  }
+
   if (field.kind === 'textarea') {
     return (
       <FieldShell field={field}>
@@ -659,10 +675,21 @@ function SubmitWizard({ spec }) {
       return;
     }
 
+    const linked = Array.isArray(values.linked_films) ? values.linked_films : [];
+    const mergedTitles = [
+      ...linked.map((lf) => lf.title),
+      ...parseFilmTitleList(values.films),
+    ].filter((v, idx, arr) => arr.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === idx);
+
+    const payloadFields = {
+      ...values,
+      ...(mergedTitles.length ? { films: mergedTitles.join(', ') } : {}),
+    };
+
     setSubmitting(true);
     const result = await submitNewRecord({
       kind: spec.kind,
-      fields: values,
+      fields: payloadFields,
       image_path: imagePath,
       note: note.trim() || null,
     });
@@ -790,6 +817,9 @@ function SubmitWizard({ spec }) {
                     field={field}
                     value={values[field.key]}
                     onChange={setValue(field.key)}
+                    linkedFilms={Array.isArray(values.linked_films) ? values.linked_films : []}
+                    onLinkedFilmsChange={setValue('linked_films')}
+                    defaultRole={defaultCreditRole(values.known_for_department)}
                   />
                 ),
               )}
@@ -848,7 +878,15 @@ function SubmitWizard({ spec }) {
                         );
                       }
 
-                      const display = formatValue(field, values[field.key]);
+                      const display =
+                        field.kind === 'film_picker'
+                          ? [
+                              ...(Array.isArray(values.linked_films)
+                                ? values.linked_films.map((lf) => `${lf.title}${lf.year ? ` (${lf.year})` : ''} [${lf.role || 'actor'}]`)
+                                : []),
+                              ...parseFilmTitleList(values[field.key]),
+                            ].join(', ')
+                          : formatValue(field, values[field.key]);
                       return (
                         <div key={field.key} className="flex gap-4 sm:gap-6">
                           <dt className="w-32 shrink-0 text-xs font-bold text-text-muted sm:w-44">
