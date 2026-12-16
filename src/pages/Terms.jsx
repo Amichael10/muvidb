@@ -21,7 +21,7 @@ export default function Terms() {
             Terms of Service
           </h1>
           <p className="text-text-muted text-xs uppercase tracking-widest font-bold opacity-60">
-            Last Updated: June 2026
+            Last Updated: December 2026
           </p>
         </div>
       </div>
@@ -111,9 +111,9 @@ export default function Terms() {
             <li>Submit false, misleading, or impersonating information, including fake reviews or suggestions.</li>
             <li>Infringe anyone's intellectual property, privacy, or other rights.</li>
             <li>Post spam, commercial promotions, or advertisements without our permission.</li>
-            <li>Scrape, crawl, copy, or harvest the database or any content except as expressly permitted by us.</li>
+            <li>Scrape, crawl, mirror, copy, or harvest the database, talent profiles, film credits, box-office figures, or API responses except as expressly permitted by us in writing or under an active MuviDB Developer API key.</li>
             <li>Attempt to gain unauthorized access to the Platform, other accounts, or our systems, or interfere with the service's security or operation.</li>
-            <li>Use automated means or bots to access the Platform in a way that burdens our infrastructure.</li>
+            <li>Use automated scripts, headless browsers, rotating proxies, spoofed browser User-Agents, or cloud VMs to access the Platform in a way that harvests data or burdens our compute and bandwidth infrastructure.</li>
           </ul>
           <p>
             We may, at our discretion, remove content that violates these Terms or is otherwise
@@ -122,7 +122,39 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">7. Intellectual Property</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">7. Anti-Scraping, Automated Access & Enforcement</h2>
+          <p>
+            MuviDB invests significant editorial and technical resources curating African film, stage,
+            box-office, and talent records. Unauthorized automated data collection is strictly
+            prohibited:
+          </p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>
+              <strong>No Unlicensed Scraping or Dataset Harvesting:</strong> You may not run scrapers,
+              spiders, headless browsers, AI dataset harvesters, or bulk downloaders against film,
+              talent, box-office, search, sitemap, or internal API routes for model training, data
+              resale, competitive directories, or database mirroring.
+            </li>
+            <li>
+              <strong>Permitted Access Only:</strong> Verified search-engine indexing and interactive
+              user-requested previews follow our{' '}
+              <a href="/robots.txt" className="text-brand hover:underline font-bold">robots.txt</a>{' '}
+              rules. Programmatic or commercial access requires a valid API key obtained through our{' '}
+              <Link to="/developers" className="text-brand hover:underline font-bold">Developer API</Link>{' '}
+              and compliance with tier rate limits.
+            </li>
+            <li>
+              <strong>Technical Countermeasures:</strong> We actively monitor request velocity and
+              signatures. Traffic exhibiting scraping or proxy/User-Agent spoofing behaviour may be
+              rate-limited, blocked at the network edge, or automatically redirected to synthetic
+              sample datasets without prior notice, and we reserve the right to seek damages and
+              equitable relief for infrastructure abuse.
+            </li>
+          </ul>
+        </section>
+
+        <section className="space-y-4">
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">8. Intellectual Property</h2>
           <p>
             The MuviDB name, logo, wordmarks, design, software, and the selection and arrangement
             of the database are owned by MuviDB or its licensors and are protected by applicable
@@ -139,7 +171,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">8. Third-Party Content & Links</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">9. Third-Party Content & Links</h2>
           <p>
             The Platform may display or link to third-party content and services, such as video
             trailers, streaming availability, cinema showtimes, and external websites. We do not
@@ -151,7 +183,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">9. Disclaimers</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">10. Disclaimers</h2>
           <p>
             MuviDB is provided on an "as is" and "as available" basis. While we work to keep our
             film and talent data accurate, we make no warranties — express or implied — about the
@@ -161,7 +193,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">10. Limitation of Liability</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">11. Limitation of Liability</h2>
           <p>
             To the maximum extent permitted by law, MuviDB and its operators will not be liable
             for any indirect, incidental, special, consequential, or punitive damages, or for any
@@ -171,7 +203,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">11. Indemnification</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">12. Indemnification</h2>
           <p>
             You agree to indemnify and hold MuviDB and its operators harmless from any claims,
             damages, losses, or expenses (including reasonable legal fees) arising out of your
@@ -180,7 +212,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">12. Suspension & Termination</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">13. Suspension & Termination</h2>
           <p>
             You may stop using MuviDB and delete your account at any time from your Dashboard. We
             may suspend or terminate your access if you breach these Terms, if required by law, or
@@ -191,7 +223,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">13. Changes to These Terms</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">14. Changes to These Terms</h2>
           <p>
             We may update these Terms from time to time. When we make material changes, we will
             update the "Last Updated" date above and, where appropriate, notify you. Your
@@ -200,7 +232,7 @@ export default function Terms() {
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">14. Governing Law</h2>
+          <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">15. Governing Law</h2>
           <p>
             These Terms are governed by the laws of the Federal Republic of Nigeria, without
             regard to its conflict-of-law rules. Subject to any mandatory rights you have under

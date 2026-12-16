@@ -85,22 +85,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const pathname = pathnameFromReq(req);
 
-    // Serve synthetic 1,000-person decoy HTML to blocked AI scrapers / blocked IPs
+    // Redirect blocked scrapers / blocked IPs straight to the static CDN false dataset
+    // (/archive-sample.html) with zero database queries and zero follow-up compute,
     // while explicitly sparing Googlebot and other verified search engines inside rejectIfBlocked.
     try {
       const { rejectIfBlocked, trackPageHit } = await import('./_lib/scrape_guard.js');
       if (await rejectIfBlocked(req)) {
-        const { getDecoyPageTitleAndHtml, applyDecoyResponseHeaders } = await import('./_lib/ai_decoy.js');
-        const proto = headerString(req.headers['x-forwarded-proto']) || 'https';
-        const host =
-          headerString(req.headers['x-forwarded-host']) ||
-          headerString(req.headers.host) ||
-          'muvidb.com';
-        const { html } = getDecoyPageTitleAndHtml(pathname, `${proto}://${host}`);
-        res.status(200);
+        const { applyDecoyResponseHeaders } = await import('./_lib/ai_decoy.js');
+        res.status(302);
         applyDecoyResponseHeaders(res, 'text/html; charset=utf-8');
-        res.setHeader('X-MuviDB-SSR', 'decoy');
-        res.end(html);
+        res.setHeader('Location', '/archive-sample.html');
+        res.setHeader('X-MuviDB-SSR', 'decoy-redirect');
+        res.end('');
         return;
       }
       if (

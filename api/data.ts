@@ -17,6 +17,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const raw = req.query._r;
     const key = Array.isArray(raw) ? raw[0] : raw;
 
+    // Redirect blocked scrapers / blocked IPs hitting public catalog API routes
+    // straight to the static synthetic JSON dataset (/llms-sample.json) before querying Supabase.
+    if (key === 'films' || key === 'people' || key === 'channels' || key === 'content') {
+      try {
+        const { rejectIfBlocked } = await import('./_lib/scrape_guard.js');
+        if (await rejectIfBlocked(req)) {
+          const { applyDecoyResponseHeaders } = await import('./_lib/ai_decoy.js');
+          res.status(302);
+          applyDecoyResponseHeaders(res, 'application/json; charset=utf-8');
+          res.setHeader('Location', '/llms-sample.json');
+          res.setHeader('X-MuviDB-Data', 'decoy-redirect');
+          res.end('');
+          return;
+        }
+      } catch {
+        // Ignore guard errors on API read path
+      }
+    }
+
     // Lazy-load handlers so a bad import cannot crash the whole function at cold start.
     if (key === 'films') {
       const { handleFilms } = await import('./_lib/films_handler.js');

@@ -29,7 +29,7 @@ export default function Privacy() {
             Privacy Policy
           </h1>
           <p className="text-text-muted text-xs uppercase tracking-widest font-bold opacity-60">
-            Last updated: August 2026
+            Last updated: December 2026
           </p>
           <p className="mt-3 text-text-muted text-xs max-w-lg mx-auto leading-relaxed">
             Written to meet transparency duties under the Nigeria Data Protection Act 2023
@@ -420,7 +420,7 @@ export default function Privacy() {
 
         <section className="space-y-4">
           <h2 className="text-xl md:text-2xl font-heading font-black text-text-primary tracking-tight">
-            10. Security
+            10. Security & Anti-Scraping Protection
           </h2>
           <p>
             We implement technical and organisational measures appropriate to the volume and
@@ -428,6 +428,17 @@ export default function Privacy() {
             access controls, and database row-level security. No method of transmission or
             storage is perfectly secure; we work to protect your information but cannot
             guarantee absolute security.
+          </p>
+          <p>
+            To protect the Platform against automated data harvesting, bot attacks, and excessive
+            compute consumption, we temporarily record request metadata (such as IP address,
+            User-Agent, request counts, and accessed paths) under our legitimate interests in
+            securing the service. Traffic flagged as automated scraping may be rate-limited,
+            blocked, or redirected to synthetic sample datasets in line with our{' '}
+            <Link to="/terms" className="text-brand hover:underline">
+              Terms of Service
+            </Link>
+            .
           </p>
         </section>
 

@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase.js';
 
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 5 * 60_000;
 const blockCache = new Map<string, { blocked: boolean; checkedAt: number }>();
 const allowCache = new Map<string, { allowed: boolean; checkedAt: number }>();
 
@@ -159,7 +159,7 @@ export async function blockIp(opts: {
   });
 
   if (error) return { ok: false, error: error.message };
-  invalidateBlockedIpCache(ip);
+  blockCache.set(ip, { blocked: true, checkedAt: Date.now() });
   return { ok: true };
 }
 

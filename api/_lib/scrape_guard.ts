@@ -5,10 +5,11 @@
  */
 import { supabase } from './supabase.js';
 import { sendTelegramMessage, telegramConfigured } from './telegram.js';
-import { isIpAllowlisted, isIpBlocked } from './ip_blocklist.js';
+import { blockIp, isIpAllowlisted, isIpBlocked } from './ip_blocklist.js';
 
 const WINDOW_MS = 5 * 60 * 1000;
 const HIT_THRESHOLD = Number(process.env.SCRAPE_ALERT_THRESHOLD || 50);
+const AUTO_BLOCK_THRESHOLD = Number(process.env.SCRAPE_AUTO_BLOCK_THRESHOLD || 75);
 const COOLDOWN_MS = Number(process.env.SCRAPE_ALERT_COOLDOWN_MS || 30 * 60 * 1000);
 
 const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
@@ -24,7 +25,7 @@ export function isTrustedSearchBot(ua: string): boolean {
  * Interactive AI chat assistants (e.g. Google-Extended, GPTBot/ChatGPT-User, ClaudeBot/Claude-Web, PerplexityBot)
  * are allowed to read public SSR pages instead of receiving decoy responses.
  */
-export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|youbot|ccbot|petalbot|amazonbot|Safari\/537\.36;\s*c\s*$/i;
+export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|youbot|ccbot|petalbot|amazonbot|amzn-searchbot|Safari\/537\.36;\s*c\s*$/i;
 
 export function isBlockedUserAgent(ua: string): boolean {
   if (!ua) return false;
@@ -149,6 +150,33 @@ async function recordAndMaybeAlert(
 
   if (hits < HIT_THRESHOLD) return;
 
+  // Auto-redirect high-rate scrapers to static false data without waiting for manual Telegram approval
+  if (hits >= AUTO_BLOCK_THRESHOLD) {
+    const blocked = await blockIp({
+      ip,
+      reason: `Auto-redirected to false data (${hits} hits in ~5m)`,
+      blockedBy: 'auto_guard',
+    });
+    if (blocked.ok) {
+      await sendTelegramMessage({
+        text: [
+          '🛡️ Auto-redirected scraper to false data',
+          `IP: ${ip}`,
+          `Hits: ${hits} in ~5 min (auto threshold ${AUTO_BLOCK_THRESHOLD})`,
+          `Kind: ${kind}`,
+          `UA: ${ua.slice(0, 120) || '(empty)'}`,
+          'Serving: /archive-sample.html & /llms-sample.json',
+          '',
+          `Undo: /allow ${ip}`,
+        ].join('\n'),
+        replyMarkup: {
+          inline_keyboard: [[{ text: '✅ Trust IP (undo)', callback_data: `allow:${ip}` }]],
+        },
+      }).catch(() => {});
+    }
+    return;
+  }
+
   const { data: cool } = await supabase
     .from('scrape_alert_log')
     .select('last_alert_at')
@@ -164,24 +192,20 @@ async function recordAndMaybeAlert(
   const message = [
     '🚨 MuviDB scrape alert',
     `IP: ${ip}`,
-    `Hits: ${hits} in ~5 min (threshold ${HIT_THRESHOLD})`,
+    `Hits: ${hits} in ~5 min (threshold ${HIT_THRESHOLD}; auto-redirect at ${AUTO_BLOCK_THRESHOLD})`,
     `Kind: ${kind}`,
     `UA: ${ua.slice(0, 120) || '(empty)'}`,
     'Samples:',
     ...samplePaths.slice(0, 8).map((p) => `• ${p}`),
     '',
-    `Block: /block ${ip}`,
+    `Redirect: /block ${ip} · Trust: /allow ${ip}`,
   ].join('\n');
 
   const sent = await sendTelegramMessage({
     text: message,
     replyMarkup: {
       inline_keyboard: [
-        [
-          { text: '🚫 Block IP', callback_data: `block:${ip}` },
-          { text: 'Ignore 30m', callback_data: `ignore:${ip}` },
-        ],
-        [{ text: '✅ Allowlist (trusted)', callback_data: `allow:${ip}` }],
+        [{ text: '🎭 Redirect to False Data', callback_data: `block:${ip}` }],
       ],
     },
   });

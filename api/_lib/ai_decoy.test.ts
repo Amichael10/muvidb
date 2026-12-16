@@ -104,6 +104,7 @@ describe('ai_decoy & CloroBot scrape guard', () => {
       'Mozilla/5.0 (compatible; SofyaBot/1.0)',
       'ElevenlabsCrawler/1.0',
       'CCBot/2.0 (https://commoncrawl.org/faq/)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/119.0.6045.214 Safari/537.36',
     ];
     for (const ua of stillBlocked) {
       expect(isBlockedUserAgent(ua)).toBe(true);

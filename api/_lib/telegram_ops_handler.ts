@@ -177,11 +177,11 @@ Approving will create them.`;
       await reply(chatId, 'Usage: /block <ip>');
       return;
     }
-    const result = await blockIp({ ip, reason: 'Telegram /block', blockedBy: 'telegram' });
+    const result = await blockIp({ ip, reason: 'Telegram /block false-data redirect', blockedBy: 'telegram' });
     await reply(
       chatId,
       result.ok
-        ? `Blocked ${ip}. SSR and public API will refuse this IP within ~30s.`
+        ? `🎭 Redirecting ${ip} to false data (/archive-sample.html & /llms-sample.json).`
         : `Failed to block: ${result.error}`,
     );
     return;
@@ -786,12 +786,14 @@ async function handleCallback(query: any) {
 
   if (data.startsWith('block:')) {
     const ip = data.slice('block:'.length).trim();
-    const result = await blockIp({ ip, reason: 'Telegram inline block', blockedBy: 'telegram' });
-    await answerTelegramCallback(callbackId, result.ok ? `Blocked ${ip}` : 'Block failed');
+    const result = await blockIp({ ip, reason: 'Telegram false-data redirect', blockedBy: 'telegram' });
+    await answerTelegramCallback(callbackId, result.ok ? `Redirecting ${ip} to false data` : 'Redirect failed');
     if (chatId) {
       await reply(
         chatId,
-        result.ok ? `🚫 Blocked ${ip}` : `Failed to block ${ip}: ${result.error}`,
+        result.ok
+          ? `🎭 Redirecting ${ip} to false data (/archive-sample.html & /llms-sample.json)`
+          : `Failed to redirect ${ip}: ${result.error}`,
       );
     }
     return;
