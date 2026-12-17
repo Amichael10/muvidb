@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import AuthLayout from '../components/layout/AuthLayout';
 import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { getFriendlyErrorMessage } from '../utils/errors';
 import { getProDashboardPath } from '../lib/professionalRoles';
+import { extractExplicitNextPath, resolvePostAuthRedirect } from '../lib/authRedirect';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -14,65 +15,88 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  
-  const { login, loginWithGoogle, user } = useAuth();
+  const isSubmittingRef = useRef(false);
+
+  const { login, loginWithGoogle, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
 
-  // `?next=` lets a page send someone here and get them back — used by the
-  // /submit wizard. Only same-origin absolute paths, so it can't be used as an
-  // open redirect.
-  const requestedNext = searchParams.get('next');
-  const nextPath =
-    requestedNext && requestedNext.startsWith('/') && !requestedNext.startsWith('//')
-      ? requestedNext
-      : null;
+  // Supports `?next=`, `?redirect=`, and `location.state.from` safely without open redirects or auth loops.
+  const nextPath = extractExplicitNextPath({
+    searchParams,
+    locationState: location.state,
+  });
+
+  const navigateAway = (target) => {
+    const safeTarget = target || '/dashboard';
+    navigate(safeTarget, { replace: true });
+    // Safety net: if React Router client navigation is stalled during hydration/guards, force leaving /login.
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        if (window.location.pathname === '/login') {
+          window.location.replace(safeTarget);
+        }
+      }, 450);
+    }
+  };
 
   useEffect(() => {
-    document.title = "MuviDB | Sign In";
+    document.title = 'MuviDB | Sign In';
   }, []);
 
-  // Redirect once logged in
+  // Redirect automatically whenever a signed-in user lands on /login (or completes OAuth / session sync).
   useEffect(() => {
-    if (!user) return;
-    if (nextPath) {
-      navigate(nextPath, { replace: true });
-    } else {
-      navigate(getProDashboardPath(user), { replace: true });
-    }
-  }, [user, navigate, nextPath]);
+    if (!user || isSubmittingRef.current) return;
+    if (authLoading) return;
+    const target = resolvePostAuthRedirect({
+      searchParams,
+      locationState: location.state,
+      user,
+    });
+    navigateAway(target);
+  }, [user, authLoading, searchParams, location.state]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    
+
     if (!email || !password) {
       setError('Please enter your email and password.');
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsLoading(true);
     try {
       const data = await login(email, password, { remember: rememberMe });
       const authUser = data?.user;
-      const role = authUser?.user_metadata?.role;
+      const resolvedProfile = data?.resolvedProfile;
+      const metaRole = authUser?.user_metadata?.role;
 
-      let target = '/dashboard';
-      if (nextPath) {
-        target = nextPath;
-      } else if (authUser?.user_metadata?.default_dashboard) {
-        target = authUser.user_metadata.default_dashboard;
-      } else if (role === 'admin' || role === 'admin_limited') {
-        target = '/admin';
-      } else if (authUser?.id) {
-        // Resolve DB role/professional_roles/company membership with a short timeout so login never hangs
+      let target = nextPath;
+      if (!target && resolvedProfile) {
+        const mergedUser = {
+          ...authUser,
+          role: resolvedProfile.role || metaRole,
+          hasCompany: resolvedProfile.hasCompany,
+          professional_roles: resolvedProfile.profile?.professional_roles?.length
+            ? resolvedProfile.profile.professional_roles
+            : authUser?.user_metadata?.professional_roles || [],
+        };
+        target = getProDashboardPath(mergedUser, resolvedProfile.role || metaRole);
+      }
+
+      if (!target && authUser?.id) {
         const metaRoles = Array.isArray(authUser?.user_metadata?.professional_roles)
           ? authUser.user_metadata.professional_roles
           : [];
         const fallbackRoleTarget =
-          role === 'professional'
-            ? (metaRoles.includes('critic') && metaRoles.length === 1 ? '/critic-dashboard' : '/pro-dashboard')
-            : null;
+          metaRole === 'admin' || metaRole === 'admin_limited'
+            ? '/admin'
+            : metaRole === 'professional'
+              ? (metaRoles.includes('critic') && metaRoles.length === 1 ? '/critic-dashboard' : '/pro-dashboard')
+              : '/dashboard';
 
         try {
           const resolved = await Promise.race([
@@ -95,7 +119,7 @@ export default function Login() {
 
           if (resolved) {
             const [{ data: dbUser }, { data: companyMember }] = resolved;
-            const effectiveRole = dbUser?.role || role;
+            const effectiveRole = dbUser?.role || metaRole;
             const roles = Array.isArray(dbUser?.professional_roles) && dbUser.professional_roles.length > 0
               ? dbUser.professional_roles
               : metaRoles;
@@ -106,17 +130,21 @@ export default function Login() {
               target = roles.includes('critic') && roles.length === 1 ? '/critic-dashboard' : '/pro-dashboard';
             } else if (companyMember?.id) {
               target = '/company/dashboard';
+            } else {
+              target = authUser?.user_metadata?.default_dashboard || '/dashboard';
             }
-          } else if (fallbackRoleTarget) {
+          } else {
             target = fallbackRoleTarget;
           }
         } catch {
-          if (fallbackRoleTarget) target = fallbackRoleTarget;
+          target = fallbackRoleTarget;
         }
       }
 
-      navigate(target, { replace: true });
+      isSubmittingRef.current = false;
+      navigateAway(target || '/dashboard');
     } catch (err) {
+      isSubmittingRef.current = false;
       setError(getFriendlyErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -130,6 +158,34 @@ export default function Login() {
       setError(getFriendlyErrorMessage(err));
     }
   };
+
+  if (user && !isLoading) {
+    const readyTarget = resolvePostAuthRedirect({
+      searchParams,
+      locationState: location.state,
+      user,
+    });
+    return (
+      <AuthLayout>
+        <div className="space-y-6 py-8">
+          <div className="space-y-2">
+            <h2 className="font-heading font-bold text-3xl md:text-4xl text-text-primary tracking-tighter uppercase italic leading-none">
+              Already <span className="text-brand">Signed In</span>
+            </h2>
+            <p className="text-xs text-text-muted leading-relaxed">
+              You are already signed in as <span className="font-bold text-text-primary">{user.email}</span>. Redirecting you to your dashboard...
+            </p>
+          </div>
+          <Link
+            to={readyTarget}
+            className="inline-flex items-center justify-center w-full bg-brand text-white text-[10px] font-black uppercase tracking-widest py-4 rounded-xl hover:brightness-110 transition-all shadow-lg shadow-brand/20"
+          >
+            Continue to Dashboard
+          </Link>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout>

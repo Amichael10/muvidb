@@ -1,9 +1,9 @@
 import { createContext, useContext, useRef, useState, useEffect } from 'react';
-import { SUPABASE_AUTH_STORAGE_KEY, supabase } from '../lib/supabase';
+import { SESSION_ONLY_AUTH_KEY, SUPABASE_AUTH_STORAGE_KEY, supabase } from '../lib/supabase';
+import { hasPendingOAuthCallback } from '../lib/authRedirect';
 import { requestWelcomeEmail } from '../lib/welcomeEmail';
 
 const AuthContext = createContext();
-const SESSION_ONLY_AUTH_KEY = 'MuviDB_session_only_auth';
 
 function getAuthErrorStatus(error) {
   return Number(error?.status || error?.statusCode || error?.code || 0);
@@ -75,14 +75,18 @@ function roleFromUser(authUser) {
 
 export function AuthProvider({ children }) {
   const manualSignOutRef = useRef(false);
+  const authEpochRef = useRef(0);
+  const syncedMetadataRoleRef = useRef(null);
   const [authState, setAuthState] = useState({
     user: null,
     role: null,
+    hasCompany: false,
     profile: null,
     loading: true,
   });
 
   const clearLocalAuth = async () => {
+    const epoch = ++authEpochRef.current;
     try {
       const currentId = authState.user?.id;
       clearCachedRole(currentId);
@@ -91,19 +95,30 @@ export function AuthProvider({ children }) {
     } catch (_) {
       /* ignore */
     }
-    setAuthState({ user: null, role: null, profile: null, loading: false });
+    if (authEpochRef.current !== epoch) return;
+    setAuthState({ user: null, role: null, hasCompany: false, profile: null, loading: false });
   };
 
   const setRememberedSession = (remember) => {
     if (typeof window === 'undefined') return;
+    try {
+      if (remember) {
+        const sessionToken = window.sessionStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
+        if (sessionToken && !window.localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY)) {
+          window.localStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, sessionToken);
+        }
+        window.sessionStorage.removeItem(SESSION_ONLY_AUTH_KEY);
+        window.sessionStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
+        return;
+      }
 
-    if (remember) {
-      window.sessionStorage.removeItem(SESSION_ONLY_AUTH_KEY);
-      return;
-    }
-
-    window.sessionStorage.setItem(SESSION_ONLY_AUTH_KEY, 'true');
-    window.localStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
+      const localToken = window.localStorage.getItem(SUPABASE_AUTH_STORAGE_KEY);
+      if (localToken) {
+        window.sessionStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, localToken);
+      }
+      window.sessionStorage.setItem(SESSION_ONLY_AUTH_KEY, 'true');
+      window.localStorage.removeItem(SUPABASE_AUTH_STORAGE_KEY);
+    } catch (_) {}
   };
 
   /**
@@ -123,7 +138,8 @@ export function AuthProvider({ children }) {
           error,
         };
       }
-      return { user: null, invalid: true, transient: false, error: null };
+      // Null user with no error should never wipe a freshly acquired session.
+      return { user: null, invalid: false, transient: true, error: null };
     } catch (error) {
       return {
         user: null,
@@ -141,19 +157,18 @@ export function AuthProvider({ children }) {
       ...prev,
       user: authUser,
       role: prev.role || cachedRole,
-      // If we already have a verified or cached role, we allow rendering to continue.
-      // If role is completely unknown, keep loading: true until fetchUserProfile finishes
-      // so route guards do NOT prematurely bounce users to the wrong dashboard!
-      loading: (prev.role || cachedRole) ? false : prev.loading,
+      loading: false,
     }));
   };
 
-  const fetchUserProfile = async (authUser) => {
+  const fetchUserProfile = async (authUser, epochAtStart = authEpochRef.current) => {
     if (!authUser) {
-      setAuthState({ user: null, role: null, profile: null, loading: false });
-      return;
+      if (authEpochRef.current === epochAtStart) {
+        setAuthState({ user: null, role: null, hasCompany: false, profile: null, loading: false });
+      }
+      return null;
     }
-    
+
     try {
       // Check public.users table and company membership in parallel
       const [{ data: profile, error }, { data: companyMember }] = await Promise.all([
@@ -171,43 +186,50 @@ export function AuthProvider({ children }) {
           .maybeSingle(),
       ]);
 
+      if (authEpochRef.current !== epochAtStart) return null;
+
       if (!profile) {
         // Automatically sync auth user into public.users in the background so relations/FKs work smoothly
-        supabase.auth.getSession().then(({ data: sessionData }) => {
-          const token = sessionData?.session?.access_token;
-          if (token) {
-            fetch('/api/whatsapp?action=sync-user', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-            }).catch(() => {});
-          }
-        });
+        setTimeout(() => {
+          supabase.auth.getSession().then(({ data: sessionData }) => {
+            const token = sessionData?.session?.access_token;
+            if (token) {
+              fetch('/api/whatsapp?action=sync-user', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+              }).catch(() => {});
+            }
+          });
+        }, 0);
       }
-      
+
       if (error && error.code !== 'PGRST116') {
         console.error('Error fetching user profile:', error);
-        // On intermittent failure, preserve existing or cached role if possible
-        const fallbackRole = authState.role || getCachedRole(authUser);
         setAuthState(prev => ({
           ...prev,
           user: authUser,
-          role: fallbackRole,
+          role: prev.role || getCachedRole(authUser),
+          hasCompany: prev.hasCompany || Boolean(companyMember?.id),
           loading: false,
         }));
-        return;
+        return null;
       }
 
       // Prioritize DB role, fallback to cached role, then metadata
       let finalRole = (profile?.role) || getCachedRole(authUser) || authUser.user_metadata?.role || null;
+      const hasCompany = Boolean(companyMember?.id);
 
       if (finalRole) {
         setCachedRole(authUser, finalRole);
-        // If Supabase auth user_metadata is out of sync with DB, update it in background
-        if (authUser.user_metadata?.role !== finalRole) {
-          supabase.auth.updateUser({ data: { role: finalRole } }).catch(() => {});
+        const syncKey = `${authUser.id}:${finalRole}`;
+        if (authUser.user_metadata?.role !== finalRole && syncedMetadataRoleRef.current !== syncKey) {
+          syncedMetadataRoleRef.current = syncKey;
+          setTimeout(() => {
+            supabase.auth.updateUser({ data: { role: finalRole } }).catch(() => {});
+          }, 500);
         }
       }
 
@@ -215,26 +237,29 @@ export function AuthProvider({ children }) {
         ...prev,
         user: authUser,
         role: finalRole,
-        hasCompany: Boolean(companyMember?.id),
+        hasCompany,
         profile: profile || prev.profile || null,
         loading: false,
       }));
 
       // New accounts only — server is idempotent; never blocks auth UX.
-      // Small delay so the access token is fully available right after signup.
       const name = profile?.name || authUser.user_metadata?.name || authUser.user_metadata?.full_name;
       setTimeout(() => {
         void requestWelcomeEmail(name);
       }, 600);
+
+      return { profile: profile || null, role: finalRole, hasCompany };
     } catch (err) {
       console.error('Error in fetchUserProfile:', err);
-      const fallbackRole = authState.role || getCachedRole(authUser);
-      setAuthState(prev => ({
-        ...prev,
-        user: authUser,
-        role: fallbackRole,
-        loading: false,
-      }));
+      if (authEpochRef.current === epochAtStart) {
+        setAuthState(prev => ({
+          ...prev,
+          user: authUser,
+          role: prev.role || getCachedRole(authUser),
+          loading: false,
+        }));
+      }
+      return null;
     }
   };
 
@@ -246,20 +271,29 @@ export function AuthProvider({ children }) {
       setAuthState(prev => ({ ...prev, loading: false }));
     };
 
+    const isOAuthCallbackPending = () =>
+      typeof window !== 'undefined' && hasPendingOAuthCallback(window.location.search, window.location.hash);
+
     // Initial session check. Must ALWAYS resolve the loading gate — otherwise a
     // slow/failed getSession() or profile query leaves the whole app on a blank
     // screen until the user reloads.
     const checkSession = async () => {
+      const epoch = ++authEpochRef.current;
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
+        if (!session) {
+          // If an OAuth PKCE (?code=) or implicit (#access_token=) callback is
+          // currently exchanging, let onAuthStateChange or the 5s safety net settle loading.
+          if (isOAuthCallbackPending()) return;
+          return;
+        }
 
         // Trust the cached session immediately, then verify it in the background.
-        // Temporary network/rate-limit failures must not become real logouts.
         settled = true;
         applyCachedAuthUser(session.user);
 
         const validation = await validateAuthUser();
+        if (authEpochRef.current !== epoch) return;
         if (validation.invalid) {
           await clearLocalAuth();
           return;
@@ -267,7 +301,7 @@ export function AuthProvider({ children }) {
         if (validation.transient) {
           console.warn('Auth validation temporarily failed; preserving cached session:', validation.error);
         }
-        await fetchUserProfile(validation.user || session.user);
+        await fetchUserProfile(validation.user || session.user, epoch);
       } catch (err) {
         console.error('Session check failed:', err);
         if (isInvalidAuthError(err)) {
@@ -276,86 +310,102 @@ export function AuthProvider({ children }) {
           setAuthState(prev => ({ ...prev, loading: false }));
         }
       } finally {
-        stopLoading();
+        if (!isOAuthCallbackPending()) {
+          stopLoading();
+        }
       }
     };
 
     checkSession();
 
-    // Safety net: never hang the app on a blank screen. If auth hasn't settled
-    // within 5s (slow network, DB timeout), render anyway in a logged-out state;
-    // onAuthStateChange will fill in the user once it eventually resolves.
+    // Safety net: never hang the app on a blank screen.
     const safety = setTimeout(stopLoading, 5000);
 
+    // Keep auth state synchronized across tabs / browser back-forward restores.
+    const onStorageSync = (event) => {
+      if (event.key === SUPABASE_AUTH_STORAGE_KEY) {
+        void checkSession();
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorageSync);
+    }
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const epoch = ++authEpochRef.current;
+
       if (event === 'SIGNED_OUT') {
         settled = true;
         if (manualSignOutRef.current) {
           manualSignOutRef.current = false;
-          setAuthState({ user: null, role: null, loading: false });
+          setAuthState({ user: null, role: null, hasCompany: false, profile: null, loading: false });
           return;
         }
-        void (async () => {
-          const { data: { session: cachedSession } } = await supabase.auth.getSession();
-          if (cachedSession?.user) {
-            applyCachedAuthUser(cachedSession.user);
-            await fetchUserProfile(cachedSession.user);
-            return;
-          }
-          setAuthState({ user: null, role: null, loading: false });
-        })();
+        setTimeout(() => {
+          void (async () => {
+            const { data: { session: cachedSession } } = await supabase.auth.getSession();
+            if (authEpochRef.current !== epoch) return;
+            if (cachedSession?.user) {
+              applyCachedAuthUser(cachedSession.user);
+              await fetchUserProfile(cachedSession.user, epoch);
+              return;
+            }
+            setAuthState({ user: null, role: null, hasCompany: false, profile: null, loading: false });
+          })();
+        }, 0);
         return;
       }
 
       if (!session) {
+        if (event === 'INITIAL_SESSION' && isOAuthCallbackPending()) {
+          return;
+        }
         settled = true;
         setAuthState(prev => ({ ...prev, loading: false }));
         return;
       }
 
-      // TOKEN_REFRESHED / USER_UPDATED: re-check the account still exists.
-      if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        applyCachedAuthUser(session.user);
+      settled = true;
+      applyCachedAuthUser(session.user);
+
+      // Defer follow-up Supabase Auth/REST calls outside onAuthStateChange so
+      // supabase-js v2 Web Locks never deadlock or contend with signInWithPassword.
+      setTimeout(() => {
+        if (authEpochRef.current !== epoch) return;
         void (async () => {
-          const validation = await validateAuthUser();
-          if (validation.invalid) {
-            await clearLocalAuth();
+          if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION') {
+            const validation = await validateAuthUser();
+            if (authEpochRef.current !== epoch) return;
+            if (validation.invalid) {
+              await clearLocalAuth();
+              return;
+            }
+            if (validation.transient) {
+              console.warn(`Auth ${event} validation temporarily failed; preserving cached session:`, validation.error);
+            }
+            await fetchUserProfile(validation.user || session.user, epoch);
             return;
           }
-          if (validation.transient) {
-            console.warn(`Auth ${event} validation temporarily failed; preserving cached session:`, validation.error);
-          }
-          await fetchUserProfile(validation.user || session.user);
-        })();
-        return;
-      }
 
-      if (session) {
-        applyCachedAuthUser(session.user);
-        void (async () => {
-          const validation = await validateAuthUser();
-          if (validation.invalid) {
-            await clearLocalAuth();
-            return;
-          }
-          if (validation.transient) {
-            console.warn(`Auth ${event} validation temporarily failed; preserving cached session:`, validation.error);
-          }
-          await fetchUserProfile(validation.user || session.user);
+          await fetchUserProfile(session.user, epoch);
         })();
 
-        // Email-confirm / OAuth return often lands as SIGNED_IN — force a welcome
-        // attempt in case an earlier in-tab attempt failed before the server was ready.
         if (event === 'SIGNED_IN') {
           const name = session.user.user_metadata?.name || session.user.user_metadata?.full_name;
           setTimeout(() => {
             void requestWelcomeEmail(name, { force: true });
           }, 800);
         }
-      }
+      }, 0);
     });
 
-    return () => { clearTimeout(safety); subscription.unsubscribe(); };
+    return () => {
+      clearTimeout(safety);
+      subscription.unsubscribe();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorageSync);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -395,20 +445,22 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password, options = {}) => {
     const remember = options.remember !== false;
+    setRememberedSession(remember);
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
     if (error) throw error;
-    setRememberedSession(remember);
+    const epoch = ++authEpochRef.current;
     if (data?.user) {
       applyCachedAuthUser(data.user);
-      // Race profile enrichment with a short timeout so slow DB/profile calls never freeze the login button
-      await Promise.race([
-        fetchUserProfile(data.user),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
+      // Race profile enrichment with a short timeout so slow DB/profile calls never freeze login
+      const resolved = await Promise.race([
+        fetchUserProfile(data.user, epoch),
+        new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
       ]);
       setAuthState((prev) => ({ ...prev, user: data.user, loading: false }));
+      return { ...data, resolvedProfile: resolved };
     }
     return data;
   };

@@ -23,7 +23,14 @@ export default function ProtectedRoute({
   const location = useLocation();
 
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    const requested = `${location.pathname}${location.search || ''}`;
+    const loginTarget =
+      requested && requested !== '/' && requested !== '/dashboard'
+        ? `/login?next=${encodeURIComponent(requested)}`
+        : '/login';
+    return <Navigate to={loginTarget} replace />;
+  }
 
   const effectiveRole = role || user.role;
 

@@ -15,6 +15,46 @@ const supabaseProjectRef = (() => {
 })()
 
 export const SUPABASE_AUTH_STORAGE_KEY = `sb-${supabaseProjectRef}-auth-token`
+export const SESSION_ONLY_AUTH_KEY = 'MuviDB_session_only_auth'
+
+/**
+ * Dynamic auth storage adapter: respects "Remember me" via `SESSION_ONLY_AUTH_KEY`
+ * without corrupting live tokens across navigation or SSR renders.
+ */
+const dynamicAuthStorage = {
+  getItem(key) {
+    if (typeof window === 'undefined') return null
+    try {
+      const sessionOnly = window.sessionStorage.getItem(SESSION_ONLY_AUTH_KEY) === 'true'
+      if (sessionOnly) {
+        return window.sessionStorage.getItem(key) ?? window.localStorage.getItem(key)
+      }
+      return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key)
+    } catch (_) {
+      return null
+    }
+  },
+  setItem(key, value) {
+    if (typeof window === 'undefined') return
+    try {
+      const sessionOnly = window.sessionStorage.getItem(SESSION_ONLY_AUTH_KEY) === 'true'
+      if (sessionOnly) {
+        window.sessionStorage.setItem(key, value)
+        window.localStorage.removeItem(key)
+      } else {
+        window.localStorage.setItem(key, value)
+        window.sessionStorage.removeItem(key)
+      }
+    } catch (_) {}
+  },
+  removeItem(key) {
+    if (typeof window === 'undefined') return
+    try {
+      window.localStorage.removeItem(key)
+      window.sessionStorage.removeItem(key)
+    } catch (_) {}
+  },
+}
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error(
@@ -30,6 +70,7 @@ export const supabase = supabaseUrl && supabaseAnonKey
         autoRefreshToken: true,
         detectSessionInUrl: true,
         storageKey: SUPABASE_AUTH_STORAGE_KEY,
+        storage: dynamicAuthStorage,
       },
     })
   : null
