@@ -9,10 +9,25 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /dashboard/
+Disallow: /pro-dashboard
+Disallow: /critic-dashboard
+Disallow: /company/dashboard
+Disallow: /company-dashboard
+Disallow: /workspace/
+Disallow: /claim
+Disallow: /claim/
+Disallow: /claim-company
+Disallow: /onboarding
+Disallow: /oauth/
 Disallow: /auth/
 Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /user/
 Disallow: /watchlist
+Disallow: /docs$
+Disallow: /watch$
 
 User-agent: Googlebot-Image
 Allow: /
@@ -30,10 +45,25 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /dashboard/
+Disallow: /pro-dashboard
+Disallow: /critic-dashboard
+Disallow: /company/dashboard
+Disallow: /company-dashboard
+Disallow: /workspace/
+Disallow: /claim
+Disallow: /claim/
+Disallow: /claim-company
+Disallow: /onboarding
+Disallow: /oauth/
 Disallow: /auth/
 Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /user/
 Disallow: /watchlist
+Disallow: /docs$
+Disallow: /watch$
 
 User-agent: *
 Allow: /
@@ -45,10 +75,25 @@ Disallow: /admin/
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /dashboard/
+Disallow: /pro-dashboard
+Disallow: /critic-dashboard
+Disallow: /company/dashboard
+Disallow: /company-dashboard
+Disallow: /workspace/
+Disallow: /claim
+Disallow: /claim/
+Disallow: /claim-company
+Disallow: /onboarding
+Disallow: /oauth/
 Disallow: /auth/
 Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
 Disallow: /user/
 Disallow: /watchlist
+Disallow: /docs$
+Disallow: /watch$
 
 # AI search and AI assistants (Google-Extended, GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-Web, Claude-User, PerplexityBot, Applebot-Extended, Meta-ExternalAgent, cohere-ai) follow the User-agent: * public-page rules above.
 # Block aggressive dataset harvesters & commercial SEO crawlers.

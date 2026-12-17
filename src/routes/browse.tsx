@@ -98,17 +98,18 @@ export async function loader({ request }: { request: Request }) {
     });
   }
 
-  return data({ films, totalCount: count || 0, page, contentType, seeded: true }, { headers: { 'Cache-Control': CACHE_OK } });
+  const isParameterized = Boolean(genre || country || platform || url.searchParams.get('sort') || url.searchParams.get('type') || page > 1);
+  return data({ films, totalCount: count || 0, page, contentType, seeded: true, isParameterized }, { headers: { 'Cache-Control': CACHE_OK } });
 }
 
-export function meta() {
+export function meta({ data: d }: { data?: any }) {
   const title = 'Nollywood Movies — Browse African Films | MuviDB';
   const description =
     'Browse Nollywood and African movies by genre, country and platform. Find where to watch on MuviDB — the home of Nollywood.';
   return [
     { title },
     { name: 'description', content: description },
-    { name: 'robots', content: 'index, follow' },
+    { name: 'robots', content: d?.isParameterized ? 'noindex, follow' : 'index, follow' },
     { tagName: 'link', rel: 'canonical', href: 'https://muvidb.com/browse' },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },

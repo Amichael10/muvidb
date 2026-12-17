@@ -159,6 +159,7 @@ export default function CriticsList() {
             </div>
             <Link
               to="/critic-dashboard"
+              rel="nofollow"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand text-white text-xs font-black hover:brightness-110 transition shadow-sm"
             >
               <Icon icon="solar:pen-new-square-bold" className="w-3.5 h-3.5" />
@@ -166,6 +167,7 @@ export default function CriticsList() {
             </Link>
             <Link
               to="/claim/critic"
+              rel="nofollow"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface border border-border hover:border-brand/50 text-text-primary text-xs font-bold transition"
             >
               <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-brand" />

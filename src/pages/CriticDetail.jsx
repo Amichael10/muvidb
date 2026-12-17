@@ -469,6 +469,7 @@ export default function CriticDetail() {
                 {!critic.claimed_by && (
                   <Link
                     to={`/claim/critic?critic=${encodeURIComponent(critic.slug || critic.id)}`}
+                    rel="nofollow"
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface border border-border text-text-primary font-bold hover:border-brand/50 transition-colors"
                   >
                     <Icon icon="solar:shield-check-bold" className="w-3.5 h-3.5 text-brand" />

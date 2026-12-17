@@ -8,7 +8,11 @@ import { CACHE_OK } from '../lib/seo';
  */
 export { default } from '../pages/Home';
 
-export async function loader() {
+export async function loader({ request }: { request: Request }) {
+  const reqUrl = new URL(request.url);
+  const trackingKeys = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'ref']);
+  const isParameterized = [...reqUrl.searchParams.keys()].some((k) => !trackingKeys.has(k.toLowerCase()));
+
   const heroSelect = `
     id, slug, title, poster_url, backdrop_url, year, synopsis, tagline,
     view_count, average_rating, audience_rating, imdb_rating, tmdb_rating, liked_percent,
@@ -77,19 +81,19 @@ export async function loader() {
   const boxOfficeRecent = !boRecentRes.error && boRecentRes.data ? boRecentRes.data : [];
 
   return data(
-    { featuredFilms, boxOfficeRecent, boxOfficeAllTime },
+    { featuredFilms, boxOfficeRecent, boxOfficeAllTime, isParameterized },
     { headers: { 'Cache-Control': CACHE_OK } }
   );
 }
 
-export function meta() {
+export function meta({ data: d }: { data?: any }) {
   const title = 'MuviDB | African Film Database, Cinema Showtimes, Box Office & Credits';
   const description =
     'Find where to watch Nollywood and African movies across cinemas, Netflix, Prime Video, and YouTube — plus Nigerian box office, critic verdicts, stage plays, and verified cast & crew credits.';
   return [
     { title },
     { name: 'description', content: description },
-    { name: 'robots', content: 'index, follow' },
+    { name: 'robots', content: d?.isParameterized ? 'noindex, follow' : 'index, follow' },
     { tagName: 'link', rel: 'canonical', href: 'https://muvidb.com/' },
     { property: 'og:title', content: title },
     { property: 'og:description', content: description },

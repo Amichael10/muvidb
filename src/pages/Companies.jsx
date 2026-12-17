@@ -698,7 +698,7 @@ export default function Companies() {
                 <h3 className="text-sm font-bold text-text-primary">Add Company, Studio, or Institution</h3>
                 <p className="text-[11px] text-text-muted mt-0.5">
                   Own or run it?{' '}
-                  <Link to="/claim/company" className="text-brand font-semibold hover:underline">Register &amp; Claim directly →</Link>
+                  <Link to="/claim/company" rel="nofollow" className="text-brand font-semibold hover:underline">Register &amp; Claim directly →</Link>
                 </p>
               </div>
               <button type="button" onClick={() => setSubmitOpen(false)} className="text-text-muted hover:text-text-primary">

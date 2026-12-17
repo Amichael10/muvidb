@@ -408,13 +408,24 @@ export async function companySeo(slug: string, base: string) {
 
   const name = clean(compData.name);
   const canonical = `${base}/companies/${compData.slug || compData.id}`;
+  const isSpecialType = ['theatre_company', 'stage_theatre', 'academy', 'talent_agency', 'guild'].includes(
+    String(compData.company_type || '').toLowerCase()
+  );
+  const hasCompanySubstance = Boolean(
+    compData.verified ||
+      compData.claimed ||
+      clean(compData.description).length >= 25 ||
+      compData.logo_url ||
+      compData.website ||
+      isSpecialType
+  );
   return {
     seo: {
       title: `${name} – Nollywood Studio & Filmography | MuviDB`,
       description: clean(compData.description).slice(0, 155) ||
         `Films, productions and credits from ${name} on MuviDB — the home of Nollywood.`,
       image: compData.logo_url || `${base}${FALLBACK_OG_IMAGE}`,
-      canonical, robots: 'index, follow',
+      canonical, robots: hasCompanySubstance ? 'index, follow' : 'noindex, follow',
       jsonLd: [
         {
           '@context': 'https://schema.org',
@@ -499,7 +510,7 @@ export async function playSeo(slug: string, base: string) {
 
   return {
     seo: {
-      title: `${title}${data.year ? ` (${data.year})` : ''} – Nigerian Stage Play | MuviDB`,
+      title: `${title}${data.year ? ` (${data.year})` : ''} – ${clean(data.country) || 'African'} Stage Play | MuviDB`,
       description,
       image,
       canonical,

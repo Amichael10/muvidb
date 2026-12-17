@@ -1021,6 +1021,7 @@ export default function CompanyDetail() {
                 ) : (
                   <Link
                     to={`/claim/company?company=${company.slug || company.id}`}
+                    rel="nofollow"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand/10 hover:bg-brand/20 border border-brand/30 hover:border-brand text-brand text-xs font-bold transition-all shadow-sm cursor-pointer"
                   >
                     <Icon icon="solar:shield-check-bold" className="text-sm" />

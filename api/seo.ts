@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './_lib/supabase.js';
-import { rejectIfBlocked, trackSeoHit } from './_lib/scrape_guard.js';
+import { isTrustedSearchBot, rejectIfBlocked, trackSeoHit } from './_lib/scrape_guard.js';
 import { applyDecoyResponseHeaders, renderDecoySitemapXml } from './_lib/ai_decoy.js';
 
 const WATCH_NAMES: Record<string, string> = {
@@ -72,7 +72,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).send(renderDecoySitemapXml(baseUrl, 1000));
       }
       const target = String(slug || 'index').replace(/\.xml$/, '').toLowerCase();
-      trackSeoHit(req, 'sitemap', target);
+      const ua = String(req.headers['user-agent'] || '');
+      if (!isTrustedSearchBot(ua)) {
+        trackSeoHit(req, 'sitemap', target);
+      }
+      const todayIso = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
 
       const urlset = (entries: string, withImages = false) => {
         const imageNs = withImages ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '';
@@ -121,7 +125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               return await supabase
                 .from('people')
                 .select('id, name, slug, photo_url, updated_at, created_at')
-                .gt('film_count', 0)
+                .or('is_verified.eq.true,is_spotlight.eq.true,claimed_by.not.is.null,film_count.gte.3')
                 .order('film_count', { ascending: false, nullsFirst: false })
                 .range(start, end);
             })
@@ -151,12 +155,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (target === 'index') {
         const [filmsCountRes, peopleCountRes] = await Promise.all([
           supabase.from('films').select('id', { count: 'exact', head: true }).eq('is_published', true),
-          supabase.from('people').select('id', { count: 'exact', head: true }).gt('film_count', 0),
+          supabase
+            .from('people')
+            .select('id', { count: 'exact', head: true })
+            .or('is_verified.eq.true,is_spotlight.eq.true,claimed_by.not.is.null,film_count.gte.3'),
         ]);
         const filmTotal = filmsCountRes.count ?? 26500;
-        const peopleTotal = peopleCountRes.count ?? 83000;
-        const filmChunks = Math.max(5, Math.ceil(filmTotal / 5000));
-        const peopleChunks = Math.max(7, Math.ceil(peopleTotal / 5000));
+        const peopleTotal = peopleCountRes.count ?? 16000;
+        const filmChunks = Math.max(1, Math.ceil(filmTotal / 5000));
+        const peopleChunks = Math.max(1, Math.ceil(peopleTotal / 5000));
 
         const maps: string[] = ['static'];
         for (let i = 1; i <= filmChunks; i++) maps.push(`films-${i}`);
@@ -246,7 +253,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
               .map(
                 (page) => `  <url>
     <loc>${baseUrl}${page.url}</loc>
-    <lastmod>${new Date().toISOString()}</lastmod>
+    <lastmod>${todayIso}</lastmod>
     <changefreq>${page.changefreq}</changefreq>
     <priority>${page.priority}</priority>
   </url>`
@@ -306,6 +313,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
             return await supabase
               .from('companies')
               .select('id, name, slug, updated_at')
+              .or('verified.eq.true,claimed.eq.true,description.not.is.null,logo_url.not.is.null,company_type.in.(theatre_company,stage_theatre,academy,talent_agency,guild)')
               .range(fromOffset, fromOffset + BATCH_SIZE - 1);
           });
           if (!batch || batch.length === 0) break;
@@ -448,120 +456,13 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
         const urls: string[] = [];
         for (const p of data || []) {
           const loc = `${baseUrl}/plays/${p.slug || p.id}`;
-          const locBo = `${baseUrl}/plays/${p.slug || p.id}/box-office`;
           const lastmod = p.updated_at ? `\n    <lastmod>${new Date(p.updated_at).toISOString()}</lastmod>` : '';
           const imageTag = isValidImageUrl(p.poster_url)
             ? `\n    <image:image>\n      <image:loc>${escapeXml(String(p.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(p.title)} Stage Poster</image:title>\n    </image:image>`
             : '';
           urls.push(`  <url>\n    <loc>${loc}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>${imageTag}\n  </url>`);
-          urls.push(`  <url>\n    <loc>${locBo}</loc>${lastmod}\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`);
         }
         return res.status(200).send(urlset(urls.join('\n'), true));
-      }
-
-      // 16. MARKETPLACE & CASTING CALLS SITEMAP (/sitemap-marketplace.xml)
-      if (target === 'marketplace') {
-        const [opps, equip] = await Promise.all([
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('marketplace_opportunities')
-                .select('id, slug, title, poster_url, updated_at, created_at')
-                .eq('status', 'published')
-                .eq('moderation_status', 'approved')
-                .range(from, to),
-            5000
-          ),
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('marketplace_equipment_listings')
-                .select('id, slug, title, photos, updated_at, created_at')
-                .eq('status', 'published')
-                .eq('moderation_status', 'approved')
-                .range(from, to),
-            5000
-          ),
-        ]);
-
-        const nowIso = new Date().toISOString();
-        const urls: string[] = [
-          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-        ];
-
-        for (const o of opps || []) {
-          const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
-          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
-          const imageTag = isValidImageUrl(o.poster_url)
-            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
-            : '';
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
-        }
-
-        for (const e of equip || []) {
-          const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
-          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
-          const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
-          const imageTag = isValidImageUrl(firstPhoto)
-            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
-            : '';
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>${imageTag}\n  </url>`);
-        }
-
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n'), true));
-      }
-
-      // 17. REVIEWS SITEMAP (/sitemap-reviews.xml) — Films with verified critic or audience reviews
-      if (target === 'reviews') {
-        const [critRows, revRows] = await Promise.all([
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('critic_reviews')
-                .select('film_id, updated_at')
-                .not('film_id', 'is', null)
-                .range(from, to),
-            5000
-          ),
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('reviews')
-                .select('film_id, updated_at')
-                .not('film_id', 'is', null)
-                .order('updated_at', { ascending: false })
-                .range(from, to),
-            5000
-          ),
-        ]);
-
-        const filmIds = [...new Set([...(critRows || []), ...(revRows || [])].map((r: any) => r.film_id).filter(Boolean))];
-        const filmRows: any[] = [];
-        for (let i = 0; i < filmIds.length; i += 200) {
-          const chunk = filmIds.slice(i, i + 200);
-          const { data } = await supabase
-            .from('films')
-            .select('id, slug, title, poster_url, updated_at')
-            .in('id', chunk)
-            .eq('is_published', true);
-          if (data) filmRows.push(...data);
-        }
-
-        const urls: string[] = [];
-        const nowIso = new Date().toISOString();
-        for (const f of filmRows) {
-          const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
-          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
-        }
-
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n')));
       }
 
       // 10. CAREERS SITEMAP (/sitemap-careers.xml)
@@ -606,7 +507,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
               .map(
                 (p) => `  <url>
     <loc>${baseUrl}/watch/${p}</loc>
-    <lastmod>${new Date().toISOString()}</lastmod>
+    <lastmod>${todayIso}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>`
@@ -641,7 +542,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
               .map(
                 (p) => `  <url>
     <loc>${baseUrl}${p.url}</loc>
-    <lastmod>${new Date().toISOString()}</lastmod>
+    <lastmod>${todayIso}</lastmod>
     <changefreq>${p.changefreq}</changefreq>
     <priority>${p.priority}</priority>
   </url>`
@@ -707,7 +608,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
         ]);
 
         const urls: string[] = [
-          `  <url>\n    <loc>${baseUrl}/box-office</loc>\n    <lastmod>${new Date().toISOString()}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`
+          `  <url>\n    <loc>${baseUrl}/box-office</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`
         ];
 
         for (const f of filmsBo || []) {
@@ -754,18 +655,17 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           ),
         ]);
 
-        const nowIso = new Date().toISOString();
         const urls: string[] = [
-          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
         ];
 
         for (const o of opps || []) {
           const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
-          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
+          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : todayIso;
           const imageTag = isValidImageUrl(o.poster_url)
             ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
             : '';
@@ -774,7 +674,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
         for (const e of equip || []) {
           const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
-          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
+          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : todayIso;
           const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
           const imageTag = isValidImageUrl(firstPhoto)
             ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
@@ -823,10 +723,9 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
         }
 
         const urls: string[] = [];
-        const nowIso = new Date().toISOString();
         for (const f of filmRows) {
           const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
-          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
+          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : todayIso;
           urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
         }
 
@@ -891,18 +790,17 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           ),
         ]);
 
-        const nowIso = new Date().toISOString();
         const urls: string[] = [
-          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
+          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
         ];
 
         for (const o of opps || []) {
           const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
-          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : nowIso;
+          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : todayIso;
           const imageTag = isValidImageUrl(o.poster_url)
             ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
             : '';
@@ -911,7 +809,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
         for (const e of equip || []) {
           const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
-          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : nowIso;
+          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : todayIso;
           const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
           const imageTag = isValidImageUrl(firstPhoto)
             ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
@@ -960,10 +858,9 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
         }
 
         const urls: string[] = [];
-        const nowIso = new Date().toISOString();
         for (const f of filmRows) {
           const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
-          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : nowIso;
+          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : todayIso;
           urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
         }
 
