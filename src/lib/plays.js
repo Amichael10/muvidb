@@ -236,7 +236,7 @@ export async function fetchPlayBySlug(slug) {
     console.error('Error fetching play images:', imgError);
   }
 
-  // Fetch linked production company if producer exists
+  // Fetch linked production company or theatre hub if producer/venue matches
   let company = null;
   if (play.producer && play.producer.trim()) {
     const { data: comp } = await supabase
@@ -246,6 +246,18 @@ export async function fetchPlayBySlug(slug) {
       .limit(1)
       .maybeSingle();
     company = comp || null;
+  }
+  if (!company && play.venue && play.venue.trim()) {
+    const primaryVenue = play.venue.split(',')[0].trim();
+    if (primaryVenue) {
+      const { data: hub } = await supabase
+        .from('companies')
+        .select('id, name, slug, logo_url, company_type')
+        .ilike('name', `%${primaryVenue}%`)
+        .limit(1)
+        .maybeSingle();
+      company = hub || null;
+    }
   }
 
   return {

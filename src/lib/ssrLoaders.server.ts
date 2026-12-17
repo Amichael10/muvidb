@@ -361,11 +361,14 @@ export async function loadCompanyDetailData(baseComp: any, slug: string) {
         { data: [] } as any,
       ),
       safeSsrQuery(
-        supabaseServer
-          .from('plays')
-          .select('*')
-          .ilike('producer', `%${comp.name}%`)
-          .order('run_start_date', { ascending: false, nullsFirst: false }),
+        (() => {
+          const safeCompName = String(comp.name || '').replace(/[,()]/g, ' ').trim();
+          return supabaseServer
+            .from('plays')
+            .select('*')
+            .or(`producer.ilike.%${safeCompName}%,venue.ilike.%${safeCompName}%`)
+            .order('run_start_date', { ascending: false, nullsFirst: false });
+        })(),
         { data: [] } as any,
       ),
     ]);

@@ -337,6 +337,9 @@ export default function Companies() {
         } else if (typeFilter === 'guild') {
           const isGuild = type.includes('guild') || type.includes('association') || type.includes('union');
           if (!isGuild) return false;
+        } else if (typeFilter === 'theatre') {
+          const isTheatre = type.includes('theatre') || type.includes('theater') || type.includes('stage');
+          if (!isTheatre) return false;
         } else if (type !== typeFilter) {
           return false;
         }
@@ -491,6 +494,18 @@ export default function Companies() {
             >
               <Icon icon="solar:shield-user-bold" className="w-3.5 h-3.5 text-brand" />
               <span>Guilds &amp; Associations</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTypeFilter('theatre'); setMetricFilter('all'); }}
+              className={`px-3 py-1.5 rounded-lg border transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                typeFilter === 'theatre'
+                  ? 'bg-purple-500/15 border-purple-500/50 text-purple-400 font-bold shadow-xs'
+                  : 'bg-surface/50 border-border text-text-muted hover:text-purple-400 hover:border-purple-500/30'
+              }`}
+            >
+              <Icon icon="solar:masks-bold" className="w-3.5 h-3.5 text-purple-400" />
+              <span>Stage &amp; Theatre</span>
             </button>
             <button
               type="button"

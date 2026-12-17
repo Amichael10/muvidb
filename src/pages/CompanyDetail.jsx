@@ -366,13 +366,14 @@ export default function CompanyDetail() {
               .select('*')
               .eq('owner_company_id', comp.id)
           ),
-          safeQuery(
-            supabase
+          safeQuery((() => {
+            const safeCompName = String(comp.name || '').replace(/[,()]/g, ' ').trim();
+            return supabase
               .from('plays')
               .select('*')
-              .ilike('producer', `%${comp.name}%`)
-              .order('run_start_date', { ascending: false, nullsFirst: false })
-          ),
+              .or(`producer.ilike.%${safeCompName}%,venue.ilike.%${safeCompName}%`)
+              .order('run_start_date', { ascending: false, nullsFirst: false });
+          })()),
         ]);
 
         fcLinks = fcRes?.data || [];

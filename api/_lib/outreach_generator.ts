@@ -148,13 +148,14 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
   const maxFilms = opts.maxFilms ?? 10;
   const craft = opts.craft && opts.craft !== 'all' ? opts.craft.trim() : null;
 
-  // 1. Fetch people with instagram_url who haven't been claimed
+  // 1. Fetch Nigerian people with instagram_url who haven't been claimed
   let query = serviceSupabase
     .from('people')
-    .select('id, name, slug, instagram_url, known_for_department, film_count, claimed_by')
+    .select('id, name, slug, instagram_url, known_for_department, film_count, claimed_by, nationality')
     .not('instagram_url', 'is', null)
     .neq('instagram_url', '')
     .is('claimed_by', null)
+    .ilike('nationality', '%niger%')
     .gte('film_count', minFilms);
 
   if (maxFilms) {
