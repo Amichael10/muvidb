@@ -90,7 +90,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // while explicitly sparing Googlebot and other verified search engines inside rejectIfBlocked.
     try {
       const { rejectIfBlocked, trackPageHit } = await import('./_lib/scrape_guard.js');
-      if (await rejectIfBlocked(req)) {
+      const blocked = await Promise.race([
+        rejectIfBlocked(req),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500)),
+      ]);
+      if (blocked) {
         const { applyDecoyResponseHeaders } = await import('./_lib/ai_decoy.js');
         res.status(302);
         applyDecoyResponseHeaders(res, 'text/html; charset=utf-8');

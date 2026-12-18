@@ -102,14 +102,30 @@ const escapeIlike = (s: string) => String(s || '').replace(/[\\%_]/g, '\\$&');
 async function resolveSlugEntity(
   runQuery: (col: 'id' | 'slug', val: string, useIlike: boolean) => Promise<{ data: any }>,
   slug: string,
-) {
+  timeoutMs = 6500,
+): Promise<{ data: any; timedOut?: boolean }> {
   const raw = String(slug || '').trim();
   if (!raw) return { data: null };
   const col = keyFor(raw);
   const val = col === 'slug' ? raw.toLowerCase() : raw;
-  const primary = await runQuery(col, val, false);
-  if (primary?.data || col !== 'slug' || raw === val) return primary;
-  return runQuery('slug', escapeIlike(raw), true);
+  const runLookup = async () => {
+    const primary = await runQuery(col, val, false);
+    if (primary?.data || col !== 'slug' || raw === val) return primary;
+    return runQuery('slug', escapeIlike(raw), true);
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      runLookup(),
+      new Promise<{ data: any; timedOut: true }>((resolve) => {
+        timer = setTimeout(() => resolve({ data: null, timedOut: true }), timeoutMs);
+      }),
+    ]);
+  } catch {
+    return { data: null, timedOut: true };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 const crumbs = (items: { name: string; item: string }[]) => ({
@@ -134,7 +150,7 @@ const notFound = (base: string, what: string, noun: string): Seo => ({
 
 // ---------------------------------------------------------------- person ----
 export async function personSeo(slug: string, base: string) {
-  const { data } = await resolveSlugEntity(
+  const { data, timedOut } = await resolveSlugEntity(
     (col, val, useIlike) => {
       let q = supabaseServer
         .from('people')
@@ -174,7 +190,23 @@ export async function personSeo(slug: string, base: string) {
     slug,
   );
 
-  if (!data) return { seo: notFound(base, 'Person', 'profile'), status: 404, data: null };
+  if (!data) {
+    if (timedOut) {
+      return {
+        seo: {
+          title: 'Profile | MuviDB',
+          description: 'Discover African cinema talent, credits, and videos on MuviDB.',
+          image: `${base}${FALLBACK_OG_IMAGE}`,
+          canonical: `${base}/people/${slug}`,
+          robots: 'index, follow',
+          jsonLd: [],
+        } as Seo,
+        status: 200,
+        data: null,
+      };
+    }
+    return { seo: notFound(base, 'Person', 'profile'), status: 404, data: null };
+  }
 
   const name = clean(data.name);
   const job = data.known_for_department || 'Actor';
@@ -255,12 +287,28 @@ export async function filmSeo(slug: string, base: string) {
       value,
     );
 
-  let { data } = await runFilmSeoQuery(slug);
-  if (!data && keyFor(slug) === 'slug' && /-\d{4}$/.test(slug.trim())) {
-    ({ data } = await runFilmSeoQuery(slug.trim().replace(/-\d{4}$/, '')));
+  let { data, timedOut } = await runFilmSeoQuery(slug);
+  if (!data && !timedOut && keyFor(slug) === 'slug' && /-\d{4}$/.test(slug.trim())) {
+    ({ data, timedOut } = await runFilmSeoQuery(slug.trim().replace(/-\d{4}$/, '')));
   }
 
-  if (!data) return { seo: notFound(base, 'Film', 'title'), status: 404, data: null };
+  if (!data) {
+    if (timedOut) {
+      return {
+        seo: {
+          title: 'Film | MuviDB',
+          description: 'Where to watch African and Nollywood films — streaming links, cast and reviews on MuviDB.',
+          image: `${base}${FALLBACK_OG_IMAGE}`,
+          canonical: `${base}/films/${slug}`,
+          robots: 'index, follow',
+          jsonLd: [],
+        } as Seo,
+        status: 200,
+        data: null,
+      };
+    }
+    return { seo: notFound(base, 'Film', 'title'), status: 404, data: null };
+  }
 
   const movieTitle = clean(data.title);
   const canonical = `${base}/films/${data.slug || data.id}`;
