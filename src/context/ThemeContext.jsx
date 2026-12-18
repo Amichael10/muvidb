@@ -1,31 +1,30 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 const ThemeContext = createContext();
 
 const VALID_THEMES = new Set(['dark', 'light', 'christmas']);
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
-    // This initialiser runs during server rendering too, where there is no
-    // localStorage — read it only in the browser. The server always renders
-    // 'dark', and the effect below re-applies the saved theme after hydration.
-    // No hydration mismatch: the theme is applied as a class on <html> by that
-    // effect, not baked into React-rendered markup.
-    if (typeof window === 'undefined') return 'dark';
-    const saved = localStorage.getItem('theme');
-    if (saved && VALID_THEMES.has(saved)) return saved;
-    return 'dark'; // Default to dark mode
-  });
-
-  const [baseTheme, setBaseTheme] = useState(() => {
-    if (typeof window === 'undefined') return 'dark';
-    const savedBase = localStorage.getItem('theme_base');
-    if (savedBase === 'light' || savedBase === 'dark') return savedBase;
-    const saved = localStorage.getItem('theme');
-    return saved === 'light' ? 'light' : 'dark';
-  });
+  // Always start with the same state on SSR and the first client hydration pass
+  // so theme-driven markup (like Christmas visuals or theme icons) matches server HTML.
+  const [theme, setTheme] = useState('dark');
+  const [baseTheme, setBaseTheme] = useState('dark');
+  const hydratedRef = useRef(false);
 
   useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    const savedBase = localStorage.getItem('theme_base');
+    const nextTheme = saved && VALID_THEMES.has(saved) ? saved : 'dark';
+    const nextBase = savedBase === 'light' || savedBase === 'dark'
+      ? savedBase
+      : (nextTheme === 'light' ? 'light' : 'dark');
+    hydratedRef.current = true;
+    setTheme(nextTheme);
+    setBaseTheme(nextBase);
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark', 'christmas');
     root.classList.add(theme);

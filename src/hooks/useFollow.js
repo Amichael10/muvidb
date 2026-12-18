@@ -28,7 +28,7 @@ export const useFollow = (personId, currentUser) => {
       .select('user_id')
       .eq('user_id', currentUser.id)
       .eq('person_id', personId)
-      .single()
+      .maybeSingle()
 
     setIsFollowing(!!data)
   }

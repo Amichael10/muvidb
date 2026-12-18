@@ -487,7 +487,7 @@ export default function PersonDetailV2() {
       })
       .catch(() => setOwnedCompanies([]))
     supabase
-      .from('talent_portfolios')
+      .from('filmmaker_portfolios')
       .select('custom_links, featured_film_ids')
       .eq('person_id', data.id)
       .maybeSingle()
