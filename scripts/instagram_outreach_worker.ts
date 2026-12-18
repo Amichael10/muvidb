@@ -87,12 +87,28 @@ function randomBetween(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function defaultOutreachPitch(person: { name?: string | null; slug?: string | null; id: string }): string {
-  const name = person.name || 'there';
+function honorificFromGender(gender?: string | null): 'Sir' | 'Ma' | 'Sir/Ma' {
+  const g = String(gender || '').trim().toLowerCase();
+  if (g === 'male' || g === 'm') return 'Sir';
+  if (g === 'female' || g === 'f') return 'Ma';
+  return 'Sir/Ma';
+}
+
+function industryLabelFromNationality(nationality?: string | null): string {
+  const nat = String(nationality || '').trim();
+  if (!nat || /niger/i.test(nat)) return 'Nollywood';
+  return nat;
+}
+
+function defaultOutreachPitch(person: { name?: string | null; slug?: string | null; id: string; gender?: string | null; nationality?: string | null }): string {
+  const honorific = honorificFromGender(person.gender);
+  const industry = industryLabelFromNationality(person.nationality);
   const slug = person.slug || person.id;
   const profileUrl = `https://muvidb.com/people/${encodeURIComponent(slug)}`;
-  return `Good day, ${name},\n\nWarm greetings from Team MuviDB!\n\nWe put together your filmography portfolio and attached your Spotlight Share Card on MuviDB.\n\nNo need to click any unknown links — you can search "${name} MuviDB" on Google or view your page directly in your browser:\n${profileUrl}\n\nIf you'd like to manage your credits or portfolio without going through a claim form, simply sign in directly on muvidb.com and reply here with the email you used — we'll connect your page for you.\n\nWarm regards,\nTeam MuviDB`;
+  return `Good day ${honorific},\n\nGreetings from all of us at MuviDB. We hope you're doing well.\n\nWe genuinely appreciate your contributions to ${industry} and African cinema. As part of our work to archive and celebrate the industry's talent, we've put together a dedicated filmography profile for you on MuviDB.\n\nWhenever you have a moment, we'd love to invite you to review your credits and claim your profile here: ${profileUrl}\n\nWarm regards,\nTeam MuviDB`;
 }
+
+const PEOPLE_OUTREACH_SELECT = 'id, name, slug, instagram_url, known_for_department, gender, nationality';
 
 async function resolveTargetQueue(args: WorkerArgs) {
   if (!args.personTarget) {
@@ -109,7 +125,9 @@ async function resolveTargetQueue(args: WorkerArgs) {
           name,
           slug,
           instagram_url,
-          known_for_department
+          known_for_department,
+          gender,
+          nationality
         )
       `)
       .eq('status', 'queued')
@@ -128,7 +146,7 @@ async function resolveTargetQueue(args: WorkerArgs) {
   if (isUuid) {
     const { data } = await serviceSupabase
       .from('people')
-      .select('id, name, slug, instagram_url, known_for_department')
+      .select(PEOPLE_OUTREACH_SELECT)
       .eq('id', target)
       .maybeSingle();
     person = data;
@@ -136,7 +154,7 @@ async function resolveTargetQueue(args: WorkerArgs) {
   if (!person) {
     const { data } = await serviceSupabase
       .from('people')
-      .select('id, name, slug, instagram_url, known_for_department')
+      .select(PEOPLE_OUTREACH_SELECT)
       .eq('slug', target)
       .maybeSingle();
     person = data;
@@ -144,7 +162,7 @@ async function resolveTargetQueue(args: WorkerArgs) {
   if (!person && cleanHandle) {
     const { data } = await serviceSupabase
       .from('people')
-      .select('id, name, slug, instagram_url, known_for_department')
+      .select(PEOPLE_OUTREACH_SELECT)
       .ilike('instagram_url', `%${cleanHandle}%`)
       .limit(1)
       .maybeSingle();
@@ -153,7 +171,7 @@ async function resolveTargetQueue(args: WorkerArgs) {
   if (!person) {
     const { data } = await serviceSupabase
       .from('people')
-      .select('id, name, slug, instagram_url, known_for_department')
+      .select(PEOPLE_OUTREACH_SELECT)
       .ilike('name', `%${target}%`)
       .limit(1)
       .maybeSingle();

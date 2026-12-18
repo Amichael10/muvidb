@@ -146,6 +146,13 @@
       "source": "cloudflare/skills",
       "sourceType": "github"
     },
+    "ui-journey-review": {
+      "commit": "3e8b8a987adde90180e47bced9669c4c8287ec00",
+      "computedHash": "5a8414cd1aa7d0e5c9b037027dd735b55a7056759a1889c2a22e81940051b8b4",
+      "skillPath": "skills/ui-journey-review/SKILL.md",
+      "source": "OffloopHQ/ui-journey-review",
+      "sourceType": "github"
+    },
     "vercel-composition-patterns": {
       "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
       "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",

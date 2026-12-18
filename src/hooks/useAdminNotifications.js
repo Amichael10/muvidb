@@ -54,8 +54,8 @@ export function useAdminNotifications(enabled) {
       supabase.from('critic_claims')
         .select('id,created_at,social_platform,social_handle,verification_status,critics!critic_claims_critic_id_fkey(name)')
         .eq('status', 'pending').order('created_at', { ascending: false }).limit(4),
-      supabase.from('actor_credit_requests').select('id', { count: 'exact', head: true }).in('status', ['submitted', 'in_review', 'needs_information']),
-      supabase.from('contributions').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase.from('actor_credit_requests').select('id', { count: 'exact', head: true }).in('status', ['submitted', 'in_review', 'needs_information', 'auto_published']),
+      supabase.from('contributions').select('id', { count: 'exact', head: true }).in('status', ['pending', 'auto_published']),
       supabase.from('person_media').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('marketplace_opportunities').select('id', { count: 'exact', head: true }).eq('moderation_status', 'pending_review'),
       supabase.from('marketplace_equipment').select('id', { count: 'exact', head: true }).eq('is_verified', false).neq('moderation_status', 'rejected'),

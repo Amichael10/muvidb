@@ -1,9 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import { toast } from 'react-hot-toast';
-import { suggestPersonEdit } from '../../lib/contributions';
-import { uploadContributionImage } from '../../lib/imageUpload';
-import { notifyProAdminOnTelegram } from '../../lib/proModeration';
+import { uploadPersonMediaFile } from '../../lib/personMedia';
 import { getChangedProfileFields } from '../../lib/professionalProfile';
 import { friendlyError } from '../../lib/friendlyError';
 import {
@@ -170,7 +168,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
       const channel = await fetchChannelData(identifier);
       setYoutubePreview(channel);
       setValues((current) => ({ ...current, youtube_channel_id: channel.channelId, youtube_handle: channel.handle || '' }));
-      toast.success('YouTube channel found. It will be connected after editorial review.');
+      toast.success('YouTube channel found. Save your profile to connect it.');
     } catch (error) {
       console.error('YouTube channel lookup failed', error);
       toast.error('We couldn’t find that channel. Check the link or handle and try again.');
@@ -244,36 +242,20 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         }
       }
 
-      // 2. Split general profile edits: self-managed fields (social, bio, location, etc.) update immediately;
-      //    canonical identity changes (name, headshot photo) go to editorial review.
+      // 2. Publish general profile edits (including name and headshot photo) immediately.
       const changedFields = getChangedProfileFields(person, { ...values, bio });
-      const DIRECT_FIELDS = new Set([
-        'bio',
-        'known_for_department',
-        'nationality',
-        'birthplace',
-        'date_of_birth',
-        'instagram_url',
-        'twitter_url',
-        'tiktok_url',
-        'facebook_url',
-        'youtube_channel_id',
-        'youtube_handle',
-      ]);
-
-      const directPatch = {};
-      const moderatedPatch = {};
-      for (const [k, v] of Object.entries(changedFields)) {
-        if (DIRECT_FIELDS.has(k)) directPatch[k] = v;
-        else moderatedPatch[k] = v;
-      }
+      const directPatch = { ...changedFields };
       if (showInTalents !== (person?.show_in_talents !== false)) {
         directPatch.show_in_talents = showInTalents;
       }
 
+      if (photo) {
+        directPatch.photo_url = await uploadPersonMediaFile(photo, person.id);
+      }
+
       const aliasesChanged = aliasesText.trim() !== initialAliasesText.trim();
       if (Object.keys(directPatch).length > 0 || aliasesChanged) {
-        const payload = { action: 'update-own-profile', fields: directPatch };
+        const payload = { action: 'update-own-profile', personId: person.id, fields: directPatch };
         if (aliasesChanged) {
           payload.aliases = aliasesText.split(',').map((s) => s.trim()).filter(Boolean);
         }
@@ -285,7 +267,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Failed to update profile');
         savedSomething = true;
-        toast.success('Profile & social links updated immediately!');
+        toast.success('Profile updated!');
       }
 
       const whatsappChanged = whatsappPhone.trim() !== initialWhatsappPhone.trim();
@@ -313,37 +295,6 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
             ? 'WhatsApp alert number saved!'
             : 'WhatsApp alerts paused.',
         );
-      }
-
-      if (Object.keys(moderatedPatch).length || photo) {
-        let imagePath = null;
-        if (photo) {
-          const upload = await uploadContributionImage(photo);
-          if (upload.error) {
-            toast.error(upload.error);
-            setSaving(false);
-            return;
-          }
-          imagePath = upload.path;
-        }
-        const result = await suggestPersonEdit({
-          personId: person.id,
-          fields: moderatedPatch,
-          image_path: imagePath,
-          note: 'Submitted from the verified professional dashboard.',
-        });
-        if (!result.ok) throw result.error;
-        savedSomething = true;
-        toast.success('Identity/photo change sent to the MuviDB editorial team for approval.');
-        notifyProAdminOnTelegram({
-          personId: person.id,
-          personName: person.name,
-          personSlug: person.slug,
-          updateType: 'profile',
-          summary: `Identity/photo update: ${[...Object.keys(moderatedPatch), photo ? 'photo' : null].filter(Boolean).join(', ')}`,
-          details: Object.entries(moderatedPatch).map(([k, v]) => `${k}: ${v}`).join('\n'),
-          link: '/admin/contributions',
-        }).catch((err) => console.warn('Profile editor telegram notify error:', err));
       }
 
       if (!savedSomething) {
@@ -376,7 +327,7 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
           <div>
             <p className="text-[10px] font-black uppercase tracking-[.24em] text-brand">Professional profile</p>
             <h2 className="mt-1 text-xl font-black text-text-primary sm:text-2xl">Complete your public profile</h2>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted sm:text-sm sm:leading-6">Add the details casting teams and audiences need. MuviDB reviews changes before they appear publicly.</p>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-text-muted sm:text-sm sm:leading-6">Update the details casting teams and audiences see on your public MuviDB profile.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close profile editor" className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-text-muted transition hover:bg-surface-2 hover:text-text-primary"><Icon icon="solar:close-circle-linear" width="20" /></button>
         </header>
@@ -541,10 +492,10 @@ export default function ProfileEditorModal({ person, onClose, onSaved }) {
                 </label>
 
                 <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="max-w-md text-[11px] leading-5 text-text-muted"><Icon icon="solar:shield-check-linear" className="mr-1 inline text-brand" /> Your public profile remains unchanged until an editor approves this request.</p>
+                  <p className="max-w-md text-[11px] leading-5 text-text-muted"><Icon icon="solar:shield-check-linear" className="mr-1 inline text-brand" /> Changes publish immediately to your public MuviDB profile.</p>
                   <div className="flex gap-2">
                     <button type="button" onClick={onClose} className="rounded-xl border border-border px-5 py-3 text-xs font-black text-text-primary">Cancel</button>
-                    <button disabled={saving} className="rounded-xl bg-brand px-5 py-3 text-xs font-black text-white disabled:opacity-50">{saving ? 'Sending update…' : 'Send for review'}</button>
+                    <button disabled={saving} className="rounded-xl bg-brand px-5 py-3 text-xs font-black text-white disabled:opacity-50">{saving ? 'Saving profile…' : 'Save changes'}</button>
                   </div>
                 </div>
               </div>

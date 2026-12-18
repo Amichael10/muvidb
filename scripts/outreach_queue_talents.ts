@@ -15,7 +15,7 @@ function parseArgs(): CliArgs {
   const args = process.argv.slice(2);
   let limit = 10;
   let craft: string | undefined = undefined;
-  let minFilms = 1;
+  let minFilms = 2;
   let maxFilms = 15;
 
   for (let i = 0; i < args.length; i++) {

@@ -5,6 +5,8 @@ export interface OutreachCandidate {
   id: string;
   person_id: string;
   name: string;
+  gender?: string | null;
+  nationality?: string | null;
   instagram_url: string;
   instagram_handle: string;
   known_for_department: string;
@@ -73,43 +75,69 @@ export async function getHighlightFilms(personId: string): Promise<string[]> {
   return titles;
 }
 
+export function honorificFromGender(gender?: string | null): 'Sir' | 'Ma' | 'Sir/Ma' {
+  const g = String(gender || '').trim().toLowerCase();
+  if (g === 'male' || g === 'm') return 'Sir';
+  if (g === 'female' || g === 'f') return 'Ma';
+  return 'Sir/Ma';
+}
+
+export function industryLabelFromNationality(nationality?: string | null): string {
+  const nat = String(nationality || '').trim();
+  if (!nat || /niger/i.test(nat)) return 'Nollywood';
+  return nat;
+}
+
 /**
  * Generate a personalized, human-feeling Instagram DM
  */
 export async function generatePersonalizedPitch(params: {
   name: string;
+  gender?: string | null;
+  nationality?: string | null;
   department?: string | null;
   highlightFilms: string[];
   profileUrl: string;
   claimUrl: string;
 }): Promise<string> {
-  const { name, highlightFilms, profileUrl, claimUrl } = params;
-  const firstName = name.split(' ')[0] || name;
+  const { name, highlightFilms, profileUrl } = params;
+  const honorific = honorificFromGender(params.gender);
+  const industry = industryLabelFromNationality(params.nationality);
+  const creditsClause = highlightFilms.length > 0
+    ? ` featuring credits including ${highlightFilms.map(f => f.trim()).join(' and ')}`
+    : '';
   const filmMention = highlightFilms.length > 0
     ? highlightFilms.map(f => f.trim()).join(' and ')
-    : 'Nollywood projects';
+    : `${industry} projects`;
 
-  const prompt = `You are writing a short, warm, trustworthy Instagram DM to an African cinema actor/filmmaker on behalf of the MuviDB team (always speak as "we", never "I").
+  const prompt = `You are writing a short, warm, respectful Instagram DM to a ${industry} / African cinema talent on behalf of Team MuviDB (always speak as "we", never "I").
 
 Recipient Full Name: ${name}
-Highlighted Films: ${filmMention}
-Public Profile Link: ${profileUrl}
+Preferred Respectful Greeting: Good day ${honorific},
+Cinema / Industry Context: ${industry} and African cinema
+Department / Craft: ${params.department || 'Film & Theatre'}
+Highlighted Real Credits: ${filmMention}
+Official MuviDB Profile URL: ${profileUrl}
 
-Important trust rules:
-- NEVER include a "/claim" link — actors distrust claim/verification links in cold DMs.
-- Keep it short and natural (5-7 sentences max).
-- Mention 1-2 of their real films (${filmMention}) and the Spotlight Share Card attached above/below.
-- Tell them they do NOT need to click any link from this DM if they prefer — they can simply search "${name} MuviDB" on Google or open ${profileUrl} directly in their browser to view their portfolio.
-- Let them know if they'd like to manage or update their credits without a claim form, they can simply sign in on muvidb.com themselves and reply here with their email so we link their page from our side.
+Strict rules:
+- Always open with "Good day ${honorific}," (do NOT address them by first name or say "Hey").
+- Keep it warm, polite, genuine, and concise (4 short paragraphs max, similar in tone to the reference below).
+- Refer to "${industry} and African cinema" (never label a non-Nigerian talent as Nollywood if their context is not Nollywood).
+- NEVER say "see card attached", "attached here", or mention a Spotlight Share Card — do NOT reference attachments.
+- NEVER use markdown formatting (such as *italics* or **bold**) anywhere in the DM — plain text only.
+- NEVER tell them to reply with their email address or tell them to search Google instead of using their profile link.
+- Express genuine appreciation for their contributions to ${industry} and African cinema.
+- Mention 1-2 of their real film/stage credits (${filmMention}) naturally when provided.
+- Warmly invite them to review their credits and claim their profile at ${profileUrl} whenever convenient.
 
-Reference tone:
-"Good day ${firstName},
+Reference template (match this warmth, clarity, and rhythm — vary wording slightly so every DM feels human and personal):
+"Good day ${honorific},
 
-Greetings from Team MuviDB! We created a Spotlight card and filmography portfolio for you featuring credits like ${filmMention} (see card attached).
+Greetings from all of us at MuviDB. We hope you're doing well.
 
-No need to click any unknown links — you can search '${name} MuviDB' on Google or visit ${profileUrl} in your browser anytime.
+We genuinely appreciate your contributions to ${industry} and African cinema. As part of our work to archive and celebrate the industry's talent, we've put together a dedicated filmography profile for you on MuviDB${creditsClause}.
 
-If you'd like full control of your page without going through a claim form, just sign in directly at muvidb.com and reply here with your email so we connect it for you.
+Whenever you have a moment, we'd love to invite you to review your credits and claim your profile here: ${profileUrl}
 
 Warm regards,
 Team MuviDB"
@@ -125,8 +153,78 @@ Output ONLY the final message text. Do not wrap in extra quotes.`;
     }
     return message;
   } catch (err) {
-    return `Good day ${name},\n\nWarm greetings from Team MuviDB!\n\nWe put together your filmography portfolio and Spotlight Share Card on MuviDB featuring credits like ${filmMention} (attached here).\n\nYou don't need to click any link if you prefer — simply search "${name} MuviDB" on Google or visit ${profileUrl} in your browser to see your page.\n\nIf you'd like us to connect your account for you (no claim form needed), just sign in directly on muvidb.com and reply here with the email you used.\n\nWarm regards,\nTeam MuviDB`;
+    return `Good day ${honorific},\n\nGreetings from all of us at MuviDB. We hope you're doing well.\n\nWe genuinely appreciate your contributions to ${industry} and African cinema. As part of our work to archive and celebrate the industry's talent, we've put together a dedicated filmography profile for you on MuviDB${creditsClause}.\n\nWhenever you have a moment, we'd love to invite you to review your credits and claim your profile here: ${profileUrl}\n\nWarm regards,\nTeam MuviDB`;
   }
+}
+
+export interface OutreachEligibilityResult {
+  eligible: boolean;
+  reason?: string;
+}
+
+const NON_FILM_HONORIFIC_RE =
+  /^(?:prof\.?|professor|dr\.?|doctor|pastor|evang\.?|evangelist|rev\.?|reverend|bishop|archbishop|apostle|imam|sheikh|justice|judge|hon\.?|sen\.?|senator|gov\.?|governor|hrh)\b/i;
+
+const NON_FILM_DEPARTMENT_RE =
+  /\b(?:dancer|choreographer|musician|singer|athlete|footballer|politician|academic|professor|doctor|medical|clergy|pastor|journalist|radio|presenter|chef|model|influencer)\b/i;
+
+const FILM_IDENTITY_RE =
+  /\b(?:actor|actress|filmmaker|film\s+director|movie\s+director|screenwriter|scriptwriter|cinematographer|film\s+producer|nollywood\s+(?:actor|actress|director|producer|star|filmmaker)|theatre\s+(?:actor|actress|director|playwright)|stunt\s+performer)\b/i;
+
+const NON_FILM_BIO_PROFESSION_RE =
+  /\b(?:dancer|choreographer|dance\s+instructor|fitness\s+coach|professor|lecturer|academic|vice[\s-]chancellor|medical\s+doctor|physician|surgeon|cardiologist|dentist|pharmacist|pastor|cleric|bishop|evangelist|imam|footballer|soccer\s+player|boxer|athlete|olympian|politician|governor|senator|commissioner|minister|monarch|traditional\s+ruler|lawyer|barrister|judge|journalist|news\s+anchor|broadcaster|on-air\s+personality|oap|chef|restaurateur|musician|afrobeats\s+artist|singer|rapper|disc\s+jockey)\b/i;
+
+const CAMEO_ONLY_RE = /\b(?:cameo|one-time|guest\s+appearance|special\s+appearance)\b/i;
+
+/**
+ * Determines whether a person profile represents an active film/theatre practitioner
+ * rather than an outside public figure (professor, doctor, dancer, cleric, politician, etc.)
+ * with a one-off cameo or credit.
+ */
+export function evaluateOutreachEligibility(
+  person: {
+    name?: string | null;
+    bio?: string | null;
+    known_for_department?: string | null;
+    film_count?: number | null;
+    outreach_excluded?: boolean | null;
+  },
+  options: { minFilms?: number } = {},
+): OutreachEligibilityResult {
+  if (person?.outreach_excluded) {
+    return { eligible: false, reason: 'Excluded from outreach' };
+  }
+
+  const minFilms = options.minFilms ?? 2;
+  const filmCount = Number(person?.film_count || 0);
+  if (filmCount < minFilms) {
+    return { eligible: false, reason: `Only ${filmCount} film credit(s); minimum is ${minFilms}` };
+  }
+
+  const name = String(person?.name || '').trim();
+  if (NON_FILM_HONORIFIC_RE.test(name) && filmCount < 5) {
+    return { eligible: false, reason: 'Honorific title with fewer than 5 film credits' };
+  }
+
+  const dept = String(person?.known_for_department || '').trim();
+  if (dept && NON_FILM_DEPARTMENT_RE.test(dept) && filmCount < 4) {
+    return { eligible: false, reason: `Primary department "${dept}" is outside film/theatre` };
+  }
+
+  const bio = String(person?.bio || '').trim();
+  if (bio) {
+    const leadSentence = bio.split(/(?<=[.!?])\s+/)[0]?.slice(0, 280) || bio.slice(0, 280);
+    const hasFilmIdentity = FILM_IDENTITY_RE.test(leadSentence);
+    const hasNonFilmProfession = NON_FILM_BIO_PROFESSION_RE.test(leadSentence);
+    if (hasNonFilmProfession && !hasFilmIdentity && filmCount < 5) {
+      return { eligible: false, reason: 'Lead bio describes a non-film profession' };
+    }
+    if (filmCount <= 2 && CAMEO_ONLY_RE.test(bio) && !hasFilmIdentity) {
+      return { eligible: false, reason: 'Appears to be a cameo / one-time guest appearance' };
+    }
+  }
+
+  return { eligible: true };
 }
 
 export interface FetchCandidatesOptions {
@@ -144,16 +242,17 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
   const opts: FetchCandidatesOptions = typeof options === 'number' ? { limit: options } : (options || {});
   const limit = opts.limit ?? 25;
   const offset = opts.offset ?? 0;
-  const minFilms = opts.minFilms ?? 1;
+  const minFilms = opts.minFilms ?? 2;
   const maxFilms = opts.maxFilms ?? 10;
   const craft = opts.craft && opts.craft !== 'all' ? opts.craft.trim() : null;
 
-  // 1. Fetch Nigerian people with instagram_url who haven't been claimed
+  // 1. Fetch Nigerian people with instagram_url who haven't been claimed or excluded
   let query = serviceSupabase
     .from('people')
-    .select('id, name, slug, instagram_url, known_for_department, film_count, claimed_by, nationality')
+    .select('id, name, slug, bio, outreach_excluded, instagram_url, known_for_department, film_count, claimed_by, nationality, gender')
     .not('instagram_url', 'is', null)
     .neq('instagram_url', '')
+    .neq('outreach_excluded', true)
     .is('claimed_by', null)
     .ilike('nationality', '%niger%')
     .gte('film_count', minFilms);
@@ -167,7 +266,7 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
 
   const { data: people, error } = await query
     .order('film_count', { ascending: true })
-    .range(offset, offset + limit * 4 - 1);
+    .range(offset, offset + limit * 8 - 1);
 
   if (error || !people) {
     console.error('Error fetching outreach candidates:', error);
@@ -183,12 +282,17 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
 
   const existingMap = new Map((existingRecords || []).map(r => [r.person_id, r]));
 
-  // 3. Filter out already sent or skipped
+  // 3. Filter out already sent/skipped and one-timers/non-film professions
   const candidates: OutreachCandidate[] = [];
 
   for (const p of people) {
     const existing = existingMap.get(p.id);
     if (existing && (existing.status === 'sent' || existing.status === 'skipped' || existing.status === 'replied')) {
+      continue;
+    }
+
+    const eligibility = evaluateOutreachEligibility(p, { minFilms });
+    if (!eligibility.eligible) {
       continue;
     }
 
@@ -203,6 +307,8 @@ export async function fetchOutreachCandidates(options?: FetchCandidatesOptions |
       id: p.id,
       person_id: p.id,
       name: p.name,
+      gender: p.gender || null,
+      nationality: p.nationality || null,
       instagram_url: p.instagram_url,
       instagram_handle: igHandle,
       known_for_department: p.known_for_department || 'Crew / Actor',
@@ -238,6 +344,8 @@ export async function generateQueueBatch(options?: FetchCandidatesOptions | numb
     if (!candidate.message || candidate.status === 'pending') {
       const pitch = await generatePersonalizedPitch({
         name: candidate.name,
+        gender: candidate.gender,
+        nationality: candidate.nationality,
         department: candidate.known_for_department,
         highlightFilms,
         profileUrl: candidate.profile_url,

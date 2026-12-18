@@ -47,7 +47,7 @@ export default function FilmBoxOffice() {
         const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
         const col = isUUID ? 'id' : 'slug';
 
-        let { data, error: fetchErr } = await supabase
+        const q = supabase
           .from('films')
           .select(`
             id,
@@ -79,9 +79,12 @@ export default function FilmBoxOffice() {
                 name
               )
             )
-          `)
-          .eq(col, slug)
-          .maybeSingle();
+          `);
+        let { data, error: fetchErr } = await (
+          col === 'id'
+            ? q.eq('id', String(slug || '').trim())
+            : q.ilike('slug', String(slug || '').trim().replace(/[\\%_]/g, '\\$&'))
+        ).maybeSingle();
 
         if (fetchErr || !data) {
           const { data: fallbackData } = await supabase

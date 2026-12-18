@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { CAST_ROLE, CREW_ROLES } from '../../lib/creditRoles';
-import { notifyProAdminOnTelegram } from '../../lib/proModeration';
+import { authHeaders } from '../../lib/apiAuth';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import MediaUploadField from '../ui/MediaUploadField';
 
@@ -55,7 +55,7 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
   const submit = async (event) => {
     event.preventDefault();
     if (mode === 'existing' && !film) return toast.error('Select a film first.');
-    if (mode === 'new' && (!newFilm.title.trim() || !newFilm.release_type || !newFilm.countries.trim() || !evidenceUrl.trim())) return toast.error('Title, release type, country and a supporting source are required.');
+    if (mode === 'new' && (!newFilm.title.trim() || !newFilm.release_type || !newFilm.countries.trim())) return toast.error('Title, release type and country are required.');
     setSaving(true);
     try {
       const proposedFilm = mode === 'new' ? {
@@ -65,34 +65,28 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
         genres: newFilm.genres.split(',').map((value) => value.trim()).filter(Boolean),
         countries: newFilm.countries.split(',').map((value) => value.trim()).filter(Boolean),
       } : null;
-      const { error } = await supabase.from('actor_credit_requests').insert({
-        submitted_by: user.id,
-        person_id: person.id,
-        request_type: mode === 'new' ? 'add_new_film' : 'add_existing',
-        film_id: mode === 'existing' ? film.id : null,
-        role: kind === 'cast' ? CAST_ROLE : crewRole,
-        character_name: kind === 'cast' ? characterName.trim() || null : null,
-        proposed_film: proposedFilm,
-        note: note.trim() || null,
-        evidence_url: evidenceUrl.trim() || null,
-        status: 'submitted',
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-add-credit',
+          personId: person.id,
+          mode,
+          filmId: mode === 'existing' ? film.id : null,
+          newFilm: proposedFilm,
+          role: kind === 'cast' ? CAST_ROLE : crewRole,
+          characterName: kind === 'cast' ? characterName.trim() || null : null,
+          note: [note.trim(), evidenceUrl.trim()].filter(Boolean).join(' · ') || null,
+        }),
       });
-      if (error) throw error;
-      toast.success('Credit request submitted for review.');
-      notifyProAdminOnTelegram({
-        personId: person.id,
-        personName: person.name,
-        personSlug: person.slug,
-        updateType: 'credits',
-        summary: `Credit addition: "${proposedFilm?.title || film?.title || 'Film'}" as ${kind === 'cast' ? `Actor (${characterName || 'cast'})` : crewRole}`,
-        details: note ? `Note: ${note}` : undefined,
-        link: '/admin/actor-credits'
-      }).catch((err) => console.warn('Credit request telegram notify error:', err));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'We couldn’t save this credit.');
+      toast.success('Credit added to your filmography!');
       onSaved();
       onClose();
     } catch (error) {
-      console.error('Credit request failed', error);
-      toast.error('We couldn’t submit this credit. Please try again.');
+      console.error('Credit save failed', error);
+      toast.error(error?.message || 'We couldn’t save this credit. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -115,7 +109,7 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
     >
       <form onSubmit={submit} className="relative my-auto max-h-[calc(100vh-1.5rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-2xl sm:max-h-[88vh] sm:rounded-3xl sm:p-8">
         <div className="flex items-start justify-between gap-4">
-          <div><p className="text-[10px] font-black uppercase tracking-[.24em] text-brand">Filmography request</p><h2 className="mt-1 text-xl font-black text-text-primary sm:text-2xl">Add a professional credit</h2><p className="mt-1 text-xs text-text-muted sm:text-sm">Every credit is checked by a MuviDB editor before publishing.</p></div>
+          <div><p className="text-[10px] font-black uppercase tracking-[.24em] text-brand">Filmography</p><h2 className="mt-1 text-xl font-black text-text-primary sm:text-2xl">Add a professional credit</h2><p className="mt-1 text-xs text-text-muted sm:text-sm">Credits added here appear immediately on your MuviDB filmography.</p></div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full bg-surface-2 text-text-muted transition hover:bg-surface-2 hover:text-text-primary"><Icon icon="solar:close-circle-linear" width="20" /></button>
         </div>
 
@@ -158,10 +152,10 @@ export default function CreditRequestModal({ person, onClose, onSaved }) {
         <div className="mt-7 grid gap-4 sm:grid-cols-2">
           <label><span className="text-xs font-bold text-text-primary">Credit type</span><select value={kind} onChange={(event) => setKind(event.target.value)} className={inputClass}><option value="cast">Cast / Actor</option><option value="crew">Crew</option></select></label>
           {kind === 'cast' ? <label><span className="text-xs font-bold text-text-primary">Character name</span><input value={characterName} onChange={(event) => setCharacterName(event.target.value)} className={inputClass} /></label> : <label><span className="text-xs font-bold text-text-primary">Crew role</span><select value={crewRole} onChange={(event) => setCrewRole(event.target.value)} className={inputClass}>{CREW_ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>}
-          <label className="sm:col-span-2"><span className="text-xs font-bold text-text-primary">Supporting source {mode === 'new' && '*'}</span><input type="url" value={evidenceUrl} onChange={(event) => setEvidenceUrl(event.target.value)} placeholder="Official announcement, trailer or production page" className={inputClass} /></label>
+          <label className="sm:col-span-2"><span className="text-xs font-bold text-text-primary">Reference link (optional)</span><input type="url" value={evidenceUrl} onChange={(event) => setEvidenceUrl(event.target.value)} placeholder="Official announcement, trailer or production page" className={inputClass} /></label>
           <label className="sm:col-span-2"><span className="text-xs font-bold text-text-primary">Note to the editor</span><textarea rows="3" value={note} onChange={(event) => setNote(event.target.value)} className={inputClass} /></label>
         </div>
-        <button disabled={saving} className="mt-7 w-full rounded-xl bg-brand py-4 text-xs font-black text-white disabled:opacity-50">{saving ? 'Submitting request…' : 'Submit for admin review'}</button>
+        <button disabled={saving} className="mt-7 w-full rounded-xl bg-brand py-4 text-xs font-black text-white disabled:opacity-50">{saving ? 'Publishing credit…' : 'Publish credit'}</button>
       </form>
     </div>
   );

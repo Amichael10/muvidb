@@ -5,6 +5,7 @@ import { sendActorClaimApprovedEmail } from './actor_claim_email.js';
 import { notifyActorClaimSubmission } from './actor_claim_notify.js';
 import { sendTelegramMessage } from './telegram.js';
 import { generateProfessionalCvPdf } from './professional_cv_pdf.js';
+import { handleProSelfService, isProSelfServiceAction } from './pro_self_service.js';
 
 function cors(req: VercelRequest, res: VercelResponse) {
   const headers = getCorsHeaders(req);
@@ -46,6 +47,25 @@ export async function handleActorClaims(req: VercelRequest, res: VercelResponse)
 
   try {
     const user = await authenticatedUser(req);
+    if (isProSelfServiceAction(action)) {
+      const admin = (
+        action === 'approve-credit' ||
+        action === 'reject-credit' ||
+        action === 'confirm-contribution-audit' ||
+        action === 'reject-and-revert-contribution'
+      )
+        ? await fullAdmin(user)
+        : null;
+      const handled = await handleProSelfService(req, res, {
+        action,
+        id,
+        note,
+        user,
+        admin,
+        dashboardUrl: dashboardUrl(),
+      });
+      if (handled) return;
+    }
     if (action === 'export-professional-cv') {
       if (!user) return res.status(403).json({ error: 'Authentication required' });
       const format = req.body?.format === 'detailed' ? 'detailed' : 'resume';

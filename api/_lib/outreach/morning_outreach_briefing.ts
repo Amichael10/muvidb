@@ -47,7 +47,7 @@ export async function sendMorningOutreachBriefing(overrideChatId?: string | numb
       console.log('[morning_outreach_briefing] Replenishing outreach queue with AI candidates…');
       await generateQueueBatch({
         limit: 25,
-        minFilms: 1,
+        minFilms: 2,
         maxFilms: 12,
       });
 

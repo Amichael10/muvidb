@@ -84,7 +84,7 @@ export default function InstantOutreachPanel({
         const cleanHandleSearch = trimmed.replace(/^@/, '');
         const { data, error } = await supabase
           .from('people')
-          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, bio, nationality, claimed_by, is_verified')
+          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, bio, nationality, claimed_by, is_verified, gender')
           .or(`name.ilike.%${trimmed}%,instagram_url.ilike.%${cleanHandleSearch}%`)
           .order('film_count', { ascending: false, nullsFirst: false })
           .limit(12);

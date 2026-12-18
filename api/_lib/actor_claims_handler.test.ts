@@ -62,6 +62,7 @@ vi.mock('./supabase.js', () => {
 
 vi.mock('./actor_claim_email.js', () => ({
   sendActorClaimApprovedEmail: sendEmailMock,
+  sendProEditRevertedEmail: vi.fn(),
 }));
 
 vi.mock('./actor_claim_notify.js', () => ({

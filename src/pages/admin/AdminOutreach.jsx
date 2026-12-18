@@ -24,7 +24,7 @@ import {
   spotlightShareFilename,
 } from '../../lib/careerPassport';
 
-const TEMPLATE_KEY = 'muvidb_outreach_template_v4';
+const TEMPLATE_KEY = 'muvidb_outreach_template_v6';
 const PAGE_SIZE = 40;
 
 function statusMeta(id) {
@@ -48,7 +48,7 @@ export default function AdminOutreach() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [craftFilter, setCraftFilter] = useState('all');
-  const [minFilms, setMinFilms] = useState(1);
+  const [minFilms, setMinFilms] = useState(2);
   const [maxFilms, setMaxFilms] = useState(10);
   const [page, setPage] = useState(0);
   const [generating, setGenerating] = useState(false);
@@ -100,7 +100,7 @@ export default function AdminOutreach() {
       while (true) {
         const { data, error } = await supabase
           .from('people')
-          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, claimed_by, is_verified')
+          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, claimed_by, is_verified, gender, nationality, outreach_excluded')
           .not('instagram_url', 'is', null)
           .neq('instagram_url', '')
           .order('film_count', { ascending: true, nullsFirst: false })
@@ -125,7 +125,7 @@ export default function AdminOutreach() {
 
       // The outreach desk is a curated queue. Do not present every Instagram
       // profile as an uncontacted candidate when it has not been queued.
-      setPeople(all.filter((person) => map[person.id]));
+      setPeople(all.filter((person) => map[person.id] && !person.outreach_excluded));
       setOutreachByPerson(map);
     } catch (err) {
       console.error(err);
@@ -160,7 +160,7 @@ export default function AdminOutreach() {
       try {
         const { data, error } = await supabase
           .from('people')
-          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, claimed_by, is_verified')
+          .select('id, name, slug, photo_url, instagram_url, film_count, popularity_score, known_for_department, claimed_by, is_verified, gender, nationality, outreach_excluded')
           .ilike('name', `%${actorSearch.trim()}%`)
           .order('film_count', { ascending: false, nullsFirst: false })
           .limit(20);
@@ -993,16 +993,49 @@ export default function AdminOutreach() {
                                 Unskip
                               </button>
                             ) : (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => upsertStatus(person, 'skipped')}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-xs font-bold text-text-muted hover:text-text-primary hover:border-border/80"
-                                title="Skip and remove candidate from list"
-                              >
-                                <Icon icon="solar:close-circle-linear" />
-                                Skip
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => upsertStatus(person, 'skipped')}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-xs font-bold text-text-muted hover:text-text-primary hover:border-border/80"
+                                  title="Skip and remove candidate from list"
+                                >
+                                  <Icon icon="solar:close-circle-linear" />
+                                  Skip
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    setSavingId(person.id);
+                                    try {
+                                      const headers = await authHeaders({ 'Content-Type': 'application/json' });
+                                      const res = await fetch('/api/data?_r=outreach&action=exclude_candidate', {
+                                        method: 'POST',
+                                        headers,
+                                        body: JSON.stringify({
+                                          person_id: person.id,
+                                          reason: 'One-timer / non-film public figure',
+                                          permanent: true,
+                                        }),
+                                      });
+                                      if (!res.ok) throw new Error('Failed to exclude candidate');
+                                      toast.success(`${person.name} permanently excluded from outreach.`);
+                                      setPeople((prev) => prev.filter((item) => item.id !== person.id));
+                                    } catch (e) {
+                                      toast.error(e.message || 'Exclude failed');
+                                    } finally {
+                                      setSavingId(null);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/30 text-xs font-bold text-red-400 hover:bg-red-500/10"
+                                  title="Never suggest this person again (one-timer / non-film profession)"
+                                >
+                                  <Icon icon="solar:forbidden-circle-linear" />
+                                  Exclude
+                                </button>
+                              </>
                             )}
                           </div>
                         </div>

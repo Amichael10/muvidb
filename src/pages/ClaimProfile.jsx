@@ -93,8 +93,11 @@ export default function ClaimProfile() {
     document.title = 'Claim actor profile | MuviDB';
     const target = params.get('person');
     if (!target) return;
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(target);
-    const request = supabase.from('people').select('*').eq(isUuid ? 'id' : 'slug', target).limit(1).maybeSingle();
+    const clean = target.trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(clean);
+    const request = isUuid
+      ? supabase.from('people').select('*').eq('id', clean).limit(1).maybeSingle()
+      : supabase.from('people').select('*').ilike('slug', clean.replace(/[\\%_]/g, '\\$&')).limit(1).maybeSingle();
     request.then(({ data }) => data && setPerson(data));
   }, [params]);
 

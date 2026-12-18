@@ -42,16 +42,17 @@ export default function PlayBoxOffice() {
       setError(null);
 
       try {
-        const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+        const cleanSlug = String(slug).trim();
+        const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanSlug);
         let query = supabase.from('plays').select('*');
 
         if (isUUID) {
-          query = query.eq('id', slug);
+          query = query.eq('id', cleanSlug);
         } else {
-          query = query.eq('slug', slug);
+          query = query.ilike('slug', cleanSlug.replace(/[\\%_]/g, '\\$&'));
         }
 
-        const { data, error: fetchErr } = await query.single();
+        const { data, error: fetchErr } = await query.maybeSingle();
 
         if (fetchErr || !data) {
           const { data: fallbackData } = await supabase

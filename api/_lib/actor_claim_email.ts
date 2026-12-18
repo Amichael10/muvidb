@@ -247,3 +247,116 @@ export async function sendActorClaimApprovedEmail(opts: {
   if (error) return { ok: false as const, error: error.message || 'Email send failed' };
   return { ok: true as const, emailId: data?.id || null };
 }
+
+export async function sendProEditRevertedEmail(opts: {
+  email: string;
+  userName?: string | null;
+  personName: string;
+  personSlug?: string | null;
+  personHandle?: string | null;
+  changeSummary: string;
+  reason: string;
+  dashboardUrl: string;
+}) {
+  const resend = getResend();
+  if (!resend) return { ok: false as const, error: 'RESEND_API_KEY not configured' };
+
+  const firstName = (opts.userName || opts.personName || '').trim().split(/\s+/)[0] || 'there';
+  const cleanHandle = opts.personHandle ? String(opts.personHandle).replace(/^@+/, '').trim() : '';
+  const publicPath = cleanHandle
+    ? `/@${cleanHandle}`
+    : opts.personSlug
+    ? `/people/${opts.personSlug}`
+    : '';
+  const publicProfileUrl = publicPath ? `${SITE}${publicPath}` : opts.dashboardUrl;
+
+  const safeFirstName = escapeHtml(firstName);
+  const safePersonName = escapeHtml(opts.personName);
+  const safeSummary = escapeHtml(opts.changeSummary || 'Profile update');
+  const safeReason = escapeHtml(opts.reason || 'Did not meet editorial verification guidelines.');
+  const safeDashboardUrl = escapeHtml(opts.dashboardUrl);
+  const safePublicUrl = escapeHtml(publicProfileUrl);
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>MuviDB Pro Update Notice</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f6;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f4f6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:20px;overflow:hidden;">
+          <tr>
+            <td style="padding:24px 32px;background-color:#0b0d11;border-bottom:1px solid #1f2430;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td valign="middle">
+                    <img src="${escapeHtml(WELCOME_EMAIL_ASSETS.whiteLogoUrl)}" alt="MuviDB" height="30" style="display:block;height:30px;width:auto;color:#ffffff;font-size:18px;font-weight:800;" />
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block;background-color:#ef4444;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:1.4px;padding:6px 12px;border-radius:999px;text-transform:uppercase;white-space:nowrap;">UPDATE REVERTED</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 20px;">
+              <p style="margin:0 0 10px;color:#ea4c10;font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;">EDITORIAL REVIEW NOTICE</p>
+              <h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;font-weight:800;color:#0b0d11;">
+                A recent update on ${safePersonName} was reverted
+              </h1>
+              <p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#4b5563;">
+                Hi ${safeFirstName}, our editorial team reviewed a recent change made to your MuviDB Pro profile and restored the previous verified record.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8f9fb;border:1px solid #e4e4e7;border-radius:14px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#71717a;text-transform:uppercase;margin-bottom:4px;">Change Reviewed</div>
+                    <div style="font-size:14px;font-weight:700;color:#111827;margin-bottom:14px;">${safeSummary}</div>
+                    <div style="font-size:11px;font-weight:800;letter-spacing:1.2px;color:#b91c1c;text-transform:uppercase;margin-bottom:4px;">Reason Provided</div>
+                    <div style="font-size:14px;line-height:1.55;color:#111827;">${safeReason}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:8px 32px 32px;">
+              <a href="${safeDashboardUrl}" style="display:inline-block;background-color:#ff5a1f;color:#ffffff;font-size:14px;font-weight:800;text-decoration:none;padding:13px 22px;border-radius:12px;">
+                Open Pro Dashboard →
+              </a>
+              <p style="margin:14px 0 0;font-size:12px;line-height:1.6;color:#71717a;">
+                If you have supporting verification details or believe this was reverted in error, reply directly to this email or update your entry with a source note in your dashboard.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px;background-color:#fafafa;border-top:1px solid #e4e4e7;font-size:11.5px;color:#71717a;">
+              Public profile: <a href="${safePublicUrl}" style="color:#ea4c10;text-decoration:none;font-weight:600;">${safePersonName}</a> · MuviDB Editorial Support
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const from = (process.env.RESEND_FROM_EMAIL || '').trim() || 'MuviDB <support@muvidb.com>';
+  const replyTo = (process.env.RESEND_REPLY_TO || '').trim() || 'support@muvidb.com';
+  const { data, error } = await resend.emails.send({
+    from,
+    to: opts.email,
+    subject: `MuviDB Pro notice: an update on ${opts.personName} was reverted`,
+    replyTo,
+    html,
+  });
+  if (error) return { ok: false as const, error: error.message || 'Email send failed' };
+  return { ok: true as const, emailId: data?.id || null };
+}

@@ -122,11 +122,9 @@ export default function CompanyDetail() {
 
       // 1. First prioritize fetching live record from Supabase
       const { data: dbComp, error: dbErr } = await safeQuery(
-        supabase
-          .from('companies')
-          .select('*')
-          .eq(isUUID ? 'id' : 'slug', slug)
-          .maybeSingle()
+        isUUID
+          ? supabase.from('companies').select('*').eq('id', String(slug).trim()).maybeSingle()
+          : supabase.from('companies').select('*').ilike('slug', String(slug || '').trim().replace(/[\\%_]/g, '\\$&')).maybeSingle()
       );
       console.log('[CompanyDetail] Step 1 finished. dbComp found:', Boolean(dbComp), 'error:', dbErr);
       if (dbComp) {

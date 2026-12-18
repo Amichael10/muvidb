@@ -5,16 +5,13 @@ const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://muvidb.com').
 
 export const SPOTLIGHT_OPT_OUT_TAG = '[no_spotlight]';
 
-export const DEFAULT_OUTREACH_TEMPLATE = `Good day, {name},
+export const DEFAULT_OUTREACH_TEMPLATE = `Good day {honorific},
 
-Warm greetings from Team MuviDB!
+Greetings from all of us at MuviDB. We hope you're doing well.
 
-We put together your filmography profile and attached your Spotlight Share Card on MuviDB — Africa's film database dedicated to documenting filmmakers and actors.
+We genuinely appreciate your contributions to {industry} and African cinema. As part of our work to archive and celebrate the industry's talent, we've put together a dedicated filmography profile for you on MuviDB.
 
-You don't need to click any unknown links if you prefer — simply search "{name} MuviDB" on Google or view your portfolio directly at:
-{profile_url}
-
-If you'd like to manage your credits, photos, or casting portfolio without going through a claim form, just sign in directly at muvidb.com and reply here with the email you used — we'll connect your page for you.
+Whenever you have a moment, we'd love to invite you to review your credits and claim your profile here: {profile_url}
 
 Warm regards,
 Team MuviDB`;
@@ -69,13 +66,36 @@ export function firstNameFromPerson(name) {
   return parts[0] || 'there';
 }
 
+export function honorificFromPerson(personOrGender) {
+  const raw = typeof personOrGender === 'object' && personOrGender !== null
+    ? personOrGender.gender
+    : personOrGender;
+  const g = String(raw || '').trim().toLowerCase();
+  if (g === 'male' || g === 'm') return 'Sir';
+  if (g === 'female' || g === 'f') return 'Ma';
+  return 'Sir/Ma';
+}
+
+export function industryLabelFromPerson(personOrNationality) {
+  const raw = typeof personOrNationality === 'object' && personOrNationality !== null
+    ? personOrNationality.nationality
+    : personOrNationality;
+  const nat = String(raw || '').trim();
+  if (!nat || /niger/i.test(nat)) return 'Nollywood';
+  return nat;
+}
+
 export function fillOutreachTemplate(template, person) {
   const first = firstNameFromPerson(person?.name);
+  const honorific = honorificFromPerson(person);
+  const industry = industryLabelFromPerson(person);
   const fullName = String(person?.name || '').trim() || first;
   const profile = personProfileUrl(person);
   const claim = personClaimUrl(person);
   const handle = parseInstagramHandle(person?.instagram_url) || '';
   return String(template || '')
+    .replaceAll('{honorific}', honorific)
+    .replaceAll('{industry}', industry)
     .replaceAll('{first_name}', first)
     .replaceAll('{name}', fullName)
     .replaceAll('[Actor Full Name]', fullName)

@@ -207,10 +207,11 @@ export async function fetchCritics() {
  * Fetch a single critic by slug with all their linked reviews, films & plays
  */
 export async function fetchCriticBySlug(slug) {
+  const cleanSlug = String(slug || '').trim();
   const { data: critic, error } = await supabase
     .from('critics')
     .select('*')
-    .eq('slug', slug)
+    .ilike('slug', cleanSlug.replace(/[\\%_]/g, '\\$&'))
     .maybeSingle();
 
   if (error || !critic) {

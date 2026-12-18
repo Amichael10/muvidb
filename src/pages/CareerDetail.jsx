@@ -21,7 +21,7 @@ export default function CareerDetail() {
       const { data, error } = await supabase
         .from('job_postings')
         .select('*')
-        .eq('slug', slug)
+        .ilike('slug', String(slug || '').trim().replace(/[\\%_]/g, '\\$&'))
         .eq('is_published', true)
         .maybeSingle();
       if (cancelled) return;

@@ -583,7 +583,7 @@ export default function AdminContributions() {
       const { data, error } = await supabase
         .from('contributions')
         .select('*, users:submitted_by (name, email)')
-        .eq('status', 'pending')
+        .in('status', ['pending', 'auto_published'])
         .order('created_at', { ascending: false });
       if (error) throw error;
       setItems(data || []);
@@ -628,6 +628,51 @@ export default function AdminContributions() {
       toast.error('Failed to load the queue');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleConfirmAudit = async (item) => {
+    setBusyId(item.id);
+    try {
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'confirm-contribution-audit', id: item.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to confirm live edit');
+      toast.success('Live edit confirmed.');
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+    } catch (e) {
+      toast.error(e.message || 'Confirm failed');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRevertAudit = async (item) => {
+    const reason = rejectReason.trim();
+    if (!reason) {
+      toast.error('Please provide a reason — this will be emailed to the professional.');
+      return;
+    }
+    setBusyId(item.id);
+    try {
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ action: 'reject-and-revert-contribution', id: item.id, note: reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to revert live edit');
+      toast.success(data.emailSent ? 'Reverted & emailed professional.' : 'Reverted to previous snapshot.');
+      setRejectingId(null);
+      setRejectReason('');
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+    } catch (e) {
+      toast.error(e.message || 'Revert failed');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -1417,20 +1462,47 @@ export default function AdminContributions() {
                 )}
 
                 {/* Actions */}
+                {item.status === 'auto_published' && (
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">
+                      Live Self-Edit · Published immediately
+                      {item.review_deadline_at ? ` · 24h revert window until ${new Date(item.review_deadline_at).toLocaleString()}` : ''}
+                    </span>
+                    {item.previous_snapshot && (
+                      <span className="text-[11px] text-emerald-200/80">
+                        Previous snapshot saved for one-click revert
+                      </span>
+                    )}
+                  </div>
+                )}
                 {rejectingId === item.id ? (
                   <div className="flex flex-col sm:flex-row gap-3">
                     <input
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="Reason (optional)"
+                      placeholder={item.status === 'auto_published' ? 'Reason for rejecting & reverting (emailed to talent)' : 'Reason (optional)'}
                       className="flex-1 bg-surface-2 border border-border rounded-lg px-4 py-2.5 text-sm focus:border-red-500 outline-none"
                     />
-                    <button onClick={() => handleReject(item)} disabled={busyId === item.id}
-                      className="bg-red-500 text-white font-bold px-5 py-2.5 rounded-lg text-xs hover:bg-red-600 disabled:opacity-50">
-                      Confirm reject
+                    <button
+                      onClick={() => (item.status === 'auto_published' ? handleRevertAudit(item) : handleReject(item))}
+                      disabled={busyId === item.id}
+                      className="bg-red-500 text-white font-bold px-5 py-2.5 rounded-lg text-xs hover:bg-red-600 disabled:opacity-50"
+                    >
+                      {item.status === 'auto_published' ? 'Confirm reject & revert' : 'Confirm reject'}
                     </button>
                     <button onClick={() => { setRejectingId(null); setRejectReason(''); }}
                       className="text-text-muted font-bold px-3 text-xs">Cancel</button>
+                  </div>
+                ) : item.status === 'auto_published' ? (
+                  <div className="flex gap-3">
+                    <button onClick={() => handleConfirmAudit(item)} disabled={busyId === item.id}
+                      className="bg-brand text-white font-bold px-6 py-2.5 rounded-lg text-xs hover:opacity-90 disabled:opacity-50">
+                      Confirm & lock
+                    </button>
+                    <button onClick={() => setRejectingId(item.id)} disabled={busyId === item.id}
+                      className="border border-border bg-surface-2 text-text-muted font-bold px-6 py-2.5 rounded-lg text-xs hover:text-red-500 hover:border-red-500/30 disabled:opacity-50">
+                      Reject & revert
+                    </button>
                   </div>
                 ) : (
                   <div className="flex gap-3">

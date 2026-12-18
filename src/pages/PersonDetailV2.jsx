@@ -15,7 +15,7 @@ import { normalizeRole, formatRole, canonicalizeRole } from '../lib/creditRoles'
 import { Skeleton } from '../components/ui/Skeleton'
 import ShareAction from '../components/ui/ShareAction'
 import ImageWithFallback from '../components/ui/ImageWithFallback'
-import { slugOrId } from '../utils/slug'
+import { slugOrId, fetchBySlugOrId } from '../utils/slug'
 import { formatPersonName, toTitleCase, toSentenceCase, formatFilmTitle, formatDateOfBirth } from '../utils/format'
 import { nationalityToCountryName } from '../utils/africanCountries'
 import { fetchPersonStageCredits, getPlayDateLabel } from '../lib/plays'
@@ -345,31 +345,33 @@ export default function PersonDetailV2() {
     setChannel(null)
     setChannelVideos([])
 
-    const { col, val } = slugOrId(slug)
+    const buildPersonQuery = (column, value, useIlike) => {
+      let q = supabase
+        .from('people')
+        .select(`
+          *,
+          person_aliases(alias),
+          person_media(
+            id, media_type, category, title, description,
+            url, thumbnail_url, r2_key, embed_provider, embed_id,
+            duration_seconds, width, height, aspect_ratio,
+            film_id, character_name, photographer_credit, year,
+            is_primary, sort_order, status,
+            films(id, title, year, poster_url, slug)
+          ),
+          talent_representations(
+            id, representation_type, agent_name, contact_email, contact_phone, booking_url, is_primary,
+            companies(id, name, slug, logo_url, company_type, headquarters, website, instagram_url)
+          )
+        `);
+      q = useIlike ? q.ilike(column, value) : q.eq(column, value);
+      return q.maybeSingle();
+    };
     const { data, error } = preloaded
       ? { data: preloaded, error: null }
-      : await supabase
-      .from('people')
-      .select(`
-        *,
-        person_aliases(alias),
-        person_media(
-          id, media_type, category, title, description,
-          url, thumbnail_url, r2_key, embed_provider, embed_id,
-          duration_seconds, width, height, aspect_ratio,
-          film_id, character_name, photographer_credit, year,
-          is_primary, sort_order, status,
-          films(id, title, year, poster_url, slug)
-        ),
-        talent_representations(
-          id, representation_type, agent_name, contact_email, contact_phone, booking_url, is_primary,
-          companies(id, name, slug, logo_url, company_type, headquarters, website, instagram_url)
-        )
-      `)
-      .eq(col, val)
-      .single()
+      : await fetchBySlugOrId(buildPersonQuery, slug)
 
-    if (error) {
+    if (error || !data) {
       setError('Could not load this profile')
       setLoading(false)
       return

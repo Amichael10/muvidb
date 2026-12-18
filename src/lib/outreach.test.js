@@ -5,10 +5,13 @@ vi.mock('./plays', () => ({
 }));
 
 import {
+  DEFAULT_OUTREACH_TEMPLATE,
   SPOTLIGHT_OPT_OUT_TAG,
   applySpotlightNoteFlag,
   buildInstantOutreachCommand,
   fillOutreachTemplate,
+  honorificFromPerson,
+  industryLabelFromPerson,
   isSpotlightAttached,
   parseInstagramHandle,
 } from './outreach';
@@ -49,7 +52,39 @@ describe('outreach helpers', () => {
     ).toBe('npx tsx scripts/instagram_outreach_worker.ts --person "p-2" --no-spotlight');
   });
 
-  it('fills outreach pitch placeholders with name, claim URL, and IG handle', () => {
+  it('fills outreach pitch placeholders with honorific, name, claim URL, and IG handle', () => {
+    expect(honorificFromPerson({ gender: 'Male' })).toBe('Sir');
+    expect(honorificFromPerson({ gender: 'Female' })).toBe('Ma');
+    expect(honorificFromPerson({ gender: null })).toBe('Sir/Ma');
+
+    const femaleOut = fillOutreachTemplate(DEFAULT_OUTREACH_TEMPLATE, {
+      name: 'Bimbo Ademoye',
+      gender: 'Female',
+      slug: 'bimbo-ademoye',
+      instagram_url: 'https://instagram.com/bimboademoye',
+    });
+    expect(femaleOut.startsWith('Good day Ma,')).toBe(true);
+    expect(femaleOut).toContain('https://muvidb.com/people/bimbo-ademoye');
+
+    const unknownOut = fillOutreachTemplate(DEFAULT_OUTREACH_TEMPLATE, {
+      name: 'New Filmmaker',
+      slug: 'new-filmmaker',
+    });
+    expect(unknownOut.startsWith('Good day Sir/Ma,')).toBe(true);
+    expect(unknownOut).toContain('Nollywood and African cinema');
+
+    expect(industryLabelFromPerson({ nationality: 'Nigerian' })).toBe('Nollywood');
+    expect(industryLabelFromPerson({ nationality: 'Ghanaian' })).toBe('Ghanaian');
+    const ghanaOut = fillOutreachTemplate(DEFAULT_OUTREACH_TEMPLATE, {
+      name: 'Vanita Ayirebi',
+      gender: 'Female',
+      nationality: 'Ghanaian',
+      slug: 'vanita-ayirebi',
+    });
+    expect(ghanaOut.startsWith('Good day Ma,')).toBe(true);
+    expect(ghanaOut).toContain('Ghanaian and African cinema');
+    expect(ghanaOut).not.toContain('Nollywood');
+
     const out = fillOutreachTemplate('Hi {first_name} ({name}) {claim_url} {instagram}', {
       name: 'Bimbo Ademoye',
       slug: 'bimbo-ademoye',

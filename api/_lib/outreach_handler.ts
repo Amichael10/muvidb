@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase as serviceSupabase } from './supabase.js';
 import { handleCors } from './cors.js';
 import { isValidAuth } from './auth.js';
-import { generateQueueBatch, fetchOutreachCandidates, getHighlightFilms, generatePersonalizedPitch } from './outreach_generator.js';
+import { generateQueueBatch, fetchOutreachCandidates, getHighlightFilms, generatePersonalizedPitch, evaluateOutreachEligibility } from './outreach_generator.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -77,11 +77,12 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
       let query = serviceSupabase
         .from('people')
         .select(`
-          id, name, slug, photo_url, instagram_url,
+          id, name, slug, bio, outreach_excluded, photo_url, instagram_url,
           known_for_department, film_count, claimed_by,
           artist_outreach(id, status, last_message, notes, contacted_at, created_at, updated_at)
         `)
         .not('instagram_url', 'is', null)
+        .neq('outreach_excluded', true)
         .is('claimed_by', null)
         .order('film_count', { ascending: true })
         .limit(200);
@@ -89,7 +90,9 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
       const { data, error } = await query;
       if (error) throw error;
 
-      const items = (data || []).map((p: any) => {
+      const items = (data || [])
+        .filter((p: any) => evaluateOutreachEligibility(p, { minFilms: 1 }).eligible || p.artist_outreach?.length)
+        .map((p: any) => {
         const outreach = Array.isArray(p.artist_outreach) ? p.artist_outreach[0] : p.artist_outreach;
         const status = outreach?.status || 'pending';
         const personSlug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -139,7 +142,7 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
   if (action === 'generate_batch') {
     try {
       const limit = Number(req.query.limit || req.body?.limit || req.body?.count || req.query.count) || 25;
-      const minFilms = Number(req.query.min_films || req.body?.min_films) || 1;
+      const minFilms = Number(req.query.min_films || req.body?.min_films) || 2;
       const maxFilms = req.query.max_films ? Number(req.query.max_films) : (req.body?.max_films ? Number(req.body?.max_films) : 10);
       const craft = (req.query.craft as string) || (req.body?.craft as string) || null;
 
@@ -188,23 +191,37 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // 5. Cancel / Skip Candidate
-  if (action === 'cancel_candidate') {
+  // 5. Cancel / Skip / Permanently Exclude Candidate
+  if (action === 'cancel_candidate' || action === 'exclude_candidate') {
     try {
       const person_id = req.body?.person_id || req.query.person_id;
+      const reason = String(req.body?.reason || req.query.reason || 'Excluded from outreach').trim();
+      const permanent = action === 'exclude_candidate' || Boolean(req.body?.permanent);
       if (!person_id) return res.status(400).json({ ok: false, error: 'person_id is required' });
+
+      if (permanent) {
+        const { error: exclErr } = await serviceSupabase
+          .from('people')
+          .update({
+            outreach_excluded: true,
+            outreach_excluded_reason: reason,
+          })
+          .eq('id', person_id);
+        if (exclErr) throw exclErr;
+      }
 
       const { error } = await serviceSupabase
         .from('artist_outreach')
         .upsert({
           person_id,
           status: 'skipped',
+          ...(permanent ? { notes: `[excluded] ${reason}` } : {}),
           updated_at: new Date().toISOString(),
         }, { onConflict: 'person_id' });
 
       if (error) throw error;
 
-      return res.status(200).json({ ok: true, success: true, person_id, status: 'skipped' });
+      return res.status(200).json({ ok: true, success: true, person_id, status: 'skipped', excluded: permanent });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err.message });
     }
@@ -218,7 +235,7 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
 
       const { data: person, error: personErr } = await serviceSupabase
         .from('people')
-        .select('id, name, slug, known_for_department')
+        .select('id, name, slug, known_for_department, gender, nationality')
         .eq('id', personId)
         .maybeSingle();
 
@@ -232,6 +249,8 @@ export async function handleOutreach(req: VercelRequest, res: VercelResponse) {
 
       const message = await generatePersonalizedPitch({
         name: person.name,
+        gender: person.gender,
+        nationality: person.nationality,
         department: person.known_for_department,
         highlightFilms,
         profileUrl,

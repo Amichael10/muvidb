@@ -660,10 +660,22 @@ export async function commitVerifiedCredits(filmId: string, credits: VerifiedCre
   if (!credits.length) return 0;
 
   // Fetch all existing credits for this film to prevent duplicates
-  const { data: existingCredits } = await serviceSupabase
-    .from('credits')
-    .select('person_id, role')
-    .eq('film_id', filmId);
+  const [{ data: existingCredits }, { data: suppressions }] = await Promise.all([
+    serviceSupabase
+      .from('credits')
+      .select('person_id, role')
+      .eq('film_id', filmId),
+    serviceSupabase
+      .from('actor_credit_suppressions')
+      .select('person_id, role')
+      .eq('film_id', filmId),
+  ]);
+
+  const suppressedPairSet = new Set<string>(
+    ((suppressions || []) as any[]).map(
+      (sup) => `${sup.person_id}:${String(sup.role || 'actor').trim().toLowerCase()}`,
+    ),
+  );
 
   const existingPairSet = new Set<string>();
   const existingActors = new Set<string>();
@@ -680,6 +692,11 @@ export async function commitVerifiedCredits(filmId: string, credits: VerifiedCre
 
   for (const c of credits) {
     const pairKey = `${c.personId}:${c.role}`;
+
+    // 0. Respect credits explicitly removed by the verified profile owner
+    if (suppressedPairSet.has(`${c.personId}:${String(c.role || 'actor').trim().toLowerCase()}`)) {
+      continue;
+    }
 
     // 1. Never add the same person twice for the same role under the same movie
     if (existingPairSet.has(pairKey) || batchInsertedPairs.has(pairKey)) {

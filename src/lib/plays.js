@@ -193,10 +193,11 @@ export async function fetchPlays(status = null) {
  * Fetch play details by slug with ensemble cast
  */
 export async function fetchPlayBySlug(slug) {
+  const cleanSlug = String(slug || '').trim();
   const { data: play, error } = await supabase
     .from('plays')
     .select('*')
-    .eq('slug', slug)
+    .ilike('slug', cleanSlug.replace(/[\\%_]/g, '\\$&'))
     .maybeSingle();
 
   if (error || !play) {

@@ -96,7 +96,21 @@ export function baseUrlFrom(request: Request) {
   return `${proto}://${host}`;
 }
 
-const keyFor = (slug: string) => (UUID_RE.test(slug) ? 'id' : 'slug');
+const keyFor = (slug: string) => (UUID_RE.test(String(slug || '').trim()) ? 'id' : 'slug');
+const escapeIlike = (s: string) => String(s || '').replace(/[\\%_]/g, '\\$&');
+
+async function resolveSlugEntity(
+  runQuery: (col: 'id' | 'slug', val: string, useIlike: boolean) => Promise<{ data: any }>,
+  slug: string,
+) {
+  const raw = String(slug || '').trim();
+  if (!raw) return { data: null };
+  const col = keyFor(raw);
+  const val = col === 'slug' ? raw.toLowerCase() : raw;
+  const primary = await runQuery(col, val, false);
+  if (primary?.data || col !== 'slug' || raw === val) return primary;
+  return runQuery('slug', escapeIlike(raw), true);
+}
 
 const crumbs = (items: { name: string; item: string }[]) => ({
   '@context': 'https://schema.org',
@@ -120,41 +134,45 @@ const notFound = (base: string, what: string, noun: string): Seo => ({
 
 // ---------------------------------------------------------------- person ----
 export async function personSeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('people')
-    // Superset of the SEO head's needs and what PersonDetail renders, so one
-    // round-trip serves both.
-    .select(`
-      *,
-      person_aliases(alias),
-      credits(
-        id, role, character_name, billing_order,
-        films(
-          id, title, year, poster_url, trailer_youtube_id,
-          view_count, average_rating, liked_percent, slug,
-          release_type, streaming_links,
-          box_office_domestic, box_office_currency, box_office_source,
-          film_genres(genres(name))
-        )
-      ),
-      person_media(
-        id, media_type, category, title, description,
-        url, thumbnail_url, r2_key, embed_provider, embed_id,
-        duration_seconds, width, height, aspect_ratio,
-        film_id, character_name, photographer_credit, year,
-        is_primary, sort_order, status,
-        films(
-          id, title, year, poster_url, slug
-        )
-      ),
-      talent_representations(
-        id, representation_type, agent_name, contact_email, contact_phone, booking_url, is_primary,
-        companies(id, name, slug, logo_url, company_type, headquarters, website, instagram_url)
-      )
-    `)
-    .eq(keyFor(slug), slug)
-    .eq('person_media.status', 'approved')
-    .maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer
+        .from('people')
+        // Superset of the SEO head's needs and what PersonDetail renders, so one
+        // round-trip serves both.
+        .select(`
+          *,
+          person_aliases(alias),
+          credits(
+            id, role, character_name, billing_order,
+            films(
+              id, title, year, poster_url, trailer_youtube_id,
+              view_count, average_rating, liked_percent, slug,
+              release_type, streaming_links,
+              box_office_domestic, box_office_currency, box_office_source,
+              film_genres(genres(name))
+            )
+          ),
+          person_media(
+            id, media_type, category, title, description,
+            url, thumbnail_url, r2_key, embed_provider, embed_id,
+            duration_seconds, width, height, aspect_ratio,
+            film_id, character_name, photographer_credit, year,
+            is_primary, sort_order, status,
+            films(
+              id, title, year, poster_url, slug
+            )
+          ),
+          talent_representations(
+            id, representation_type, agent_name, contact_email, contact_phone, booking_url, is_primary,
+            companies(id, name, slug, logo_url, company_type, headquarters, website, instagram_url)
+          )
+        `);
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.eq('person_media.status', 'approved').maybeSingle();
+    },
+    slug,
+  );
 
   if (!data) return { seo: notFound(base, 'Person', 'profile'), status: 404, data: null };
 
@@ -217,29 +235,29 @@ export async function personSeo(slug: string, base: string) {
 
 // ------------------------------------------------------------------ film ----
 export async function filmSeo(slug: string, base: string) {
-  const col = keyFor(slug);
   const runFilmSeoQuery = (value: string) =>
-    supabaseServer
-      .from('films')
-      // Superset of what the SEO head needs and what FilmDetail renders, so one
-      // round-trip serves both: film_genres(genre_id) and film_companies are for
-      // the page, credits(people) for the JSON-LD cast and SSR cast table.
-      .select(`
-        *,
-        film_genres(genre_id, genres(name)),
-        film_companies(role, companies(id, name, slug, logo_url)),
-        credits(id, role, character_name, billing_order, people(id, name, photo_url, popularity_score, slug))
-      `)
-      .eq(col, value)
-      // Kept deliberately: unpublished films stay out of the index. They simply
-      // don't get seeded, and FilmDetail falls back to its own client fetch (which
-      // has no such filter), so their behaviour is unchanged from today.
-      .eq('is_published', true)
-      .maybeSingle();
+    resolveSlugEntity(
+      (col, val, useIlike) => {
+        let q = supabaseServer
+          .from('films')
+          // Superset of what the SEO head needs and what FilmDetail renders, so one
+          // round-trip serves both: film_genres(genre_id) and film_companies are for
+          // the page, credits(people) for the JSON-LD cast and SSR cast table.
+          .select(`
+            *,
+            film_genres(genre_id, genres(name)),
+            film_companies(role, companies(id, name, slug, logo_url)),
+            credits(id, role, character_name, billing_order, people(id, name, photo_url, popularity_score, slug))
+          `);
+        q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+        return q.eq('is_published', true).maybeSingle();
+      },
+      value,
+    );
 
   let { data } = await runFilmSeoQuery(slug);
-  if (!data && col === 'slug' && /-\d{4}$/.test(slug)) {
-    ({ data } = await runFilmSeoQuery(slug.replace(/-\d{4}$/, '')));
+  if (!data && keyFor(slug) === 'slug' && /-\d{4}$/.test(slug.trim())) {
+    ({ data } = await runFilmSeoQuery(slug.trim().replace(/-\d{4}$/, '')));
   }
 
   if (!data) return { seo: notFound(base, 'Film', 'title'), status: 404, data: null };
@@ -341,8 +359,14 @@ export function watchSeo(platform: string, base: string) {
 
 // --------------------------------------------------------------- channel ----
 export async function channelSeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('channels').select('*').eq(keyFor(slug), slug).maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer.from('channels').select('*');
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.maybeSingle();
+    },
+    slug,
+  );
   if (!data) return { seo: notFound(base, 'Channel', 'channel'), status: 404, data: null };
 
   const name = clean(data.name);
@@ -371,7 +395,14 @@ export async function companySeo(slug: string, base: string) {
 
   try {
     const { data } = await Promise.race([
-      supabaseServer.from('companies').select('*').eq(keyFor(slug), slug).maybeSingle(),
+      resolveSlugEntity(
+        (col, val, useIlike) => {
+          let q = supabaseServer.from('companies').select('*');
+          q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+          return q.maybeSingle();
+        },
+        slug,
+      ),
       new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000)),
     ]);
     compData = data;
@@ -492,11 +523,14 @@ export async function cinemaSeo(id: string, base: string) {
 
 // ------------------------------------------------------------------ play ----
 export async function playSeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('plays')
-    .select('*')
-    .eq(keyFor(slug), slug)
-    .maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer.from('plays').select('*');
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.maybeSingle();
+    },
+    slug,
+  );
 
   if (!data) return { seo: notFound(base, 'Stage Play', 'stage play'), status: 404, data: null };
 
@@ -586,11 +620,14 @@ export async function filmReviewsSeo(slug: string, base: string) {
 
 // ---------------------------------------------------------------- critic ----
 export async function criticSeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('critics')
-    .select('*')
-    .eq(keyFor(slug), slug)
-    .maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer.from('critics').select('*');
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.maybeSingle();
+    },
+    slug,
+  );
 
   if (!data) return { seo: notFound(base, 'Critic', 'critic profile'), status: 404, data: null };
 
@@ -632,11 +669,14 @@ export async function criticSeo(slug: string, base: string) {
 
 // ----------------------------------------------------------- opportunity ----
 export async function opportunitySeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('marketplace_opportunities')
-    .select('*')
-    .eq(keyFor(slug), slug)
-    .maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer.from('marketplace_opportunities').select('*');
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.maybeSingle();
+    },
+    slug,
+  );
 
   if (!data) return { seo: notFound(base, 'Casting Call', 'casting call'), status: 404, data: null };
 
@@ -694,11 +734,14 @@ export async function opportunitySeo(slug: string, base: string) {
 
 // ------------------------------------------------------------- equipment ----
 export async function equipmentSeo(slug: string, base: string) {
-  const { data } = await supabaseServer
-    .from('marketplace_equipment_listings')
-    .select('*')
-    .eq(keyFor(slug), slug)
-    .maybeSingle();
+  const { data } = await resolveSlugEntity(
+    (col, val, useIlike) => {
+      let q = supabaseServer.from('marketplace_equipment_listings').select('*');
+      q = useIlike ? q.ilike(col, val) : q.eq(col, val);
+      return q.maybeSingle();
+    },
+    slug,
+  );
 
   if (!data) return { seo: notFound(base, 'Equipment Listing', 'equipment rental'), status: 404, data: null };
 

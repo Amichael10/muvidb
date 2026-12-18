@@ -21,7 +21,7 @@ import ProVideoTheaterModal from '../components/professional/ProVideoTheaterModa
 import PortfolioEditorModal from '../components/professional/PortfolioEditorModal';
 import DashboardWalkthroughModal from '../components/professional/DashboardWalkthroughModal';
 import ProMarketplaceTab from '../components/professional/ProMarketplaceTab';
-import { submitProProfileUpdate, notifyProAdminOnTelegram } from '../lib/proModeration';
+import { submitProProfileUpdate } from '../lib/proModeration';
 import YouTubeChannelPicker from '../components/youtube/YouTubeChannelPicker';
 
 const NIGERIAN_GUILDS = [
@@ -37,14 +37,15 @@ const OPEN_STATUSES = ['submitted', 'pending', 'in_review', 'needs_information']
 
 function StatusPill({ status }) {
   const normalized = String(status || 'pending');
-  const tone = normalized === 'approved'
+  const display = normalized === 'auto_published' ? 'published' : normalized.replaceAll('_', ' ');
+  const tone = normalized === 'approved' || normalized === 'auto_published'
     ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
-    : normalized === 'rejected'
+    : normalized === 'rejected' || normalized === 'reverted'
       ? 'border-red-500/20 bg-red-500/10 text-red-400'
       : 'border-amber-500/20 bg-amber-500/10 text-amber-400';
   return (
     <span className={`rounded-full border px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${tone}`}>
-      {normalized.replaceAll('_', ' ')}
+      {display}
     </span>
   );
 }
@@ -427,17 +428,20 @@ export default function ProDashboard() {
         ? existingAwards.map((item, idx) => (idx === editingAwardIndex ? { ...item, ...newAwardItem, created_at: item.created_at || newAwardItem.created_at } : item))
         : [newAwardItem, ...existingAwards];
 
-      const res = await submitProProfileUpdate({
-        person,
-        updateType: 'awards',
-        proposedFields: { awards: updatedAwards },
-        summary: `${isEditing ? 'Edited' : 'Added'} ${newAwardItem.status}: "${newAwardItem.name}" (${newAwardItem.year}) - ${newAwardItem.category}`,
-        details: `Award: ${newAwardItem.name}\nCategory: ${newAwardItem.category}\nYear: ${newAwardItem.year}\nStatus: ${newAwardItem.status}`,
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-save-awards',
+          personId: person.id,
+          awards: updatedAwards,
+          changeSummary: `${isEditing ? 'Edited' : 'Added'} ${newAwardItem.status}: "${newAwardItem.name}" (${newAwardItem.year}) - ${newAwardItem.category}`,
+        }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to save award');
 
-      if (!res.ok) throw res.error;
-
-      toast.success(isEditing ? 'Award edit submitted for admin approval!' : 'Award submitted for review! Admin notified on Telegram.');
+      toast.success(isEditing ? 'Award updated!' : 'Award added to your profile!');
       setAwardForm({
         name: '',
         category: '',
@@ -449,8 +453,8 @@ export default function ProDashboard() {
       setInlineAwardOpen(false);
       load();
     } catch (err) {
-      console.error('Award submit error:', err);
-      toast.error('Failed to submit award.');
+      console.error('Award save error:', err);
+      toast.error(err?.message || 'Failed to save award.');
     } finally {
       setSavingAward(false);
     }
@@ -469,24 +473,28 @@ export default function ProDashboard() {
   };
 
   const handleDeleteAward = async (award, index) => {
-    if (!window.confirm(`Request removal of "${award.name}" (${award.year || ''}) from your awards?`)) return;
+    if (!window.confirm(`Remove "${award.name}" (${award.year || ''}) from your awards?`)) return;
     setSavingAward(true);
     try {
       const existingAwards = Array.isArray(person.awards) ? [...person.awards] : [];
       const updatedAwards = existingAwards.filter((_, idx) => idx !== index);
-      const res = await submitProProfileUpdate({
-        person,
-        updateType: 'awards',
-        proposedFields: { awards: updatedAwards },
-        summary: `Removed award: "${award.name}" (${award.year || 'N/A'})`,
-        details: `Removed Award: ${award.name}\nCategory: ${award.category || ''}\nYear: ${award.year || ''}`,
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-save-awards',
+          personId: person.id,
+          awards: updatedAwards,
+          changeSummary: `Removed award: "${award.name}" (${award.year || 'N/A'})`,
+        }),
       });
-      if (!res.ok) throw res.error;
-      toast.success('Award removal submitted for admin approval!');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to remove award');
+      toast.success('Award removed.');
       load();
     } catch (err) {
       console.error('Award delete error:', err);
-      toast.error('Failed to submit award removal.');
+      toast.error(err?.message || 'Failed to remove award.');
     } finally {
       setSavingAward(false);
     }
@@ -563,36 +571,27 @@ export default function ProDashboard() {
     });
   }, [credits, searchQuery, roleFilter, releaseFilter, sortKey]);
 
-  // Request Removal Action
   const requestRemoval = async (credit) => {
-    const reason = window.prompt(`Why should “${credit.films?.title || 'this credit'}” be removed from your filmography?`);
-    if (!reason?.trim()) return;
+    const title = credit.films?.title || 'this credit';
+    if (!window.confirm(`Remove your credit on "${title}" from your filmography?`)) return;
     try {
-      const { error } = await supabase.from('actor_credit_requests').insert({
-        submitted_by: user.id,
-        person_id: access.person_id,
-        request_type: 'remove',
-        credit_id: credit.id,
-        note: reason.trim(),
-        status: 'submitted',
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-remove-credit',
+          personId: access.person_id,
+          creditId: credit.id,
+        }),
       });
-      if (error) throw error;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'We couldn’t remove this credit.');
 
-      notifyProAdminOnTelegram({
-        personId: access.person_id,
-        personName: person.name,
-        personSlug: person.slug,
-        updateType: 'credits',
-        summary: `Credit removal request for "${credit.films?.title || 'Film'}"`,
-        details: `Reason: ${reason.trim()}`,
-        link: '/admin/actor-claims',
-      }).catch((err) => console.warn('Credit removal telegram alert error:', err));
-
-      toast.success('Removal request sent to editorial review.');
+      toast.success('Credit removed from your filmography.');
       load();
     } catch (error) {
-      console.error('Credit removal request failed', error);
-      toast.error('We couldn’t send this request. Please try again.');
+      console.error('Credit removal failed', error);
+      toast.error(error?.message || 'We couldn’t remove this credit. Please try again.');
     }
   };
 
@@ -619,43 +618,30 @@ export default function ProDashboard() {
     setSavingCreditEdit(true);
     try {
       const c = editingCredit.credit;
-      const fields = {
-        role: editingCredit.role.trim() || c.role,
-        character_name: editingCredit.character_name.trim() || null,
-        billing_order: editingCredit.billing_order !== '' ? Number(editingCredit.billing_order) : null,
-      };
-      const filmTitle = c.films?.title || 'Film';
-      const summary = `Credit edit for "${filmTitle}": ${fields.role}${fields.character_name ? ` as ${fields.character_name}` : ''}`;
-      const { error } = await supabase.from('contributions').insert({
-        type: 'edit_person',
-        target_id: access.person_id,
-        submitted_by: user.id,
-        status: 'pending',
-        note: editingCredit.note?.trim() || summary,
-        payload: {
-          kind: 'edit_credit',
-          credit_id: c.id,
-          film_id: c.film_id,
-          film_title: filmTitle,
-          fields,
-        },
+      const role = editingCredit.role.trim() || c.role;
+      const characterName = editingCredit.character_name.trim() || null;
+      const billingOrder = editingCredit.billing_order !== '' ? Number(editingCredit.billing_order) : null;
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-edit-credit',
+          personId: access.person_id,
+          creditId: c.id,
+          role,
+          characterName,
+          billingOrder,
+          note: editingCredit.note?.trim() || null,
+        }),
       });
-      if (error) throw error;
-      notifyProAdminOnTelegram({
-        personId: access.person_id,
-        personName: person.name,
-        personSlug: person.slug,
-        updateType: 'credits',
-        summary,
-        details: `Credit ID: ${c.id}\nRole: ${fields.role}\nCharacter: ${fields.character_name || 'N/A'}\nBilling: ${fields.billing_order ?? 'N/A'}`,
-        link: '/admin/contributions',
-      }).catch(() => {});
-      toast.success('Credit edit submitted for admin approval.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to update credit');
+      toast.success('Credit updated!');
       setEditingCredit(null);
       load();
     } catch (err) {
-      console.error('Credit edit submit failed:', err);
-      toast.error('Failed to submit credit edit.');
+      console.error('Credit edit failed:', err);
+      toast.error(err?.message || 'Failed to update credit.');
     } finally {
       setSavingCreditEdit(false);
     }
@@ -663,49 +649,38 @@ export default function ProDashboard() {
 
   const handleSubmitStageCredit = async (e) => {
     e.preventDefault();
-    if (!stageNewPlayMode && !selectedPlay) return toast.error('Select a stage play or switch to propose a new play.');
+    if (!stageNewPlayMode && !selectedPlay) return toast.error('Select a stage play or switch to add a new play.');
     if (stageNewPlayMode && !stageForm.play_title.trim()) return toast.error('Enter the stage play title.');
     setSavingStageCredit(true);
     try {
       const playTitle = stageNewPlayMode ? stageForm.play_title.trim() : selectedPlay.title;
-      const summary = `Stage credit (${stageForm.role}) on "${playTitle}"`;
-      const { error } = await supabase.from('contributions').insert({
-        type: 'edit_person',
-        target_id: access.person_id,
-        submitted_by: user.id,
-        status: 'pending',
-        note: stageForm.note?.trim() || summary,
-        payload: {
-          kind: 'stage_credit',
-          action: 'add',
-          play_id: stageNewPlayMode ? null : selectedPlay.id,
-          play_title: playTitle,
-          proposed_play: stageNewPlayMode
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-stage-credit',
+          personId: access.person_id,
+          subAction: 'add',
+          playId: stageNewPlayMode ? null : selectedPlay.id,
+          newPlay: stageNewPlayMode
             ? { title: playTitle, year: Number(stageForm.year) || new Date().getFullYear(), venue: stageForm.venue.trim() || null }
             : null,
           role: stageForm.role || 'Actor',
-          character_name: stageForm.character_name.trim() || null,
-        },
+          characterName: stageForm.character_name.trim() || null,
+          note: stageForm.note?.trim() || null,
+        }),
       });
-      if (error) throw error;
-      notifyProAdminOnTelegram({
-        personId: access.person_id,
-        personName: person.name,
-        personSlug: person.slug,
-        updateType: 'stage_credits',
-        summary,
-        details: `Play: ${playTitle}\nRole: ${stageForm.role}\nCharacter: ${stageForm.character_name || 'N/A'}`,
-        link: '/admin/contributions',
-      }).catch(() => {});
-      toast.success('Stage credit request sent for admin approval.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to save stage credit');
+      toast.success('Stage credit added!');
       setAddingStageCredit(false);
       setSelectedPlay(null);
       setStagePlayQuery('');
       setStageForm({ play_title: '', year: new Date().getFullYear(), venue: '', role: 'Actor', character_name: '', note: '' });
       load();
     } catch (err) {
-      console.error('Stage credit submit failed:', err);
-      toast.error('Failed to submit stage credit.');
+      console.error('Stage credit save failed:', err);
+      toast.error(err?.message || 'Failed to save stage credit.');
     } finally {
       setSavingStageCredit(false);
     }
@@ -713,37 +688,25 @@ export default function ProDashboard() {
 
   const handleRemoveStageCredit = async (sc) => {
     const title = sc.plays?.title || sc.play_title || 'this stage play';
-    const reason = window.prompt(`Why should "${title}" be removed from your stage credits?`);
-    if (!reason?.trim()) return;
+    if (!window.confirm(`Remove "${title}" from your stage credits?`)) return;
     try {
-      const { error } = await supabase.from('contributions').insert({
-        type: 'edit_person',
-        target_id: access.person_id,
-        submitted_by: user.id,
-        status: 'pending',
-        note: reason.trim(),
-        payload: {
-          kind: 'stage_credit',
-          action: 'remove',
-          stage_credit_id: sc.id,
-          play_title: title,
-        },
+      const res = await fetch('/api/actor-claims', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          action: 'self-stage-credit',
+          personId: access.person_id,
+          subAction: 'remove',
+          stageCreditId: sc.id,
+        }),
       });
-      if (error) throw error;
-      notifyProAdminOnTelegram({
-        personId: access.person_id,
-        personName: person.name,
-        personSlug: person.slug,
-        updateType: 'stage_credits',
-        summary: `Stage credit removal request for "${title}"`,
-        details: `Reason: ${reason.trim()}`,
-        link: '/admin/contributions',
-      }).catch(() => {});
-      toast.success('Stage credit removal sent for admin approval.');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to remove stage credit');
+      toast.success('Stage credit removed.');
       load();
     } catch (err) {
       console.error('Stage credit removal failed:', err);
-      toast.error('Failed to submit stage credit removal.');
+      toast.error(err?.message || 'Failed to remove stage credit.');
     }
   };
 
@@ -1648,7 +1611,7 @@ export default function ProDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-text-muted">Note / Source for Editor</label>
+                  <label className="text-[10px] font-bold uppercase text-text-muted">Note / Reference (optional)</label>
                   <input
                     type="text"
                     value={editingCredit.note}
@@ -1660,7 +1623,7 @@ export default function ProDashboard() {
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setEditingCredit(null)} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted">Cancel</button>
                   <button type="submit" disabled={savingCreditEdit} className="rounded-xl bg-brand px-5 py-2 text-xs font-black text-white disabled:opacity-50">
-                    {savingCreditEdit ? 'Submitting…' : 'Submit Edit for Approval'}
+                    {savingCreditEdit ? 'Saving…' : 'Save Credit'}
                   </button>
                 </div>
               </form>
@@ -1672,8 +1635,8 @@ export default function ProDashboard() {
                   <form onSubmit={handleSubmitStageCredit} className="space-y-4 rounded-2xl border border-brand/30 bg-surface p-5 shadow-xl">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-wider text-brand">Stage &amp; Theatre · Admin Approval</p>
-                        <h4 className="text-sm font-black text-text-primary">Request Stage Play Credit</h4>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-brand">Stage &amp; Theatre</p>
+                        <h4 className="text-sm font-black text-text-primary">Add Stage Play Credit</h4>
                       </div>
                       <div className="inline-flex rounded-lg border border-border bg-surface-2 p-0.5 text-[11px] font-bold">
                         <button
@@ -1688,7 +1651,7 @@ export default function ProDashboard() {
                           onClick={() => { setStageNewPlayMode(true); setSelectedPlay(null); }}
                           className={`rounded-md px-3 py-1 ${stageNewPlayMode ? 'bg-brand text-white' : 'text-text-muted'}`}
                         >
-                          Propose New Play
+                          New Play
                         </button>
                       </div>
                     </div>
@@ -1803,7 +1766,7 @@ export default function ProDashboard() {
                     <div className="flex justify-end gap-2">
                       <button type="button" onClick={() => setAddingStageCredit(false)} className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-text-muted">Cancel</button>
                       <button type="submit" disabled={savingStageCredit} className="rounded-xl bg-brand px-5 py-2 text-xs font-black text-white disabled:opacity-50">
-                        {savingStageCredit ? 'Submitting…' : 'Submit Stage Credit for Approval'}
+                        {savingStageCredit ? 'Saving…' : 'Add Stage Credit'}
                       </button>
                     </div>
                   </form>
@@ -1813,10 +1776,10 @@ export default function ProDashboard() {
                   <EmptyState
                     icon="solar:masks-bold"
                     title="No stage & theatre credits yet"
-                    body="Request a theatre or live stage production credit. Submissions are reviewed by the MuviDB editorial team."
+                    body="Add your theatre and live stage production credits to showcase on your public profile."
                     action={
                       <button type="button" onClick={() => setAddingStageCredit(true)} className="rounded-xl bg-brand px-4 py-2 text-xs font-black text-white">
-                        Request Stage Credit
+                        Add Stage Credit
                       </button>
                     }
                   />
@@ -1844,7 +1807,7 @@ export default function ProDashboard() {
                                 onClick={() => handleRemoveStageCredit(sc)}
                                 className="text-[10px] font-bold text-text-muted hover:text-red-400"
                               >
-                                Request Removal
+                                Remove
                               </button>
                             </div>
                           </div>
@@ -1996,7 +1959,7 @@ export default function ProDashboard() {
                               onClick={() => requestRemoval(credit)}
                               className="rounded-lg border border-border px-2 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
                             >
-                              {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
+                              {pendingRemoval.has(credit.id) ? 'Pending' : 'Remove'}
                             </button>
                           </div>
                         </div>
@@ -2103,7 +2066,7 @@ export default function ProDashboard() {
                                     onClick={() => requestRemoval(credit)}
                                     className="rounded-lg border border-border px-2.5 py-1 text-[10px] font-bold text-text-muted transition hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
                                   >
-                                    {pendingRemoval.has(credit.id) ? 'Pending' : 'Request Removal'}
+                                    {pendingRemoval.has(credit.id) ? 'Pending' : 'Remove'}
                                   </button>
                                 </div>
                               </td>
@@ -2155,7 +2118,7 @@ export default function ProDashboard() {
                             onClick={() => requestRemoval(credit)}
                             className="text-[10px] font-bold text-text-muted hover:text-red-400"
                           >
-                            {pendingRemoval.has(credit.id) ? 'Removal Pending' : 'Request Removal'}
+                            {pendingRemoval.has(credit.id) ? 'Pending' : 'Remove'}
                           </button>
                         </div>
                       </div>
@@ -2437,7 +2400,7 @@ export default function ProDashboard() {
                       </>
                     ) : (
                       <>
-                        <Icon icon="solar:check-circle-bold" width="16" /> Submit for Approval
+                        <Icon icon="solar:check-circle-bold" width="16" /> Save Award
                       </>
                     )}
                   </button>
@@ -2545,7 +2508,7 @@ export default function ProDashboard() {
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <div>
                     <h4 className="text-sm font-black text-text-primary">Edit Representation, Contacts & Guild Memberships</h4>
-                    <p className="text-[11px] text-text-muted">Update your agent, manager, and affiliations. All changes go to admin for approval with immediate Telegram alert.</p>
+                    <p className="text-[11px] text-text-muted">Update your agent, manager, and affiliations. Changes publish immediately on your profile.</p>
                   </div>
                   <button type="button" onClick={() => setInlineRepOpen(false)} className="text-text-muted hover:text-text-primary">
                     <Icon icon="solar:close-circle-linear" width="20" />
@@ -2690,7 +2653,7 @@ export default function ProDashboard() {
                       </>
                     ) : (
                       <>
-                        <Icon icon="solar:check-circle-bold" width="16" /> Submit for Admin Approval
+                        <Icon icon="solar:check-circle-bold" width="16" /> Save Changes
                       </>
                     )}
                   </button>
