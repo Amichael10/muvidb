@@ -2,8 +2,7 @@ name: Lumi Data Sync
 
 on:
   schedule:
-    # 6:00 AM WAT (UTC+1) = 5:00 AM UTC (Cinemas - Daily)
-    - cron: '17 5 * * *'
+    # Note: Daily cinema sync (6:15 AM WAT = 05:15 UTC) moved to .github/workflows/cinema_sync.yml
     # YouTube Sync: 3 times a day (every 8 hours)
     - cron: '13 */8 * * *'
     # Back-mine sweep: drains the pre-bait-filter backlog, then no-ops.

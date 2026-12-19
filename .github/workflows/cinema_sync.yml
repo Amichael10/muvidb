@@ -1,0 +1,137 @@
+name: Daily Cinema Sync
+
+on:
+  schedule:
+    # 6:15 AM WAT (UTC+1) = 5:15 AM UTC — isolated from daily_sync.yml so other
+    # scheduled jobs (YouTube, comments, TMDB) never crowd out daily showtimes.
+    - cron: '15 5 * * *'
+  workflow_dispatch:
+    inputs:
+      include_box_office_digest:
+        description: 'Also run Box Office Digest sync'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: cinema-sync
+  cancel-in-progress: false
+
+jobs:
+  cinema_sync:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      BASE_URL: 'https://muvidb.com'
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+
+    steps:
+      - name: Fix Git Permissions
+        run: git config --global --add safe.directory "*"
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Verify Environment
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          missing=""
+          for v in SUPABASE_SERVICE_ROLE_KEY VITE_SUPABASE_URL; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::FATAL — required secret(s) missing:$missing"
+            exit 1
+          fi
+          echo "✅ Supabase credentials present"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Dependencies
+        run: |
+          npm install
+          npx playwright install chromium --with-deps
+
+      - name: Install Scrapling (Cloudflare-capable fetcher for JS-heavy cinema sites)
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install scrapling
+          scrapling install || echo "scrapling browser fetch failed — adapter will fall back to plain Playwright"
+        continue-on-error: true
+
+      - name: Sync Cinemas (All Chains)
+        run: |
+          echo "Syncing Cinemas (Playwright + API Adapters)..."
+          npx tsx scripts/run-scrape-all.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          FIRECRAWL_API_KEY_2: ${{ secrets.FIRECRAWL_API_KEY_2 }}
+          FIRECRAWL_API_KEY_3: ${{ secrets.FIRECRAWL_API_KEY_3 }}
+          FIRECRAWL_API_KEY_4: ${{ secrets.FIRECRAWL_API_KEY_4 }}
+          FIRECRAWL_API_KEY_5: ${{ secrets.FIRECRAWL_API_KEY_5 }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SMARTPROXY_HOST: ${{ secrets.SMARTPROXY_HOST }}
+          SMARTPROXY_PORT: ${{ secrets.SMARTPROXY_PORT }}
+          SMARTPROXY_USER: ${{ secrets.SMARTPROXY_USER }}
+          SMARTPROXY_PASS: ${{ secrets.SMARTPROXY_PASS }}
+
+      - name: Sync Filmhouse
+        run: |
+          echo "Syncing Filmhouse (API Script)..."
+          npx tsx scripts/sync-filmhouse.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_TMDB_API_KEY: ${{ secrets.VITE_TMDB_API_KEY }}
+
+      - name: Sync Reach Cinema Ticket Admissions
+        run: |
+          echo "Syncing Reach Cinema Daily Admissions & POS Sales..."
+          npx tsx scripts/sync_reach_ticket_sales.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          REACH_CINEMA_JWT: ${{ secrets.REACH_CINEMA_JWT }}
+
+      - name: Sync Box Office Digest
+        if: github.event_name == 'schedule' || github.event.inputs.include_box_office_digest != false
+        run: |
+          echo "Syncing Weekly Box Office Digest from Substack..."
+          npx tsx scripts/sync_box_office_digest.ts
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
