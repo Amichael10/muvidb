@@ -4,6 +4,11 @@ import { searchFilms, getFilmCredits, getWhereToWatch } from '../../../api/_lib/
 import { searchPeople, getPersonFilmography } from '../../../api/_lib/mcp/tools/people.js';
 import { getAwardsAndNominations } from '../../../api/_lib/mcp/tools/awards.js';
 
+const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '';
+const hasLiveSupabase =
+  Boolean(supabaseUrl) &&
+  !/localhost|127\.0\.0\.1|example\.com|placeholder/i.test(supabaseUrl);
+
 describe('MuviDB MCP Server', () => {
   it('instantiates the MCP server with all 8 read-only annotated tools registered', () => {
     const server = createMcpServer() as any;
@@ -28,6 +33,7 @@ describe('MuviDB MCP Server', () => {
     }
   });
 
+  describe.skipIf(!hasLiveSupabase)('live database queries', () => {
   it('searches films in MuviDB database', async () => {
     const res = await searchFilms({ query: 'Jenifa', limit: 2 });
     expect(res).toBeDefined();
@@ -66,4 +72,5 @@ describe('MuviDB MCP Server', () => {
     expect(res.awards.length).toBeGreaterThan(0);
     expect(typeof res.awards[0].organization).toBe('string');
   }, 15000);
+  });
 });
