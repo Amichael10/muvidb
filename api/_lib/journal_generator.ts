@@ -617,10 +617,11 @@ export async function generateJournalDraft(options?: {
 
   const prompt = buildJournalPrompt({ factPack, angle, recentTitles });
   const aiRes = await generateAIContent(prompt);
+  const aiEngine = aiRes.telemetry?.engine || aiRes.telemetry?.provider || 'unknown';
   const parsed = parseJSON(aiRes.text) as Partial<GeneratedArticle>;
 
   if (!parsed || typeof parsed !== 'object' || !parsed.title || !parsed.content_markdown) {
-    throw new Error(`Journal AI returned invalid article payload (${aiRes.engine || 'unknown engine'})`);
+    throw new Error(`Journal AI returned invalid article payload (${aiEngine})`);
   }
 
   const uniqueSuffix = Date.now().toString(36).slice(-5);
@@ -671,7 +672,7 @@ export async function generateJournalDraft(options?: {
 
   return {
     ok: true,
-    engine: aiRes.engine,
+    engine: aiEngine,
     angle: angle.key,
     category,
     post,

@@ -7,6 +7,7 @@ const FILM_TERM_RE = /\b(film|cinema|nollywood|movie|screenplay|box office|strea
 /**
  * Derive a critic's internal media coverage ('theatre' | 'film' | 'both')
  * from their actual reviewed titles (play_id vs film_id), beats, and bio/title.
+ * @param {{ beats?: any[], reviews?: any[], filmCount?: number, playCount?: number, title?: string, bio?: string }} [input]
  */
 export function classifyCriticCoverage({
   beats = [],

@@ -19,6 +19,7 @@ import { slugOrId, fetchBySlugOrId } from '../utils/slug'
 import { formatPersonName, toTitleCase, toSentenceCase, formatFilmTitle, formatDateOfBirth } from '../utils/format'
 import { nationalityToCountryName } from '../utils/africanCountries'
 import { fetchPersonStageCredits, getPlayDateLabel } from '../lib/plays'
+import { fetchPersonCommercials, getCommercialEmbed, COMMERCIAL_MEDIA_TYPES } from '../lib/commercials'
 import ProVideoTheaterModal from '../components/professional/ProVideoTheaterModal'
 import CareerPassportModal from '../components/professional/CareerPassportModal'
 import WhatsAppOptInModal from '../components/person/WhatsAppOptInModal'
@@ -232,6 +233,8 @@ export default function PersonDetailV2() {
   const [ownedCompanies, setOwnedCompanies] = useState([])
   const [media, setMedia] = useState(seededPerson?.person_media || [])
   const [stageCredits, setStageCredits] = useState([])
+  const [commercials, setCommercials] = useState([])
+  const [activeCommercial, setActiveCommercial] = useState(null)
   const [awardFilms, setAwardFilms] = useState({})
   const [castingProfile, setCastingProfile] = useState(null)
   const [customFilmographyOrder, setCustomFilmographyOrder] = useState([])
@@ -442,6 +445,7 @@ export default function PersonDetailV2() {
     }
 
     fetchPersonStageCredits(data.id).then(sc => setStageCredits(sc || []))
+    fetchPersonCommercials(data.id).then(list => setCommercials(list || []))
     fetchCastingProfile(data.id).then(cp => setCastingProfile(cp))
 
     // Fetch companies where this person is Founder/Owner (companies.founder_name or channels.owner_company_id)
@@ -2616,6 +2620,181 @@ export default function PersonDetailV2() {
 
         </div>
       </section>
+
+      {/* ── 4B. COMMERCIALS & BRAND WORK ── */}
+      {commercials.length > 0 && (
+        <section id="commercials-brand-work" className="border-b border-border py-12 bg-surface/15">
+          <div className="max-w-7xl mx-auto px-4 md:px-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+              <div>
+                <p className="text-brand text-[10px] font-black uppercase tracking-[0.25em] mb-1">
+                  Brand Campaigns & TVCs
+                </p>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-2xl sm:text-3xl font-heading font-black text-text-primary tracking-tight">
+                    Commercials & Brand Work
+                  </h2>
+                  <span className="shrink-0 rounded-full bg-brand/10 border border-brand/25 px-3 py-1 text-xs font-black text-brand">
+                    {commercials.length}
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs text-text-muted">
+                Separate from filmography & stage credits.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {commercials.map((item) => {
+                const typeLabel =
+                  COMMERCIAL_MEDIA_TYPES.find((t) => t.id === item.media_type)?.label || item.media_type
+                const hasMedia = Boolean(item.media_url)
+                return (
+                  <article
+                    key={item.id}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface hover:border-brand/40 transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => hasMedia && setActiveCommercial(item)}
+                      disabled={!hasMedia}
+                      className={`relative aspect-video w-full overflow-hidden bg-surface-2 text-left ${hasMedia ? 'cursor-pointer' : 'cursor-default'}`}
+                    >
+                      {item.thumbnail_url ? (
+                        <img
+                          src={item.thumbnail_url}
+                          alt={`${item.brand} — ${item.title}`}
+                          loading="lazy"
+                          className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-brand/15 to-surface-2 p-4 text-center">
+                          <Icon icon="solar:tv-bold" width="32" className="text-brand/70 mb-1.5" />
+                          <span className="text-sm font-black uppercase tracking-wider text-text-primary">
+                            {item.brand}
+                          </span>
+                        </div>
+                      )}
+                      <span className="absolute left-3 top-3 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
+                        {item.brand}
+                      </span>
+                      {item.is_featured && (
+                        <span className="absolute right-3 top-3 rounded-full bg-brand px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-black">
+                          Featured
+                        </span>
+                      )}
+                      {hasMedia && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/35 transition-colors">
+                          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-black shadow-xl scale-95 group-hover:scale-105 transition-transform">
+                            <Icon icon="solar:play-bold" width="20" className="ml-0.5" />
+                          </span>
+                        </span>
+                      )}
+                    </button>
+
+                    <div className="flex flex-1 flex-col p-4">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-brand">
+                        {typeLabel} {item.year ? `• ${item.year}` : ''}
+                      </p>
+                      <h3 className="mt-1 text-base font-heading font-bold text-text-primary line-clamp-1">
+                        {item.title}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-text-muted font-medium">{item.role}</p>
+                      {item.agency_or_production && (
+                        <p className="mt-1 text-xs text-text-muted/80 truncate">
+                          {item.agency_or_production}
+                        </p>
+                      )}
+                      {item.description && (
+                        <p className="mt-2 text-xs text-text-muted line-clamp-2 leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+                      {hasMedia && (
+                        <div className="mt-auto pt-3">
+                          <button
+                            type="button"
+                            onClick={() => setActiveCommercial(item)}
+                            className="inline-flex items-center gap-1.5 text-xs font-black text-brand hover:underline cursor-pointer"
+                          >
+                            <Icon icon="solar:play-circle-bold" width="15" />
+                            Watch / View Campaign
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Commercial Lightbox Modal */}
+      {activeCommercial && (() => {
+        const embed = getCommercialEmbed(activeCommercial.media_url)
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+            onClick={() => setActiveCommercial(null)}
+          >
+            <div
+              className="relative w-full max-w-3xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-brand">
+                    {activeCommercial.brand} {activeCommercial.year ? `• ${activeCommercial.year}` : ''}
+                  </p>
+                  <h3 className="truncate text-base font-black text-text-primary">
+                    {activeCommercial.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCommercial(null)}
+                  className="rounded-lg p-1.5 text-text-muted hover:bg-surface-2 hover:text-text-primary cursor-pointer"
+                  aria-label="Close"
+                >
+                  <Icon icon="solar:close-circle-linear" width="24" />
+                </button>
+              </div>
+              <div className="aspect-video w-full bg-black">
+                {embed?.kind === 'iframe' && (
+                  <iframe
+                    src={embed.src}
+                    title={activeCommercial.title}
+                    className="h-full w-full"
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                  />
+                )}
+                {embed?.kind === 'video' && (
+                  <video src={embed.src} controls autoPlay className="h-full w-full" />
+                )}
+                {embed?.kind === 'external' && (
+                  <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+                    <Icon icon="solar:external-link-bold" width="36" className="text-brand" />
+                    <p className="text-sm text-text-muted">
+                      This campaign opens on its external platform.
+                    </p>
+                    <a
+                      href={embed.src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl bg-brand px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black hover:brightness-110"
+                    >
+                      Open Campaign Link →
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* ── 5. AWARDS & HONORS ARCHIVE (Now Placed BELOW Filmography & Redesigned as Prestige Ledger) ── */}
       {canonicalAwardEntries.length > 0 && (

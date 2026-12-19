@@ -68,7 +68,13 @@ export interface DiscoveredPlay {
   synopsis?: string;
   poster_url?: string;
   source_url: string;
-  source_hub: 'ariiya' | 'tix' | 'muson' | 'anthill' | 'nairabox';
+  ticket_url?: string;
+  source_hub?: 'ariiya' | 'tix' | 'muson' | 'anthill' | 'nairabox' | 'useswitch';
+  source_platform?: string;
+  ticket_tiers?: string;
+  tickets_sold?: number;
+  gross_revenue?: number;
+  box_office_currency?: string;
   pricing_tiers?: Array<{ name: string; price: number; description?: string }>;
 }
 

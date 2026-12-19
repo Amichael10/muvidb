@@ -10,8 +10,15 @@ import { professionalRoleLabel, isCriticOnlyUser } from '../lib/professionalRole
 import { getProfileProgress } from '../lib/professionalProfile';
 import { formatViewCount } from '../utils/youtube';
 import { fetchPersonStageCredits } from '../lib/plays';
+import {
+  fetchPersonCommercials,
+  deletePersonCommercial,
+  updatePersonCommercial,
+  COMMERCIAL_MEDIA_TYPES,
+} from '../lib/commercials';
 import ViewAllLink from '../components/ui/ViewAllLink';
 import CreditRequestModal from '../components/professional/CreditRequestModal';
+import CommercialWorkModal from '../components/professional/CommercialWorkModal';
 import ProfileEditorModal from '../components/professional/ProfileEditorModal';
 import CareerPassportModal from '../components/professional/CareerPassportModal';
 import CareerPassportWelcome from '../components/professional/CareerPassportWelcome';
@@ -95,6 +102,9 @@ export default function ProDashboard() {
   const [claim, setClaim] = useState(null);
   const [credits, setCredits] = useState([]);
   const [stageCredits, setStageCredits] = useState([]);
+  const [commercials, setCommercials] = useState([]);
+  const [commercialModalOpen, setCommercialModalOpen] = useState(false);
+  const [editingCommercial, setEditingCommercial] = useState(null);
   const [creditRequests, setCreditRequests] = useState([]);
   const [profileRequests, setProfileRequests] = useState([]);
 
@@ -282,16 +292,18 @@ export default function ProDashboard() {
         setClaim(claimRow || null);
         setCredits([]);
         setStageCredits([]);
+        setCommercials([]);
         setCreditRequests([]);
         setProfileRequests([]);
         return;
       }
 
-      const [creditResponse, stageCreditResponse, requestResponse, profileResponse] = await Promise.all([
+      const [creditResponse, stageCreditResponse, commercialsResponse, requestResponse, profileResponse] = await Promise.all([
         fetch(`/api/content?resource=person-credits&personId=${encodeURIComponent(accessRow.person_id)}`).then((res) =>
           res.ok ? res.json() : Promise.reject(new Error('credits unavailable'))
         ),
         fetchPersonStageCredits(accessRow.person_id),
+        fetchPersonCommercials(accessRow.person_id, { includeAll: true }),
         supabase
           .from('actor_credit_requests')
           .select('*')
@@ -312,6 +324,7 @@ export default function ProDashboard() {
 
       setCredits(creditResponse.credits || []);
       setStageCredits(stageCreditResponse || []);
+      setCommercials(commercialsResponse || []);
       setCreditRequests(requestResponse.data || []);
       setProfileRequests(profileResponse.data || []);
     } catch (error) {
@@ -873,6 +886,7 @@ export default function ProDashboard() {
   const TAB_TITLES = {
     overview: 'Studio Overview',
     filmography: 'Credits & Filmography',
+    commercials: 'Commercials & Brand Work',
     portfolio: 'Creator Link Studio',
     photos: 'Headshots & Production Stills',
     videos: 'Video Showreels',
@@ -890,6 +904,7 @@ export default function ProDashboard() {
       items: [
         { id: 'overview', label: 'Overview', icon: 'solar:home-smile-angle-bold' },
         { id: 'filmography', label: 'Credits & Filmography', icon: 'solar:clapperboard-bold', count: credits.length },
+        { id: 'commercials', label: 'Brand Work / Ads', icon: 'solar:tv-bold', count: commercials.length },
         { id: 'portfolio', label: 'Creator Link', icon: 'solar:link-circle-bold', badge: 'PUBLIC' },
         { id: 'photos', label: 'Headshots & Stills', icon: 'solar:camera-bold', count: photosList.length },
         { id: 'videos', label: 'Showreels', icon: 'solar:videocamera-record-bold', count: videosList.length },
@@ -1028,6 +1043,7 @@ export default function ProDashboard() {
               {[
                 { id: 'overview', label: 'Overview', icon: 'solar:home-smile-angle-bold' },
                 { id: 'filmography', label: 'Credits', icon: 'solar:clapperboard-bold', count: credits.length },
+                { id: 'commercials', label: 'Commercials', icon: 'solar:tv-bold', count: commercials.length },
                 { id: 'casting', label: 'Casting & Crew Calls', icon: 'solar:case-minimalistic-bold' },
                 { id: 'rentals', label: 'Rentals', icon: 'solar:camera-linear' },
                 { id: 'portfolio', label: 'Creator Link', icon: 'solar:link-circle-bold' },
@@ -2282,6 +2298,142 @@ export default function ProDashboard() {
           </div>
         )}
 
+        {/* Tab: Commercials & Brand Work */}
+        {activeTab === 'commercials' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-brand">Commercial Portfolio</p>
+                <h3 className="text-base font-black text-text-primary">Commercials & Brand Campaigns</h3>
+                <p className="mt-0.5 text-xs text-text-muted">
+                  Add TVCs, digital spots, radio/voiceovers, print, or billboard campaigns (e.g., Moniepoint, MTN). Kept separate from your filmography count.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setEditingCommercial(null);
+                  setCommercialModalOpen(true);
+                }}
+                className="flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-black uppercase tracking-wider text-black hover:brightness-110 cursor-pointer"
+              >
+                <Icon icon="solar:add-circle-bold" width="16" />
+                Add Commercial
+              </button>
+            </div>
+
+            {commercials.length === 0 ? (
+              <EmptyState
+                icon="solar:tv-bold"
+                title="No commercial work added yet"
+                body="Showcase brand commercials, voiceovers, and sponsored campaigns so casting directors and agencies can book you faster."
+                action={
+                  <button
+                    onClick={() => {
+                      setEditingCommercial(null);
+                      setCommercialModalOpen(true);
+                    }}
+                    className="rounded-xl bg-brand px-4 py-2 text-xs font-black uppercase tracking-wider text-black hover:brightness-110 cursor-pointer"
+                  >
+                    + Add Your First Commercial
+                  </button>
+                }
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {commercials.map((item) => {
+                  const typeLabel =
+                    COMMERCIAL_MEDIA_TYPES.find((t) => t.id === item.media_type)?.label || item.media_type;
+                  return (
+                    <article
+                      key={item.id}
+                      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-brand/40"
+                    >
+                      <div className="relative aspect-video w-full overflow-hidden bg-surface-2">
+                        {item.thumbnail_url ? (
+                          <img
+                            src={item.thumbnail_url}
+                            alt={`${item.brand} — ${item.title}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-brand/15 to-surface-2 p-4 text-center">
+                            <Icon icon="solar:tv-bold" width="28" className="text-brand/70 mb-1" />
+                            <span className="text-xs font-black uppercase tracking-wider text-text-primary/80">
+                              {item.brand}
+                            </span>
+                          </div>
+                        )}
+                        <span className="absolute left-2.5 top-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur-sm">
+                          {item.brand}
+                        </span>
+                        {item.is_featured && (
+                          <span className="absolute right-2.5 top-2.5 rounded-full bg-brand px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-black">
+                            Featured
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col p-4">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                          {typeLabel} {item.year ? `• ${item.year}` : ''}
+                        </p>
+                        <h4 className="mt-1 text-sm font-black text-text-primary line-clamp-1">{item.title}</h4>
+                        <p className="text-xs text-text-muted mt-0.5">{item.role}</p>
+                        {item.agency_or_production && (
+                          <p className="text-[11px] text-text-muted/80 mt-0.5 truncate">
+                            Agency: {item.agency_or_production}
+                          </p>
+                        )}
+                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-hairline pt-3 mt-3 text-[11px]">
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => {
+                                setEditingCommercial(item);
+                                setCommercialModalOpen(true);
+                              }}
+                              className="font-bold text-text-primary hover:text-brand cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await updatePersonCommercial(item.id, { is_featured: !item.is_featured });
+                                  toast.success(item.is_featured ? 'Unpinned' : 'Pinned as featured');
+                                  load();
+                                } catch (err) {
+                                  toast.error(err?.message || 'Could not update');
+                                }
+                              }}
+                              className="font-bold text-text-muted hover:text-brand cursor-pointer"
+                            >
+                              {item.is_featured ? 'Unpin' : 'Pin'}
+                            </button>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              if (!window.confirm(`Remove "${item.brand} — ${item.title}"?`)) return;
+                              try {
+                                await deletePersonCommercial(item.id);
+                                toast.success('Commercial removed');
+                                load();
+                              } catch (err) {
+                                toast.error(err?.message || 'Could not delete');
+                              }
+                            }}
+                            className="font-bold text-text-muted hover:text-red-400 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tab 4: Awards & Honors */}
         {activeTab === 'awards' && (
           <div className="space-y-4">
@@ -2801,6 +2953,17 @@ export default function ProDashboard() {
 
       {/* Modals */}
       {addingCredit && <CreditRequestModal person={person} onClose={() => setAddingCredit(false)} onSaved={load} />}
+      <CommercialWorkModal
+        isOpen={commercialModalOpen}
+        onClose={() => {
+          setCommercialModalOpen(false);
+          setEditingCommercial(null);
+        }}
+        personId={person.id}
+        userId={user?.id}
+        initialEntry={editingCommercial}
+        onSaved={() => load()}
+      />
       {editingProfile && <ProfileEditorModal person={person} onClose={() => setEditingProfile(false)} onSaved={load} />}
       {uploadingPhoto && <PhotoUploadModal person={person} onClose={() => setUploadingPhoto(false)} onSaved={load} />}
       {uploadingVideo && <VideoUploadModal person={person} credits={credits} onClose={() => setUploadingVideo(false)} onSaved={load} />}

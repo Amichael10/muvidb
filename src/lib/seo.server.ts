@@ -100,7 +100,7 @@ const keyFor = (slug: string) => (UUID_RE.test(String(slug || '').trim()) ? 'id'
 const escapeIlike = (s: string) => String(s || '').replace(/[\\%_]/g, '\\$&');
 
 async function resolveSlugEntity(
-  runQuery: (col: 'id' | 'slug', val: string, useIlike: boolean) => Promise<{ data: any }>,
+  runQuery: (col: 'id' | 'slug', val: string, useIlike: boolean) => PromiseLike<{ data: any }>,
   slug: string,
   timeoutMs = 6500,
 ): Promise<{ data: any; timedOut?: boolean }> {

@@ -130,7 +130,7 @@ async function recomputePersonFilmCount(personId: string) {
 
 async function notifyTelegramAudit(lines: string[]) {
   try {
-    await sendTelegramMessage(lines.filter(Boolean).join('\n'), { parseMode: 'HTML' });
+    await sendTelegramMessage(lines.filter(Boolean).join('\n'));
   } catch (err) {
     console.warn('Telegram audit alert failed (non-blocking):', err);
   }
