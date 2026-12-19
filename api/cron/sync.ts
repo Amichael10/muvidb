@@ -300,6 +300,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         result = await sendMorningOutreachBriefing();
         break;
       }
+      case 'journal_draft': {
+        const { generateJournalDraft } = await import('../_lib/journal_generator.js');
+        const requestedCategory = typeof req.query.category === 'string'
+          ? (req.query.category as any)
+          : undefined;
+        result = await generateJournalDraft({
+          category: requestedCategory,
+          notifyTelegram: req.query.notify !== 'false',
+        });
+        break;
+      }
       case 'critics':              result = await runCriticsSync(); break;
       // Video critics. Discovery only: the transcript fetch needs a residential
       // IP, so services/local-clipper drains the queue this fills.

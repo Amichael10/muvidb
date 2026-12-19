@@ -180,7 +180,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           'tvshows',
           'creators',
           'marketplace',
-          'reviews'
+          'reviews',
+          'journal'
         );
 
         const indexLastmod = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
@@ -212,6 +213,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           { url: '/companies', priority: '0.8', changefreq: 'daily' },
           // Entertainment features
           { url: '/plays', priority: '0.8', changefreq: 'daily' },
+          { url: '/journal', priority: '0.9', changefreq: 'daily' },
           { url: '/awards', priority: '0.8', changefreq: 'weekly' },
           // Streaming platforms
           { url: '/watch/netflix', priority: '0.7', changefreq: 'daily' },
@@ -866,6 +868,31 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
 
         setSuccessHeaders();
         return res.status(200).send(urlset(urls.join('\n')));
+      }
+
+      // 18. JOURNAL SITEMAP (/sitemap-journal.xml) — Published MuviDB Journal articles
+      if (target === 'journal') {
+        const { data: posts } = await supabase
+          .from('blog_posts')
+          .select('slug, title, cover_image_url, published_at, updated_at')
+          .eq('status', 'published')
+          .order('published_at', { ascending: false, nullsFirst: false })
+          .limit(5000);
+
+        const urls: string[] = [];
+        for (const p of posts || []) {
+          const loc = `${baseUrl}/journal/${p.slug}`;
+          const lastmod = p.updated_at || p.published_at
+            ? new Date(p.updated_at || p.published_at).toISOString()
+            : todayIso;
+          const imageTag = isValidImageUrl(p.cover_image_url)
+            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(p.cover_image_url).trim())}</image:loc>\n      <image:title>${escapeXml(p.title)}</image:title>\n    </image:image>`
+            : '';
+          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
+        }
+
+        setSuccessHeaders();
+        return res.status(200).send(urlset(urls.join('\n'), true));
       }
 
             return res.status(404).send('Sitemap not found');

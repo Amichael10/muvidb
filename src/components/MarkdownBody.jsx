@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom';
+
 /**
- * Tiny markdown renderer for job descriptions — headings, lists, bold, paragraphs.
- * Avoids adding a markdown dependency for this one surface.
+ * Lightweight markdown renderer used for job descriptions and MuviDB Journal articles.
+ * Supports headings (##, ###), blockquotes (>), bullet lists (-/*), paragraphs,
+ * **bold**, *italic*, and [label](url) links without adding a heavy dependency.
  */
 export default function MarkdownBody({ source = '' }) {
   const blocks = parseBlocks(String(source || '').replace(/\r\n/g, '\n').trim());
@@ -10,16 +13,26 @@ export default function MarkdownBody({ source = '' }) {
       {blocks.map((block, i) => {
         if (block.type === 'h2') {
           return (
-            <h2 key={i} className="text-2xl md:text-3xl font-heading font-bold text-text-primary pt-4">
+            <h2 key={i} className="text-2xl md:text-3xl font-heading font-bold text-text-primary pt-5">
               {inline(block.text)}
             </h2>
           );
         }
         if (block.type === 'h3') {
           return (
-            <h3 key={i} className="text-xl font-heading font-bold text-text-primary pt-2">
+            <h3 key={i} className="text-xl md:text-2xl font-heading font-bold text-text-primary pt-3">
               {inline(block.text)}
             </h3>
+          );
+        }
+        if (block.type === 'blockquote') {
+          return (
+            <blockquote
+              key={i}
+              className="border-l-4 border-primary pl-5 py-1 my-4 italic text-text-primary/90 bg-surface-elevated/40 rounded-r-lg"
+            >
+              {inline(block.text)}
+            </blockquote>
           );
         }
         if (block.type === 'ul') {
@@ -39,17 +52,64 @@ export default function MarkdownBody({ source = '' }) {
   );
 }
 
+const INLINE_TOKEN_RE = /(\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
+
 function inline(text) {
-  // Split on **bold** segments
-  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+  const parts = String(text).split(INLINE_TOKEN_RE);
   return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
+    if (!part) return null;
+
+    // [label](href)
+    if (part.startsWith('[') && part.endsWith(')')) {
+      const m = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+      if (m) {
+        const [, label, href] = m;
+        if (href.startsWith('/') && !href.startsWith('//')) {
+          return (
+            <Link
+              key={i}
+              to={href}
+              className="text-primary font-medium underline decoration-primary/40 underline-offset-2 hover:decoration-primary transition-colors"
+            >
+              {label}
+            </Link>
+          );
+        }
+        if (/^https?:\/\//i.test(href)) {
+          return (
+            <a
+              key={i}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary font-medium underline decoration-primary/40 underline-offset-2 hover:decoration-primary transition-colors"
+            >
+              {label}
+            </a>
+          );
+        }
+        return <span key={i}>{label}</span>;
+      }
+    }
+
+    // **bold**
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
         <strong key={i} className="text-text-primary font-semibold">
-          {part.slice(2, -2)}
+          {inline(part.slice(2, -2))}
         </strong>
       );
     }
+
+    // *italic*
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={i} className="italic text-text-primary/90">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+
     return <span key={i}>{part}</span>;
   });
 }
@@ -84,6 +144,16 @@ function parseBlocks(md) {
       continue;
     }
 
+    if (trimmed.startsWith('> ')) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('> ')) {
+        quoteLines.push(lines[i].trim().slice(2));
+        i += 1;
+      }
+      blocks.push({ type: 'blockquote', text: quoteLines.join(' ') });
+      continue;
+    }
+
     if (/^[-*]\s+/.test(trimmed)) {
       const items = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
@@ -94,12 +164,13 @@ function parseBlocks(md) {
       continue;
     }
 
-    // Paragraph: gather consecutive non-empty, non-heading, non-list lines
+    // Paragraph: gather consecutive non-empty, non-heading, non-list, non-quote lines
     const para = [];
     while (
       i < lines.length &&
       lines[i].trim() &&
       !lines[i].trim().startsWith('#') &&
+      !lines[i].trim().startsWith('> ') &&
       !/^[-*]\s+/.test(lines[i].trim())
     ) {
       para.push(lines[i].trim());

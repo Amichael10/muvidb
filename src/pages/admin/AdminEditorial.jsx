@@ -39,6 +39,82 @@ export default function AdminEditorial() {
   // Series List
   const [seriesList, setSeriesList] = useState([]);
 
+  // Journal / Blog state
+  const [journalPosts, setJournalPosts] = useState([]);
+  const [isLoadingJournal, setIsLoadingJournal] = useState(false);
+  const [isGeneratingJournal, setIsGeneratingJournal] = useState(false);
+  const [journalCategory, setJournalCategory] = useState('auto');
+
+  const fetchJournalPosts = async () => {
+    setIsLoadingJournal(true);
+    try {
+      const res = await fetch('/api/social?task=journal_list', { headers: await authHeaders() });
+      if (!res.ok) throw new Error('Failed to load journal posts');
+      const data = await res.json();
+      setJournalPosts(data.posts || []);
+    } catch (err) {
+      console.warn('Journal fetch warning:', err);
+    } finally {
+      setIsLoadingJournal(false);
+    }
+  };
+
+  const handleGenerateJournal = async () => {
+    setIsGeneratingJournal(true);
+    try {
+      const res = await fetch('/api/social?task=journal_generate', {
+        method: 'POST',
+        headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: journalCategory === 'auto' ? undefined : journalCategory,
+          notifyTelegram: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to generate journal draft');
+      toast.success(`Draft created: ${data.post?.title || 'Fresh article'}`);
+      fetchJournalPosts();
+    } catch (err) {
+      toast.error(getFriendlyErrorMessage(err));
+    } finally {
+      setIsGeneratingJournal(false);
+    }
+  };
+
+  const handleToggleJournalStatus = async (post) => {
+    const task = post.status === 'published' ? 'journal_unpublish' : 'journal_publish';
+    try {
+      const res = await fetch(`/api/social?task=${task}`, {
+        method: 'POST',
+        headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: post.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Action failed');
+      toast.success(task === 'journal_publish' ? 'Published live!' : 'Moved back to draft');
+      fetchJournalPosts();
+    } catch (err) {
+      toast.error(getFriendlyErrorMessage(err));
+    }
+  };
+
+  const handleDeleteJournalPost = async (post) => {
+    if (!window.confirm(`Delete "${post.title}"?`)) return;
+    try {
+      const res = await fetch('/api/social?task=journal_delete', {
+        method: 'POST',
+        headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: post.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      toast.success('Article deleted');
+      fetchJournalPosts();
+    } catch (err) {
+      toast.error(getFriendlyErrorMessage(err));
+    }
+  };
+
   // Manual Reactive Event Modal
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [newEvent, setNewEvent] = useState({
@@ -89,6 +165,7 @@ export default function AdminEditorial() {
     fetchOverview();
     fetchCalendar();
     fetchSeries();
+    fetchJournalPosts();
   }, []);
 
   // Fetch Candidates for a selected slot's series
@@ -253,6 +330,7 @@ export default function AdminEditorial() {
       <div className="flex items-center gap-2 border-b border-border/80 overflow-x-auto custom-scrollbar pb-1">
         {[
           { id: 'overview', label: 'Overview', icon: 'solar:widget-3-bold' },
+          { id: 'journal', label: 'Journal / Blog', icon: 'solar:pen-new-square-bold' },
           { id: 'calendar', label: 'Calendar', icon: 'solar:calendar-bold' },
           { id: 'ideas', label: 'Ideas & News', icon: 'solar:lightbulb-bold' },
           { id: 'drafts', label: 'Drafts & Briefs', icon: 'solar:document-text-bold' },
@@ -687,6 +765,125 @@ export default function AdminEditorial() {
       )}
 
       {/* MANUAL OPPORTUNITY MODAL */}
+      {activeTab === 'journal' && (
+        <section className="space-y-6 animate-in fade-in duration-300">
+          <div className="card-cal p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-black text-text-primary">Automated MuviDB Journal</h2>
+              <p className="text-xs text-text-muted mt-1">
+                Every draft rotates editorial voice, headline shape, and human analogy — grounded in real MuviDB database records with internal links for Google Search Console.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <select
+                value={journalCategory}
+                onChange={(e) => setJournalCategory(e.target.value)}
+                className="bg-surface-2 border border-border text-text-primary rounded-lg px-3 py-2 text-xs font-bold focus:border-brand focus:outline-none"
+              >
+                <option value="auto">Auto-rotate topic</option>
+                <option value="box_office">Box Office</option>
+                <option value="streaming">Streaming</option>
+                <option value="cinema">In Cinemas</option>
+                <option value="stage">Stage & Theatre</option>
+                <option value="spotlight">Spotlight</option>
+              </select>
+              <button
+                onClick={handleGenerateJournal}
+                disabled={isGeneratingJournal}
+                className="px-4 py-2 bg-brand text-black font-black text-xs uppercase tracking-wider rounded-lg hover:brightness-110 transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              >
+                <Icon
+                  icon={isGeneratingJournal ? 'solar:refresh-bold' : 'solar:magic-stick-3-bold'}
+                  className={`w-4 h-4 ${isGeneratingJournal ? 'animate-spin' : ''}`}
+                />
+                {isGeneratingJournal ? 'Writing…' : 'Generate Draft'}
+              </button>
+            </div>
+          </div>
+
+          {isLoadingJournal ? (
+            <div className="card-cal p-8 text-center text-sm text-text-muted">Loading journal articles…</div>
+          ) : journalPosts.length === 0 ? (
+            <div className="card-cal p-10 text-center space-y-2">
+              <Icon icon="solar:document-text-linear" className="w-8 h-8 mx-auto text-text-muted" />
+              <p className="text-sm font-bold text-text-primary">No Journal articles yet</p>
+              <p className="text-xs text-text-muted">Click “Generate Draft” above to write your first fresh article and send a 1-tap preview to Telegram.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {journalPosts.map((post) => (
+                <div
+                  key={post.id}
+                  className="card-cal p-4 flex flex-col sm:flex-row sm:items-center gap-4 justify-between"
+                >
+                  <div className="flex items-start gap-4 min-w-0">
+                    {post.cover_image_url ? (
+                      <img
+                        src={post.cover_image_url}
+                        alt=""
+                        className="w-24 h-16 rounded-lg object-cover shrink-0 border border-border/60"
+                      />
+                    ) : (
+                      <div className="w-24 h-16 rounded-lg bg-surface-2 shrink-0 flex items-center justify-center border border-border/60">
+                        <Icon icon="solar:document-text-bold" className="w-6 h-6 text-text-muted" />
+                      </div>
+                    )}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-wider">
+                        <span
+                          className={`px-2 py-0.5 rounded-full ${
+                            post.status === 'published'
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : post.status === 'skipped'
+                                ? 'bg-zinc-500/15 text-zinc-400'
+                                : 'bg-amber-500/15 text-amber-400'
+                          }`}
+                        >
+                          {post.status}
+                        </span>
+                        <span className="text-brand">{String(post.category || '').replace(/_/g, ' ')}</span>
+                        <span className="text-text-muted">• {String(post.angle_key || '').replace(/_/g, ' ')}</span>
+                      </div>
+                      <h3 className="text-sm font-black text-text-primary truncate">{post.title}</h3>
+                      <p className="text-xs text-text-muted line-clamp-2">{post.excerpt}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {post.status === 'published' && (
+                      <a
+                        href={`/journal/${post.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 border border-border rounded-lg text-xs font-bold text-text-primary hover:border-brand transition-colors"
+                      >
+                        View Live
+                      </a>
+                    )}
+                    <button
+                      onClick={() => handleToggleJournalStatus(post)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase cursor-pointer ${
+                        post.status === 'published'
+                          ? 'border border-border text-text-muted hover:text-text-primary'
+                          : 'bg-emerald-500 text-black hover:brightness-110'
+                      }`}
+                    >
+                      {post.status === 'published' ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <button
+                      onClick={() => handleDeleteJournalPost(post)}
+                      className="px-2.5 py-1.5 border border-red-500/30 text-red-400 rounded-lg text-xs font-bold hover:bg-red-500/10 cursor-pointer"
+                      title="Delete article"
+                    >
+                      <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {isEventModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="card-cal max-w-lg w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">

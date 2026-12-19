@@ -1843,6 +1843,75 @@ Respond ONLY with a valid JSON object matching this schema:
     return;
   }
 
+  if (data.startsWith('journal_pub:')) {
+    const postId = data.slice('journal_pub:'.length).trim();
+    const { data: post, error } = await supabase
+      .from('blog_posts')
+      .update({
+        status: 'published',
+        published_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', postId)
+      .select('id, slug, title')
+      .single();
+
+    if (error || !post) {
+      if (chatId) await reply(chatId, `⚠️ Could not publish Journal post: ${error?.message || 'Not found'}`);
+      return;
+    }
+
+    const siteUrl = (process.env.VITE_PUBLIC_SITE_URL || process.env.PUBLIC_SITE_URL || 'https://muvidb.com').replace(/\/$/, '');
+    const liveUrl = `${siteUrl}/journal/${post.slug}`;
+    const messageId = query?.message?.message_id;
+    if (chatId && messageId) {
+      await editTelegramMessageText({
+        chatId,
+        messageId,
+        text: `✅ *Published to MuviDB Journal!*\n\n*${post.title}*\n${liveUrl}`,
+        replyMarkup: {
+          inline_keyboard: [
+            [{ text: '🌐 Read Live Article', url: liveUrl }],
+          ],
+        },
+      });
+    } else if (chatId) {
+      await reply(chatId, `✅ Published: *${post.title}*\n${liveUrl}`);
+    }
+    return;
+  }
+
+  if (data.startsWith('journal_skip:')) {
+    const postId = data.slice('journal_skip:'.length).trim();
+    const { data: post, error } = await supabase
+      .from('blog_posts')
+      .update({
+        status: 'skipped',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', postId)
+      .select('id, title')
+      .single();
+
+    if (error || !post) {
+      if (chatId) await reply(chatId, `⚠️ Could not skip Journal draft: ${error?.message || 'Not found'}`);
+      return;
+    }
+
+    const messageId = query?.message?.message_id;
+    if (chatId && messageId) {
+      await editTelegramMessageText({
+        chatId,
+        messageId,
+        text: `⏭ *Skipped Journal Draft*\n\n~${post.title}~`,
+        replyMarkup: { inline_keyboard: [] },
+      });
+    } else if (chatId) {
+      await reply(chatId, `⏭ Skipped draft: ${post.title}`);
+    }
+    return;
+  }
+
   if (data.startsWith('appr_all:')) {
     const targetDate = data.slice('appr_all:'.length).trim();
     const startIso = new Date(`${targetDate}T00:00:00+01:00`).toISOString();

@@ -840,3 +840,181 @@ export async function equipmentSeo(slug: string, base: string) {
     data,
   };
 }
+
+/**
+ * MuviDB Journal list SEO + published articles loader.
+ */
+export async function journalListSeo(base: string) {
+  const canonical = `${base}/journal`;
+  const title = 'MuviDB Journal — Nollywood News, Box Office & Stage Culture';
+  const description =
+    'Read fresh takes on Nigerian box office weekends, streaming releases, cinema showtimes, stage theatre, and the people shaping African cinema.';
+
+  let posts: any[] = [];
+  try {
+    const queryPromise = supabaseServer
+      .from('blog_posts')
+      .select('id, slug, title, subtitle, excerpt, category, cover_image_url, published_at, created_at')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .limit(36);
+
+    const timeoutPromise = new Promise<{ data: null; error: Error }>((resolve) =>
+      setTimeout(() => resolve({ data: null, error: new Error('journal_list_timeout') }), 6500)
+    );
+    const { data } = (await Promise.race([queryPromise, timeoutPromise])) as any;
+    posts = data || [];
+  } catch (err) {
+    console.warn('[seo.server] journalListSeo warning:', err);
+  }
+
+  return {
+    seo: {
+      title,
+      description,
+      image: posts[0]?.cover_image_url || `${base}${FALLBACK_OG_IMAGE}`,
+      canonical,
+      robots: 'index, follow',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: title,
+          description,
+          url: canonical,
+        },
+        crumbs([
+          { name: 'Home', item: `${base}/` },
+          { name: 'Journal', item: canonical },
+        ]),
+      ],
+    } as Seo,
+    status: 200,
+    posts,
+  };
+}
+
+/**
+ * MuviDB Journal detail SEO (`Article` + `BreadcrumbList` JSON-LD).
+ */
+export async function journalDetailSeo(base: string, slug: string) {
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  if (!cleanSlug) {
+    return {
+      seo: notFound(base, 'Article', 'journal story'),
+      status: 404,
+      post: null,
+      related: [],
+    };
+  }
+
+  try {
+    const queryPromise = supabaseServer
+      .from('blog_posts')
+      .select('*')
+      .ilike('slug', cleanSlug)
+      .eq('status', 'published')
+      .maybeSingle();
+
+    const timeoutPromise = new Promise<{ data: null; error: Error }>((resolve) =>
+      setTimeout(() => resolve({ data: null, error: new Error('journal_detail_timeout') }), 6500)
+    );
+    const result = (await Promise.race([queryPromise, timeoutPromise])) as any;
+
+    if (result?.error?.message === 'journal_detail_timeout') {
+      return {
+        seo: {
+          title: 'MuviDB Journal',
+          description: 'Read fresh stories on Nigerian cinema, box office, streaming, and stage theatre.',
+          image: `${base}${FALLBACK_OG_IMAGE}`,
+          canonical: `${base}/journal/${cleanSlug}`,
+          robots: 'index, follow',
+          jsonLd: [],
+        } as Seo,
+        status: 200,
+        post: null,
+        related: [],
+      };
+    }
+
+    const post = result?.data;
+    if (!post) {
+      return {
+        seo: notFound(base, 'Article', 'journal story'),
+        status: 404,
+        post: null,
+        related: [],
+      };
+    }
+
+    const { data: related } = await supabaseServer
+      .from('blog_posts')
+      .select('id, slug, title, excerpt, category, cover_image_url, published_at')
+      .eq('status', 'published')
+      .neq('id', post.id)
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .limit(3);
+
+    const canonical = `${base}/journal/${post.slug}`;
+    const pageTitle = clean(post.seo_title || post.title);
+    const description = clean(post.seo_description || post.excerpt || post.subtitle).slice(0, 160);
+    const image = post.cover_image_url || `${base}${FALLBACK_OG_IMAGE}`;
+    const publishedIso = post.published_at || post.created_at;
+    const modifiedIso = post.updated_at || publishedIso;
+
+    return {
+      seo: {
+        title: `${pageTitle} | MuviDB Journal`,
+        description,
+        image,
+        canonical,
+        robots: 'index, follow',
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Article',
+            headline: clean(post.title),
+            description,
+            image: [image],
+            datePublished: publishedIso,
+            dateModified: modifiedIso,
+            author: {
+              '@type': 'Organization',
+              name: 'MuviDB Editorial',
+              url: base,
+            },
+            publisher: {
+              '@type': 'Organization',
+              name: 'MuviDB',
+              url: base,
+              logo: {
+                '@type': 'ImageObject',
+                url: `${base}/favicon.png`,
+              },
+            },
+            mainEntityOfPage: {
+              '@type': 'WebPage',
+              '@id': canonical,
+            },
+          },
+          crumbs([
+            { name: 'Home', item: `${base}/` },
+            { name: 'Journal', item: `${base}/journal` },
+            { name: clean(post.title), item: canonical },
+          ]),
+        ],
+      } as Seo,
+      status: 200,
+      post,
+      related: related || [],
+    };
+  } catch (err) {
+    console.warn('[seo.server] journalDetailSeo error:', err);
+    return {
+      seo: notFound(base, 'Article', 'journal story'),
+      status: 404,
+      post: null,
+      related: [],
+    };
+  }
+}

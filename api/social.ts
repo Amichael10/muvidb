@@ -53,6 +53,14 @@ const EDITORIAL_TASKS = new Set([
   'overview',
 ]);
 
+const JOURNAL_TASKS = new Set([
+  'journal_list',
+  'journal_generate',
+  'journal_publish',
+  'journal_unpublish',
+  'journal_delete',
+]);
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyCors(req, res);
 
@@ -66,6 +74,57 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const scope = (req.query?.scope || req.body?.scope || '').toString();
 
   try {
+    if (JOURNAL_TASKS.has(task)) {
+      const { requireSocialStudioAdmin } = await import('./_lib/social_studio.js');
+      await requireSocialStudioAdmin(req);
+      const { supabase } = await import('./_lib/supabase.js');
+      const body = parseBody(req);
+
+      if (task === 'journal_list') {
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('id, slug, title, subtitle, excerpt, category, angle_key, cover_image_url, status, published_at, created_at, updated_at')
+          .order('created_at', { ascending: false })
+          .limit(50);
+        if (error) return res.status(500).json({ error: error.message });
+        return res.status(200).json({ posts: data || [] });
+      }
+
+      if (task === 'journal_generate') {
+        const { generateJournalDraft } = await import('./_lib/journal_generator.js');
+        const result = await generateJournalDraft({
+          category: body.category || undefined,
+          notifyTelegram: body.notifyTelegram !== false,
+          publishImmediately: body.publishImmediately === true,
+        });
+        return res.status(200).json(result);
+      }
+
+      if (task === 'journal_publish' || task === 'journal_unpublish') {
+        const id = assertUuid(String(body.id || ''), 'id');
+        const nextStatus = task === 'journal_publish' ? 'published' : 'draft';
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .update({
+            status: nextStatus,
+            published_at: nextStatus === 'published' ? new Date().toISOString() : null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (error) return res.status(400).json({ error: error.message });
+        return res.status(200).json({ ok: true, post: data });
+      }
+
+      if (task === 'journal_delete') {
+        const id = assertUuid(String(body.id || ''), 'id');
+        const { error } = await supabase.from('blog_posts').delete().eq('id', id);
+        if (error) return res.status(400).json({ error: error.message });
+        return res.status(200).json({ ok: true });
+      }
+    }
+
     if (task === 'create_upload_session' || task === 'drive_upload_session' || pathname.includes('/drive/create-upload-session')) {
       const { requireSocialStudioAdmin } = await import('./_lib/social_studio.js');
       await requireSocialStudioAdmin(req);

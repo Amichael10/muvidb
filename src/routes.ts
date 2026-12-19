@@ -47,6 +47,8 @@ export default [
   route('plays', 'routes/plays-list.tsx'),
   route('plays/:slug/box-office', 'routes/play-box-office.tsx'),
   route('plays/:slug', 'routes/play-detail.tsx'),
+  route('journal', 'routes/journal-list.tsx'),
+  route('journal/:slug', 'routes/journal-detail.tsx'),
   route('awards', 'pages/Awards.jsx'),
   route('awards/:id', 'pages/AwardDetail.jsx'),
   route('showtimes', 'routes/showtimes.tsx'),

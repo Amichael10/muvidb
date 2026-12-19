@@ -3,11 +3,22 @@ import { supabase } from '../supabase.js';
 import { generateQueueBatch } from '../outreach_generator.js';
 
 /**
- * Sends the 08:30 AM WAT daily outreach briefing to Telegram.
+ * Sends the next-day artist outreach briefing to Telegram at 1:00 PM WAT the day before
+ * (e.g., Tuesday's outreach list arrives Monday afternoon at 1:00 PM WAT).
  * Prepares the queue, ensures fresh uncontacted artists are queued,
  * and shows candidate names, handles, and pitch previews so the user
- * can review on mobile before running the worker locally.
+ * can review on mobile ahead of tomorrow's outreach run.
  */
+function formatTomorrowLabel(now = new Date()): string {
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  return tomorrow.toLocaleDateString('en-GB', {
+    timeZone: 'Africa/Lagos',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
 export async function sendMorningOutreachBriefing(overrideChatId?: string | number) {
   const defaultChatId = (process.env.TELEGRAM_CHAT_ID || '').trim();
   const chatId = overrideChatId ? String(overrideChatId) : defaultChatId;
@@ -84,13 +95,15 @@ export async function sendMorningOutreachBriefing(overrideChatId?: string | numb
   const siteUrl = (process.env.VITE_PUBLIC_SITE_URL || process.env.PUBLIC_SITE_URL || 'https://muvidb.com').replace(/\/$/, '');
   const totalInQueue = count || queued?.length || 0;
 
+  const tomorrowLabel = formatTomorrowLabel();
+
   if (!queued || queued.length === 0) {
     await sendTelegramMessage({
       chatId,
       text: [
-        '📬 *Daily Artist Outreach Queue*',
+        `📬 *Tomorrow's Outreach Queue — ${tomorrowLabel}*`,
         '',
-        'No artists currently queued for outreach today.',
+        `No artists currently queued for ${tomorrowLabel}'s outreach run.`,
         'Visit the admin outreach dashboard to discover new filmmakers and actors:',
       ].join('\n'),
       replyMarkup: {
@@ -117,14 +130,14 @@ export async function sendMorningOutreachBriefing(overrideChatId?: string | numb
   const remaining = totalInQueue > 10 ? totalInQueue - 10 : 0;
 
   const text = [
-    `📬 *Daily Artist Outreach Queue (${totalInQueue} ready)*`,
+    `📬 *Tomorrow's Outreach List — ${tomorrowLabel} (${totalInQueue} ready)*`,
     '',
-    'Here are candidates prepared for Instagram outreach today:',
+    `Here are the candidates queued for ${tomorrowLabel} (sent the afternoon before so you can review ahead):`,
     '',
     candidateLines,
     remaining > 0 ? `\n_…plus ${remaining} more in queue._` : '',
     '',
-    '💻 *To send these safely via your residential IP:*',
+    '💻 *To send tomorrow via your residential IP:*',
     'Open terminal on your laptop and run:',
     '`npm run outreach:send`',
   ].filter(Boolean).join('\n');
