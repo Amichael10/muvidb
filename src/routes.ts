@@ -106,6 +106,7 @@ export default [
 
   // ---- Admin ----
   layout('routes/require-admin.tsx', [
+    route('admin/mini', 'pages/admin/AdminMiniApp.jsx'),
     route('admin', 'pages/admin/AdminLayout.jsx', [
       index('pages/admin/AdminOverview.jsx'),
       route('films', 'pages/admin/AdminFilms.jsx'),

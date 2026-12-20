@@ -7,6 +7,7 @@ export type TelegramInlineButton = {
   text: string;
   callback_data?: string;
   url?: string;
+  web_app?: { url: string };
 };
 
 export type TelegramSendOpts = {

@@ -77,6 +77,8 @@ function helpText() {
   return [
     'MuviDB ops bot (you only)',
     '',
+    '/dashboard — open the admin Mini App',
+    '',
     '🤖 AI Studio & Publishing:',
     '/aistudio <prompt> — instruct AI Copilot across your entire database',
     '/queue or /briefing — review & approve today\'s 3 scheduled posts',
@@ -114,6 +116,18 @@ async function handleCommand(chatId: string | number, text: string) {
 
   if (cmd === '/start' || cmd === '/help') {
     await reply(chatId, helpText());
+    return;
+  }
+
+  if (cmd === '/dashboard' || cmd === '/admin') {
+    const siteUrl = (process.env.TELEGRAM_MINI_APP_URL || process.env.PUBLIC_SITE_URL || process.env.VITE_PUBLIC_SITE_URL || 'https://muvidb.com').replace(/\/$/, '');
+    await sendTelegramMessage({
+      text: 'Open the MuviDB admin dashboard:',
+      chatId: String(chatId),
+      replyMarkup: {
+        inline_keyboard: [[{ text: 'Open Admin Mini App', web_app: { url: `${siteUrl}/admin/mini` } }]],
+      },
+    });
     return;
   }
 
