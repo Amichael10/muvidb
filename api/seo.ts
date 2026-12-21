@@ -90,6 +90,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       };
 
+      const sendUrlset = (entries: string[], withImages = false) => {
+        if (entries.length === 0) {
+          res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+          res.setHeader('CDN-Cache-Control', 'public, s-maxage=300');
+          res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=300');
+          return res.status(404).send('Sitemap not found');
+        }
+        setSuccessHeaders();
+        return res.status(200).send(urlset(entries.join('\n'), withImages));
+      };
+
       // Helper for batched pagination (bypasses PostgREST 1000-row cap per request)
       const fetchPagedFilms = async (fromOffset: number, count: number) => {
         const BATCH_SIZE = 1000;
@@ -281,8 +292,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>${imageTag}\n  </url>`;
         });
 
-        setSuccessHeaders();
-        return res.status(200).send(urlset(filmUrls.join('\n'), true));
+        return sendUrlset(filmUrls, true);
       }
 
       // 4. PEOPLE / ACTORS SITEMAP (/sitemap-people.xml or /sitemap-people-1.xml .. people-7.xml)
@@ -301,8 +311,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imageTag}\n  </url>`;
         });
 
-        setSuccessHeaders();
-        return res.status(200).send(urlset(personUrls.join('\n'), true));
+        return sendUrlset(personUrls, true);
       }
 
       // 5. COMPANIES SITEMAP (/sitemap-companies.xml)
@@ -763,111 +772,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           urls.push(`  <url>\n    <loc>${locPort}</loc>${lastmod}\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`);
         }
 
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n'), true));
-      }
-
-      // 16. MARKETPLACE & CASTING CALLS SITEMAP (/sitemap-marketplace.xml)
-      if (target === 'marketplace') {
-        const [opps, equip] = await Promise.all([
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('marketplace_opportunities')
-                .select('id, slug, title, poster_url, updated_at, created_at')
-                .eq('status', 'published')
-                .eq('moderation_status', 'approved')
-                .range(from, to),
-            5000
-          ),
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('marketplace_equipment_listings')
-                .select('id, slug, title, photos, updated_at, created_at')
-                .eq('status', 'published')
-                .eq('moderation_status', 'approved')
-                .range(from, to),
-            5000
-          ),
-        ]);
-
-        const urls: string[] = [
-          `  <url>\n    <loc>${baseUrl}/marketplace</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/casting-calls</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/opportunities</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/marketplace/equipment</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-          `  <url>\n    <loc>${baseUrl}/talents</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`,
-        ];
-
-        for (const o of opps || []) {
-          const loc = `${baseUrl}/marketplace/opportunities/${o.slug || o.id}`;
-          const lastmod = o.updated_at || o.created_at ? new Date(o.updated_at || o.created_at).toISOString() : todayIso;
-          const imageTag = isValidImageUrl(o.poster_url)
-            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(o.poster_url).trim())}</image:loc>\n      <image:title>${escapeXml(o.title)} Casting Call</image:title>\n    </image:image>`
-            : '';
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
-        }
-
-        for (const e of equip || []) {
-          const loc = `${baseUrl}/marketplace/equipment/${e.slug || e.id}`;
-          const lastmod = e.updated_at || e.created_at ? new Date(e.updated_at || e.created_at).toISOString() : todayIso;
-          const firstPhoto = Array.isArray(e.photos) ? e.photos[0] : null;
-          const imageTag = isValidImageUrl(firstPhoto)
-            ? `\n    <image:image>\n      <image:loc>${escapeXml(String(firstPhoto).trim())}</image:loc>\n      <image:title>${escapeXml(e.title)} Rental</image:title>\n    </image:image>`
-            : '';
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.75</priority>${imageTag}\n  </url>`);
-        }
-
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n'), true));
-      }
-
-      // 17. REVIEWS SITEMAP (/sitemap-reviews.xml) — Films with verified critic or audience reviews
-      if (target === 'reviews') {
-        const [critRows, revRows] = await Promise.all([
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('critic_reviews')
-                .select('film_id, updated_at')
-                .not('film_id', 'is', null)
-                .range(from, to),
-            5000
-          ),
-          fetchAllPaged(
-            (from, to) =>
-              supabase
-                .from('reviews')
-                .select('film_id, updated_at')
-                .not('film_id', 'is', null)
-                .order('updated_at', { ascending: false })
-                .range(from, to),
-            5000
-          ),
-        ]);
-
-        const filmIds = [...new Set([...(critRows || []), ...(revRows || [])].map((r: any) => r.film_id).filter(Boolean))];
-        const filmRows: any[] = [];
-        for (let i = 0; i < filmIds.length; i += 200) {
-          const chunk = filmIds.slice(i, i + 200);
-          const { data } = await supabase
-            .from('films')
-            .select('id, slug, title, poster_url, updated_at')
-            .in('id', chunk)
-            .eq('is_published', true);
-          if (data) filmRows.push(...data);
-        }
-
-        const urls: string[] = [];
-        for (const f of filmRows) {
-          const loc = `${baseUrl}/films/${f.slug || f.id}/reviews`;
-          const lastmod = f.updated_at ? new Date(f.updated_at).toISOString() : todayIso;
-          urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`);
-        }
-
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n')));
+        return sendUrlset(urls, true);
       }
 
       // 18. JOURNAL SITEMAP (/sitemap-journal.xml) — Published MuviDB Journal articles
@@ -891,8 +796,7 @@ ${maps.map((m) => `  <sitemap>\n    <loc>${baseUrl}/sitemap-${m}.xml</loc>\n    
           urls.push(`  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.85</priority>${imageTag}\n  </url>`);
         }
 
-        setSuccessHeaders();
-        return res.status(200).send(urlset(urls.join('\n'), true));
+        return sendUrlset(urls, true);
       }
 
             return res.status(404).send('Sitemap not found');

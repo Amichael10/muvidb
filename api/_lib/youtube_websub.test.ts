@@ -4,6 +4,7 @@ import {
   isAfterWebSubBaseline,
   parseYouTubeAtomFeed,
   processYouTubeWebSubEntries,
+  renewYouTubeWebSubSubscriptions,
   uploadCandidateFromYouTubeVideo,
   verifyWebSubSignature,
   youtubeTopicChannelId,
@@ -129,5 +130,52 @@ describe('YouTube WebSub', () => {
     expect(result).toEqual({ received: 1, notified: 0, skipped: 1 });
     expect(getVideo).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('skips current leases and renews due channels in bounded concurrent batches', async () => {
+    const futureLease = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const expiringLease = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+    const subscribe = vi.fn().mockResolvedValue(undefined);
+    const upsertPending = vi.fn().mockResolvedValue(undefined);
+
+    const result = await renewYouTubeWebSubSubscriptions(
+      { concurrency: 2 },
+      {
+        loadChannels: vi.fn().mockResolvedValue([
+          { id: 'c1', name: 'Current Channel', channel_id: 'UC_current' },
+          { id: 'c2', name: 'Expiring Channel', channel_id: 'UC_expiring' },
+          { id: 'c3', name: 'New Channel', channel_id: 'UC_new' },
+        ]),
+        loadSubscriptions: vi.fn().mockResolvedValue([
+          {
+            channel_id: 'c1',
+            youtube_channel_id: 'UC_current',
+            status: 'active',
+            baseline_at: '2026-08-01T00:00:00.000Z',
+            lease_expires_at: futureLease,
+          },
+          {
+            channel_id: 'c2',
+            youtube_channel_id: 'UC_expiring',
+            status: 'active',
+            baseline_at: '2026-08-01T00:00:00.000Z',
+            lease_expires_at: expiringLease,
+          },
+        ]),
+        resolveChannelId: vi.fn(async (ch) => ch.channel_id || null),
+        upsertPending,
+        updateChannelExternalId: vi.fn().mockResolvedValue(undefined),
+        subscribe,
+        markFailed: vi.fn().mockResolvedValue(undefined),
+      },
+    );
+
+    expect(result.channels).toBe(3);
+    expect(result.current).toBe(1);
+    expect(result.requested).toBe(2);
+    expect(result.deferred).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(upsertPending).toHaveBeenCalledTimes(2);
   });
 });

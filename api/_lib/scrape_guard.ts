@@ -12,7 +12,7 @@ const HIT_THRESHOLD = Number(process.env.SCRAPE_ALERT_THRESHOLD || 50);
 const AUTO_BLOCK_THRESHOLD = Number(process.env.SCRAPE_AUTO_BLOCK_THRESHOLD || 75);
 const COOLDOWN_MS = Number(process.env.SCRAPE_ALERT_COOLDOWN_MS || 30 * 60 * 1000);
 
-const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
+const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|adsbot-google|google-read-aloud|storebot-google|mediapartners-google|apis-google|google-site-verification|feedfetcher-google|google-extended|google-cloudvertexbot|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
 
 export function isTrustedSearchBot(ua: string): boolean {
   if (!ua) return false;

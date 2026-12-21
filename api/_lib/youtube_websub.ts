@@ -7,6 +7,9 @@ import { parseDuration, ytGet } from './yt_service.js';
 const DEFAULT_HUB_URL = 'https://pubsubhubbub.appspot.com/subscribe';
 const DEFAULT_LEASE_SECONDS = 864_000;
 const RENEW_BEFORE_MS = 3 * 24 * 60 * 60 * 1000;
+const HUB_REQUEST_TIMEOUT_MS = 10_000;
+const RENEW_CONCURRENCY = 8;
+const RENEW_TIME_BUDGET_MS = 45_000;
 const SIGNATURE_ALGORITHMS = new Set(['sha1', 'sha256', 'sha384', 'sha512']);
 
 export type YouTubeWebSubEntry = {
@@ -379,86 +382,156 @@ async function requestSubscription(topicUrl: string): Promise<void> {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form,
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(HUB_REQUEST_TIMEOUT_MS),
   });
   if (!response.ok)
     throw new Error(`YouTube WebSub hub returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
 }
 
-export async function renewYouTubeWebSubSubscriptions(input: { force?: boolean } = {}) {
+export async function renewYouTubeWebSubSubscriptions(
+  input: { force?: boolean; concurrency?: number; timeBudgetMs?: number } = {},
+  dependencies?: {
+    loadChannels?: () => Promise<ChannelRow[]>;
+    loadSubscriptions?: () => Promise<SubscriptionRow[]>;
+    resolveChannelId?: (channel: ChannelRow) => Promise<string | null>;
+    upsertPending?: (payload: Record<string, unknown>) => Promise<void>;
+    updateChannelExternalId?: (channelId: string, youtubeChannelId: string) => Promise<void>;
+    subscribe?: (topicUrl: string) => Promise<void>;
+    markFailed?: (channelId: string, message: string, nowIso: string) => Promise<void>;
+  },
+) {
   const secret = getWebSubSecret();
   const token = getWebSubCallbackToken();
   if (!secret || !token) {
     throw new Error('YouTube WebSub secrets are not configured');
   }
 
-  const { data: channels, error } = await supabase
-    .from('channels')
-    .select('id,name,channel_handle,channel_id,channel_url')
-    .eq('sync_enabled', true)
-    .order('name');
-  if (error) throw error;
+  const startedAt = Date.now();
+  const concurrency = Math.max(1, input.concurrency ?? RENEW_CONCURRENCY);
+  const timeBudgetMs = Math.max(1_000, input.timeBudgetMs ?? RENEW_TIME_BUDGET_MS);
 
-  const now = new Date();
-  const results: Array<Record<string, unknown>> = [];
-  for (const channel of (channels || []) as ChannelRow[]) {
-    try {
-      const youtubeChannelId = await resolveYouTubeChannelId(channel);
-      if (!youtubeChannelId) throw new Error('Could not resolve a YouTube channel ID');
-      const topicUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(youtubeChannelId)}`;
-      const { data: existing, error: existingError } = await supabase
-        .from('youtube_websub_subscriptions')
-        .select('channel_id,status,baseline_at,lease_expires_at,last_subscribe_attempt_at')
-        .eq('channel_id', channel.id)
-        .maybeSingle();
-      if (existingError) throw existingError;
+  const channels = dependencies?.loadChannels
+    ? await dependencies.loadChannels()
+    : await (async () => {
+        const { data, error } = await supabase
+          .from('channels')
+          .select('id,name,channel_handle,channel_id,channel_url')
+          .eq('sync_enabled', true)
+          .order('name');
+        if (error) throw error;
+        return (data || []) as ChannelRow[];
+      })();
 
-      const leaseTime = existing?.lease_expires_at ? new Date(existing.lease_expires_at).getTime() : 0;
-      if (!input.force && existing?.status === 'active' && leaseTime > now.getTime() + RENEW_BEFORE_MS) {
-        results.push({ channel: channel.name, status: 'current' });
-        continue;
-      }
+  const existingSubs = dependencies?.loadSubscriptions
+    ? await dependencies.loadSubscriptions()
+    : await (async () => {
+        const { data, error } = await supabase
+          .from('youtube_websub_subscriptions')
+          .select('channel_id,youtube_channel_id,status,baseline_at,lease_expires_at,last_subscribe_attempt_at');
+        if (error) throw error;
+        return (data || []) as SubscriptionRow[];
+      })();
 
-      await supabase.from('youtube_websub_subscriptions').upsert(
-        {
-          channel_id: channel.id,
-          youtube_channel_id: youtubeChannelId,
-          topic_url: topicUrl,
-          status: 'pending',
-          baseline_at: existing?.baseline_at || now.toISOString(),
-          last_subscribe_attempt_at: now.toISOString(),
-          last_error: null,
-          updated_at: now.toISOString(),
-        },
-        { onConflict: 'channel_id' },
-      );
-
-      if (!channel.channel_id || channel.channel_id !== youtubeChannelId) {
-        await supabase.from('channels').update({ channel_id: youtubeChannelId }).eq('id', channel.id);
-      }
-
-      await requestSubscription(topicUrl);
-      results.push({
-        channel: channel.name,
-        status: existing ? 'renewal_requested' : 'subscription_requested',
-      });
-    } catch (error: any) {
-      const message = error?.message || String(error);
+  const resolveId = dependencies?.resolveChannelId || resolveYouTubeChannelId;
+  const subscribe = dependencies?.subscribe || requestSubscription;
+  const upsertPending =
+    dependencies?.upsertPending ||
+    (async (payload: Record<string, unknown>) => {
+      await supabase.from('youtube_websub_subscriptions').upsert(payload, { onConflict: 'channel_id' });
+    });
+  const updateChannelExternalId =
+    dependencies?.updateChannelExternalId ||
+    (async (channelId: string, youtubeChannelId: string) => {
+      await supabase.from('channels').update({ channel_id: youtubeChannelId }).eq('id', channelId);
+    });
+  const markFailed =
+    dependencies?.markFailed ||
+    (async (channelId: string, message: string, nowIso: string) => {
       await supabase
         .from('youtube_websub_subscriptions')
         .update({
           status: 'failed',
           last_error: message.slice(0, 1000),
-          updated_at: now.toISOString(),
+          updated_at: nowIso,
         })
-        .eq('channel_id', channel.id);
-      results.push({ channel: channel.name, status: 'failed', error: message });
+        .eq('channel_id', channelId);
+    });
+
+  const subsByChannelId = new Map<string, SubscriptionRow>();
+  for (const sub of existingSubs) {
+    subsByChannelId.set(sub.channel_id, sub);
+  }
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const nowIso = now.toISOString();
+  const results: Array<Record<string, unknown>> = [];
+  const due: Array<{ channel: ChannelRow; existing?: SubscriptionRow; leaseTime: number }> = [];
+
+  for (const channel of channels) {
+    const existing = subsByChannelId.get(channel.id);
+    const leaseTime = existing?.lease_expires_at ? new Date(existing.lease_expires_at).getTime() : 0;
+    if (!input.force && existing?.status === 'active' && leaseTime > nowMs + RENEW_BEFORE_MS) {
+      results.push({ channel: channel.name, status: 'current' });
+      continue;
     }
+    due.push({ channel, existing, leaseTime });
+  }
+
+  // Prioritize missing/expired/soonest-expiring leases first so critical renewals always run within budget.
+  due.sort((a, b) => a.leaseTime - b.leaseTime);
+
+  let deferred = 0;
+  for (let i = 0; i < due.length; i += concurrency) {
+    if (Date.now() - startedAt >= timeBudgetMs) {
+      deferred = due.length - i;
+      break;
+    }
+
+    const batch = due.slice(i, i + concurrency);
+    const batchResults = await Promise.all(
+      batch.map(async ({ channel, existing }) => {
+        try {
+          const youtubeChannelId = await resolveId(channel);
+          if (!youtubeChannelId) throw new Error('Could not resolve a YouTube channel ID');
+          const topicUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(youtubeChannelId)}`;
+
+          await upsertPending({
+            channel_id: channel.id,
+            youtube_channel_id: youtubeChannelId,
+            topic_url: topicUrl,
+            status: 'pending',
+            baseline_at: existing?.baseline_at || nowIso,
+            last_subscribe_attempt_at: nowIso,
+            last_error: null,
+            updated_at: nowIso,
+          });
+
+          if (!channel.channel_id || channel.channel_id !== youtubeChannelId) {
+            await updateChannelExternalId(channel.id, youtubeChannelId);
+          }
+
+          await subscribe(topicUrl);
+          return {
+            channel: channel.name,
+            status: existing ? 'renewal_requested' : 'subscription_requested',
+          };
+        } catch (error: any) {
+          const message = error?.message || String(error);
+          await markFailed(channel.id, message, nowIso);
+          return { channel: channel.name, status: 'failed', error: message };
+        }
+      }),
+    );
+
+    results.push(...batchResults);
   }
 
   return {
-    channels: channels?.length || 0,
+    channels: channels.length,
+    current: results.filter((result) => result.status === 'current').length,
     requested: results.filter((result) => String(result.status).includes('requested')).length,
+    deferred,
     failed: results.filter((result) => result.status === 'failed').length,
     results,
   };
