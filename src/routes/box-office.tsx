@@ -129,9 +129,21 @@ export async function loader() {
         .limit(100)
     ]);
 
-    const films = filmsRes.data || [];
+    const directorOnly = (credits: any[] | null | undefined) =>
+      (credits || []).filter((c) => c?.role?.toLowerCase() === 'director').slice(0, 2);
+    const distributorOnly = (companies: any[] | null | undefined) =>
+      (companies || []).filter((fc) => fc?.role === 'distribution' || fc?.role === 'distributor');
+
+    const films = (filmsRes.data || []).map((f: any) => ({
+      ...f,
+      credits: directorOnly(f.credits),
+      film_companies: distributorOnly(f.film_companies),
+    }));
     const plays = playsRes.data || [];
-    const youtubeFilms = youtubeRes.data || [];
+    const youtubeFilms = (youtubeRes.data || []).map((f: any) => ({
+      ...f,
+      credits: directorOnly(f.credits),
+    }));
 
     return data(
       { films, plays, youtubeFilms, seeded: true },

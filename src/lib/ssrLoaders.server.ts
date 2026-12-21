@@ -96,7 +96,9 @@ export async function loadPlaysDirectory() {
   const res = await safeSsrQuery(
     supabaseServer
       .from('plays')
-      .select('*')
+      .select(
+        'id, slug, title, poster_url, banner_url, genre, director, playwright, venue, city, year, run_start_date, run_end_date, status, box_office_domestic',
+      )
       .order('run_start_date', { ascending: false, nullsFirst: false })
       .order('year', { ascending: false, nullsFirst: false }),
     { data: null, error: true } as any,
