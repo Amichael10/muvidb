@@ -66,8 +66,8 @@ export default function AdminMiniApp() {
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-brand">
               <Icon icon="solar:shield-user-linear" width="15" /> MuviDB Admin
             </div>
-            <h1 className="mt-2 text-2xl font-bold">Good to see you</h1>
-            <p className="mt-1 text-sm text-white/55">{user.email || 'Admin account'} · {role === 'admin' ? 'Full access' : 'Limited access'}</p>
+            <h1 className="mt-2 text-xl font-bold tracking-tight">Good to see you</h1>
+            <p className="mt-1 text-xs text-white/55">{user.email || 'Admin account'} · {role === 'admin' ? 'Full access' : 'Limited access'}</p>
           </div>
           <button onClick={logout} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-white/70">Sign out</button>
         </header>
@@ -75,9 +75,9 @@ export default function AdminMiniApp() {
         <section className="mt-5 rounded-2xl border border-brand/20 bg-brand/[0.08] p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-white/60">Needs attention</p>
-              <p className="mt-1 text-3xl font-bold">{notifications.loading ? '—' : notifications.totalCount}</p>
-              <p className="mt-1 text-xs text-white/50">Pending items across admin queues</p>
+              <p className="text-[11px] font-semibold text-white/60">Needs attention</p>
+              <p className="mt-1 text-2xl font-bold leading-none">{notifications.loading ? '—' : notifications.totalCount}</p>
+              <p className="mt-1 text-[11px] text-white/50">Pending items across admin queues</p>
             </div>
             <button onClick={notifications.refresh} aria-label="Refresh admin queues" className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-white/80">
               <Icon icon="solar:refresh-linear" width="19" />
