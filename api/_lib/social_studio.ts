@@ -1133,7 +1133,10 @@ async function processJob(job: any, lockedBy: string, now: Date) {
 
     // ── Strict Pre-Publish Validation: Under NO condition post landscape or low-res posters ──
     const isImageVariant = !/\.(mp4|mov|webm)(?:$|\?)/i.test(assetUrl || '');
-    const isPosterJob = Boolean(
+    const isNonPortraitGraphicPlatform =
+      (variant.platform === 'linkedin' && (variant.platform_options?.asset_format === 'square_1_1' || variant.platform_options?.asset_format === 'landscape_16_9')) ||
+      (variant.platform === 'x' && variant.platform_options?.asset_format === 'landscape_16_9');
+    const isPosterJob = !isNonPortraitGraphicPlatform && Boolean(
       variant.platform_options?.poster_only ||
       variant.platform_options?.poster_source_url ||
       contentItem.content_type === 'where_to_watch' ||
@@ -2099,6 +2102,179 @@ export async function refreshStreamingPoster(contentItemId: string, refresh: boo
   return { changed: false, posterUrl: film.poster_url, assets: assets.rows };
 }
 
+/**
+ * Select 6–7 top-performing weekly films for the Friday 4 PM WAT Weekend Watchlist carousel.
+ * Combines:
+ *  1) Other streaming platform releases from the past 7 days (up to 2, only if released this week),
+ *  2) Currently showing cinema releases (`showtimes` >= today, up to 2), and
+ *  3) Top YouTube releases from the past 7 days ranked by highest views + rating (filling to targetCount).
+ * Widens the YouTube recency window (14d -> 30d) only if fewer than 6 total films exist in the 7-day window.
+ */
+export async function selectWeeklyWatchlistFilmIds(
+  seedIds: string[] = [],
+  targetCount = 7,
+  now = new Date(),
+): Promise<string[]> {
+  const minCount = Math.min(6, targetCount);
+  const todayIso = now.toISOString().slice(0, 10);
+  const daysAgoIso = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+  const daysAgoDate = (days: number) => daysAgoIso(days).slice(0, 10);
+
+  const normalizeKey = (title: string) =>
+    String(title || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+
+  const isUsableFilm = (f: any): boolean => {
+    if (!f?.id || !f?.title) return false;
+    const t = String(f.title).trim();
+    if (/^(deleted|private)\s+video$/i.test(t)) return false;
+    if (/\b(ep\.?|episode)\s*\d+\b/i.test(t)) return false;
+    if (!f.poster_url || /(placeholder|no[-_ ]?poster|default[-_ ]?poster)/i.test(String(f.poster_url))) return false;
+    return true;
+  };
+
+  const hasNonYoutubeStreaming = (f: any): boolean => {
+    if (!f?.streaming_links || typeof f.streaming_links !== 'object') return false;
+    const keys = Object.keys(f.streaming_links).filter((k) => {
+      const val = f.streaming_links[k];
+      return Boolean(val) && !/youtube/i.test(k);
+    });
+    return keys.length > 0;
+  };
+
+  const isYoutubeFilm = (f: any): boolean => Boolean(f?.youtube_watch_url || f?.source_video_id);
+
+  const scoreFilm = (f: any): number => {
+    const views = Math.max(0, Number(f.view_count || 0));
+    const viewsScore = views > 0 ? Math.log10(1 + views) * 15 : 0;
+    const bestRating = Math.max(
+      Number(f.imdb_rating || 0),
+      Number(f.average_rating || 0),
+      Number(f.audience_rating || 0),
+      Number(f.tmdb_rating || 0),
+      Number(f.liked_percent || 0) / 10,
+    );
+    const ratingScore = bestRating > 0 ? bestRating * 10 : 0;
+    return viewsScore + ratingScore;
+  };
+
+  const selected: Array<{ id: string; titleKey: string }> = [];
+  const seenIds = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  const tryAdd = (f: any): boolean => {
+    if (!isUsableFilm(f)) return false;
+    const key = normalizeKey(f.title);
+    if (seenIds.has(f.id) || (key && seenTitles.has(key))) return false;
+    seenIds.add(f.id);
+    if (key) seenTitles.add(key);
+    selected.push({ id: f.id, titleKey: key });
+    return true;
+  };
+
+  const FILM_SELECT =
+    'id,title,year,poster_url,release_date,created_at,view_count,average_rating,audience_rating,liked_percent,imdb_rating,tmdb_rating,youtube_watch_url,source_video_id,streaming_links,is_published';
+
+  // 1. Streaming platform releases strictly from this week (past 7 days) — up to 2 picks
+  const weekAgoIso = daysAgoIso(7);
+  const weekAgoDate = daysAgoDate(7);
+  const { data: recentFilms } = await supabase
+    .from('films')
+    .select(FILM_SELECT)
+    .eq('is_published', true)
+    .not('poster_url', 'is', null)
+    .or(`release_date.gte.${weekAgoDate},created_at.gte.${weekAgoIso}`)
+    .order('view_count', { ascending: false, nullsFirst: false })
+    .limit(120);
+
+  const weekPool = (recentFilms || []).filter(isUsableFilm);
+
+  const streamingThisWeek = weekPool
+    .filter((f: any) => hasNonYoutubeStreaming(f) && !isYoutubeFilm(f))
+    .sort((a: any, b: any) => scoreFilm(b) - scoreFilm(a));
+
+  let streamingAdded = 0;
+  for (const f of streamingThisWeek) {
+    if (streamingAdded >= 2 || selected.length >= targetCount) break;
+    if (tryAdd(f)) streamingAdded += 1;
+  }
+
+  // 2. Currently showing in cinemas (`showtimes` with `show_date >= today` and `is_available = true`) — up to 2 picks
+  const { data: activeShowtimes } = await supabase
+    .from('showtimes')
+    .select('film_id')
+    .gte('show_date', todayIso)
+    .eq('is_available', true)
+    .limit(200);
+
+  const cinemaFilmIds = [...new Set((activeShowtimes || []).map((s: any) => s.film_id).filter(Boolean))];
+  if (cinemaFilmIds.length > 0 && selected.length < targetCount) {
+    const { data: cinemaFilms } = await supabase
+      .from('films')
+      .select(FILM_SELECT)
+      .in('id', cinemaFilmIds.slice(0, 40))
+      .eq('is_published', true)
+      .not('poster_url', 'is', null);
+
+    const rankedCinema = (cinemaFilms || [])
+      .filter(isUsableFilm)
+      .sort((a: any, b: any) => scoreFilm(b) - scoreFilm(a));
+
+    let cinemaAdded = 0;
+    for (const f of rankedCinema) {
+      if (cinemaAdded >= 2 || selected.length >= targetCount) break;
+      if (tryAdd(f)) cinemaAdded += 1;
+    }
+  }
+
+  // 3. YouTube releases from this week ranked by highest views + rating
+  const youtubeThisWeek = weekPool
+    .filter((f: any) => isYoutubeFilm(f))
+    .sort((a: any, b: any) => scoreFilm(b) - scoreFilm(a));
+
+  for (const f of youtubeThisWeek) {
+    if (selected.length >= targetCount) break;
+    tryAdd(f);
+  }
+
+  // 4. Fallback: if strict 7-day window yielded fewer than 6 total films, widen to 14d then 30d
+  for (const windowDays of [14, 30]) {
+    if (selected.length >= minCount) break;
+    const cutoffIso = daysAgoIso(windowDays);
+    const cutoffDate = daysAgoDate(windowDays);
+    const { data: wider } = await supabase
+      .from('films')
+      .select(FILM_SELECT)
+      .eq('is_published', true)
+      .not('poster_url', 'is', null)
+      .or(`release_date.gte.${cutoffDate},created_at.gte.${cutoffIso}`)
+      .order('view_count', { ascending: false, nullsFirst: false })
+      .limit(100);
+
+    const rankedWider = (wider || [])
+      .filter(isUsableFilm)
+      .sort((a: any, b: any) => scoreFilm(b) - scoreFilm(a));
+
+    for (const f of rankedWider) {
+      if (selected.length >= targetCount) break;
+      tryAdd(f);
+    }
+  }
+
+  // Preserve any explicitly provided seed IDs if we somehow still have room
+  for (const id of seedIds) {
+    if (selected.length >= targetCount) break;
+    if (id && !seenIds.has(id)) {
+      seenIds.add(id);
+      selected.push({ id, titleKey: '' });
+    }
+  }
+
+  return selected.map((s) => s.id);
+}
+
 export function defaultContentTypeForSeries(seriesSlug: string, candidateType: string): SocialContentType {
   if (seriesSlug === 'critics_say' || seriesSlug === 'the_critic' || seriesSlug === 'one_film_two_takes') return 'critics_say';
   if (candidateType === 'play' || seriesSlug === 'whats_on_stage') return 'whats_on_stage';
@@ -2106,7 +2282,7 @@ export function defaultContentTypeForSeries(seriesSlug: string, candidateType: s
   if (candidateType === 'person') return 'actor_spotlight';
   if (seriesSlug === 'where_to_watch') return 'where_to_watch';
   if (seriesSlug === 'weekend_watchlist') return 'weekend_watchlist';
-  if (seriesSlug === 'film_conversation' || seriesSlug === 'by_the_numbers' || seriesSlug === 'muvidb_by_the_numbers') return 'film_conversation';
+  if (seriesSlug === 'film_conversation') return 'film_conversation';
   if (seriesSlug === 'new_and_upcoming' || seriesSlug === 'new_upcoming') return 'upcoming_movie';
   return 'where_to_watch';
 }
@@ -2117,7 +2293,6 @@ export function defaultTemplateSlugForSeries(seriesSlug: string, candidateType: 
   const aliases: Record<string, string> = {
     behind_the_camera: 'behind-camera-simple-v1',
     film_conversation: 'film-conversation-simple-v1',
-    muvidb_by_the_numbers: 'by-the-numbers-simple-v1',
     new_and_upcoming: 'new-upcoming-simple-v1',
     one_film_two_takes: 'one-film-two-takes-simple-v1',
     stage_to_screen: 'stage-to-screen-simple-v1',
@@ -2292,10 +2467,16 @@ export async function generateSocialDraft(
         : await loadUpcomingMovieSource(input.sourceEntityId, capturedAt);
 
   if (input.contentType === 'weekend_watchlist' && snapshot.kind === 'upcoming_movie') {
-    const filmIds = input.sourceEntityIds?.length ? input.sourceEntityIds : [input.sourceEntityId];
-    const uniqueFilmIds = [...new Set(filmIds)];
+    const requestedIds = input.sourceEntityIds?.length ? [...new Set(input.sourceEntityIds)] : [];
+    const filmIds = requestedIds.length >= 6
+      ? requestedIds.slice(0, 8)
+      : await selectWeeklyWatchlistFilmIds(requestedIds.length ? requestedIds : [input.sourceEntityId], 7);
+    const uniqueFilmIds = [...new Set(filmIds)].slice(0, 8);
     const films = await Promise.all(uniqueFilmIds.map(id => loadUpcomingMovieSource(id, capturedAt)));
-    snapshot = { ...snapshot, watchlistPicks: films.map(watchlistPickFrom) };
+    const validFilms = films.filter(Boolean);
+    if (validFilms.length > 0) {
+      snapshot = { ...validFilms[0], watchlistPicks: validFilms.map(watchlistPickFrom) };
+    }
   }
 
   if (input.contentType === 'critics_say' && input.criticReviewId && snapshot.kind === 'upcoming_movie') {

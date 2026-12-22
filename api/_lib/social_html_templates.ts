@@ -46,7 +46,6 @@ async function getServerlessChromium() {
 export const HTML_SOCIAL_TEMPLATES: Record<string, HtmlTemplateSpec> = {
   'behind-camera-simple-v1': simpleSpec('behind_camera'),
   'film-conversation-simple-v1': simpleSpec('film_conversation'),
-  'by-the-numbers-simple-v1': simpleSpec('by_the_numbers'),
   'new-upcoming-simple-v1': simpleSpec('new_upcoming'),
   'one-film-two-takes-simple-v1': simpleSpec('one_film_two_takes'),
   'stage-to-screen-simple-v1': simpleSpec('stage_to_screen'),
@@ -115,7 +114,6 @@ function preferredArtwork(movie: UpcomingMovieSnapshot): string {
 type SimpleEditorialVariant =
   | 'behind_camera'
   | 'film_conversation'
-  | 'by_the_numbers'
   | 'new_upcoming'
   | 'one_film_two_takes'
   | 'stage_to_screen'
@@ -129,10 +127,11 @@ type SimpleEditorialVariant =
 
 function simpleSpec(variant: SimpleEditorialVariant): HtmlTemplateSpec {
   const isSpotlight = variant === 'behind_camera' || variant === 'you_know_the_face' || variant === 'filmography';
+  const slides = isSpotlight ? 6 : variant === 'weekend_watchlist' ? 5 : undefined;
   return {
     file: 'simple-editorial-v1.html',
-    formats: ['portrait_4_5'],
-    slides: isSpotlight ? 6 : variant === 'weekend_watchlist' ? 5 : undefined,
+    formats: slides ? ['portrait_4_5'] : ['portrait_4_5', 'landscape_16_9'],
+    slides,
     data: (snapshot, slide) => simpleEditorialData(snapshot, variant, slide),
   };
 }
@@ -321,6 +320,27 @@ function summarizePersonBio(bio: string | null | undefined, maxChars = 210): str
   return (lastSpace > 0 ? clean.slice(0, lastSpace) : slice).trim() + '...';
 }
 
+/**
+ * Enforce a crisp 3-line maximum on single-card editorial synopses
+ * (Now Streaming, New & Upcoming, What's On Stage, Weekend Watchlist, etc.).
+ * Prefers ending on a natural sentence boundary; otherwise trims cleanly at a word boundary.
+ */
+export function clampCardSynopsis(text: string | null | undefined, maxChars = 155): string {
+  if (!text) return 'Discover the people and stories shaping African screen culture.';
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const slice = clean.slice(0, maxChars);
+  const lastSentence = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '));
+  if (lastSentence >= 65) {
+    return slice.slice(0, lastSentence + 1).trim();
+  }
+  const lastDotEnd = slice.endsWith('.') ? slice.length - 1 : -1;
+  if (lastDotEnd >= 65) return slice.trim();
+  const lastSpace = slice.lastIndexOf(' ');
+  const trimmed = (lastSpace > 50 ? slice.slice(0, lastSpace) : slice).replace(/[,;:\-—\s]+$/, '').trim();
+  return `${trimmed}…`;
+}
+
 function simpleEditorialData(snapshot: SocialSourceSnapshot, variant: SimpleEditorialVariant, slide = 1): Record<string, unknown> {
   const isPerson = snapshot.kind === 'actor_spotlight' || snapshot.kind === 'birthday_spotlight';
   const isFilm = snapshot.kind === 'upcoming_movie';
@@ -372,7 +392,11 @@ function simpleEditorialData(snapshot: SocialSourceSnapshot, variant: SimpleEdit
     badge: 'DISCOVER',
     status: isFilm ? filmStatus : isPlay ? 'Live on stage' : 'Profile',
     detail: isFilm ? filmDetail : isPlay ? ([stage?.venue, stage?.city].filter(Boolean).join(' · ') || 'Theatre') : personRole,
-    support: film?.synopsis || stage?.synopsis || personSummary || 'Discover the people and stories shaping African screen culture.',
+    support: film?.synopsis
+      ? clampCardSynopsis(film.synopsis, 155)
+      : stage?.synopsis
+        ? clampCardSynopsis(stage.synopsis, 155)
+        : personSummary || 'Discover the people and stories shaping African screen culture.',
     variant: 'default',
     metric: '',
     metricLabel: '',
@@ -469,8 +493,6 @@ function simpleEditorialData(snapshot: SocialSourceSnapshot, variant: SimpleEdit
   switch (variant) {
     case 'film_conversation':
       return { ...base, image: film?.posterUrl || image, imagePosition: 'center top', series: 'Film Conversation', badge: 'JOIN IN', title: `What did you think of ${title}?`, status: 'Tell us', detail: 'In the comments' };
-    case 'by_the_numbers':
-      return { ...base, series: 'MuviDB By The Numbers', badge: 'DATABASE', variant: 'data', metric: film?.year || person?.creditCount || '', metricLabel: film ? 'YEAR' : 'CREDITS', title: film ? `${film.title}, indexed.` : `${title}, by the numbers.`, status: 'Verified data', detail: 'MuviDB' };
     case 'new_upcoming':
       return { ...base, series: 'New & Upcoming', badge: 'RELEASE RADAR', status: film?.comingSoon ? 'Coming soon' : filmStatus, detail: film?.releaseDate ? formatDate(film.releaseDate) : filmDetail };
     case 'one_film_two_takes':
@@ -494,7 +516,7 @@ function simpleEditorialData(snapshot: SocialSourceSnapshot, variant: SimpleEdit
           imagePosition: 'center top',
           status: pick?.watchAvailability || filmStatus,
           detail: pick?.year ? String(pick.year) : filmDetail,
-          support: pick?.synopsis || base.support,
+          support: clampCardSynopsis(pick?.synopsis || base.support, 155),
         };
       }
     case 'critics_say':
@@ -526,6 +548,72 @@ function simpleEditorialData(snapshot: SocialSourceSnapshot, variant: SimpleEdit
   }
 }
 
+function toLinkedInEditorialData(
+  base: Record<string, unknown>,
+  templateSlug: string,
+  snapshot: SocialSourceSnapshot,
+): Record<string, unknown> {
+  const isDebate =
+    templateSlug.includes('debate') ||
+    templateSlug.includes('conversation') ||
+    base.variant === 'debate';
+  const isCritics =
+    templateSlug.includes('critic') ||
+    Boolean(base.quote) ||
+    base.variant === 'critic-quote';
+
+  const variant = isDebate ? 'debate' : isCritics ? 'critics' : 'release';
+  const movie = snapshot.kind === 'upcoming_movie' ? (snapshot as UpcomingMovieSnapshot) : null;
+  const play = snapshot.kind === 'whats_on_stage' ? (snapshot as TheatrePlaySnapshot) : null;
+
+  const year = movie?.year || play?.year || '';
+  const genre = movie?.genres?.[0] || (play ? 'Stage & Theatre' : 'African Cinema');
+  const statusStr = String(base.status || '').trim();
+  const detailStr = String(base.detail || '').trim();
+
+  const stats = isDebate
+    ? []
+    : [
+        { label: year ? 'RELEASE' : 'EDITION', value: String(year || detailStr || 'VERIFIED') },
+        { label: 'GENRE', value: String(genre) },
+        { label: 'STATUS', value: statusStr || 'VERIFIED', accent: true },
+      ];
+
+  const slugPath = movie?.slug
+    ? `/FILMS/${movie.slug.toUpperCase()}`
+    : play?.slug
+      ? `/PLAYS/${play.slug.toUpperCase()}`
+      : '/BOX-OFFICE';
+
+  return {
+    variant,
+    series: String(base.series || (isDebate ? 'INDUSTRY CONVERSATION' : isCritics ? 'WHAT THE CRITICS SAY' : 'MUVIDB BRIEF')).toUpperCase(),
+    editionMeta: isDebate ? 'NOLLYWOOD DEBATE' : isCritics ? 'CRITICAL CONSENSUS' : 'AFRICAN CINEMA',
+    badge: String(base.badge || (isDebate ? 'JOIN THE DEBATE' : isCritics ? 'REVIEW SPOTLIGHT' : 'VERIFIED DATA')).toUpperCase(),
+    kicker: String(
+      isDebate
+        ? 'WEEKLY INDUSTRY QUESTION'
+        : isCritics
+          ? 'VERIFIED CRITIC VERDICT'
+          : detailStr || 'VERIFIED MUVIDB INTEL',
+    ).toUpperCase(),
+    headline: String(base.title || movie?.title || play?.title || 'MuviDB Spotlight'),
+    metricVal: String(base.metric || ''),
+    metricLabel: String(base.metricLabel || ''),
+    quoteText: String(base.quote || ''),
+    quoteByline: isCritics ? statusStr || 'MuviDB Editorial Desk' : '',
+    quoteOutlet: isCritics ? detailStr || 'African Cinema Review Index' : '',
+    quoteAvatar: String(base.criticAvatar || ''),
+    summary: isCritics ? '' : String(base.support || ''),
+    ctaText: 'WEIGH IN — DROP YOUR TAKE BELOW',
+    stats,
+    image: String(base.image || ''),
+    posterTag: String(base.badge || 'MUVIDB VERIFIED').toUpperCase(),
+    footerPath: slugPath,
+    footerRight: 'EVERY FILM · EVERY CREDIT · EVERY NUMBER',
+  };
+}
+
 async function renderHtmlTemplate(input: {
   templateSlug: string;
   snapshot: SocialSourceSnapshot;
@@ -537,13 +625,16 @@ async function renderHtmlTemplate(input: {
   if (!spec) throw new Error(`Unknown HTML template: ${input.templateSlug}`);
 
   const { chromium } = await import('playwright');
-  const templatePath = path.join(TEMPLATE_DIR, spec.file);
+  const useLinkedInEditorial = input.format === 'landscape_16_9' && spec.file === 'simple-editorial-v1.html';
+  const templateFile = useLinkedInEditorial ? 'linkedin-editorial-v1.html' : spec.file;
+  const templatePath = path.join(TEMPLATE_DIR, templateFile);
   await readFile(templatePath);
 
   const defaultDimensions = {
-    square_1_1: { width: 1254, height: 1254 },
+    square_1_1: { width: 1080, height: 1080 },
     portrait_4_5: { width: 1080, height: 1350 },
     vertical_9_16: { width: 1080, height: 1920 },
+    landscape_16_9: { width: 1200, height: 900 },
   }[input.format];
   const { width, height } = spec.dimensions?.[input.format] || defaultDimensions;
   const ratio = spec.ratio?.(input.format);
@@ -572,11 +663,14 @@ async function renderHtmlTemplate(input: {
     : await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-    const templateData = { ...spec.data(input.snapshot, input.slide), ...(input.dataOverride || {}) };
+    const rawTemplateData = { ...spec.data(input.snapshot, input.slide), ...(input.dataOverride || {}) };
+    const templateData = useLinkedInEditorial
+      ? toLinkedInEditorialData(rawTemplateData, input.templateSlug, input.snapshot)
+      : rawTemplateData;
 
     // Inlining image URLs to base64 data URLs guarantees 100% reliable rendering in Chromium
     // with zero network latency, zero CORS blocks, and zero partial-decode cutoffs.
-    const imageKeys = ['image', 'image2', 'image3', 'image4', 'grid1', 'grid2', 'grid3', 'grid4', 'criticAvatar'];
+    const imageKeys = ['image', 'image2', 'image3', 'image4', 'grid1', 'grid2', 'grid3', 'grid4', 'criticAvatar', 'quoteAvatar'];
     await Promise.all(
       imageKeys.map(async key => {
         const val = templateData[key];
@@ -651,9 +745,10 @@ export async function renderHtmlSocialTemplateAsset(input: {
 }): Promise<RenderedAsset> {
   const spec = HTML_SOCIAL_TEMPLATES[input.templateSlug];
   const defaultDimensions = {
-    square_1_1: { width: 1254, height: 1254 },
+    square_1_1: { width: 1080, height: 1080 },
     portrait_4_5: { width: 1080, height: 1350 },
     vertical_9_16: { width: 1080, height: 1920 },
+    landscape_16_9: { width: 1200, height: 900 },
   }[input.format];
   const { width, height } = spec?.dimensions?.[input.format] || defaultDimensions;
 

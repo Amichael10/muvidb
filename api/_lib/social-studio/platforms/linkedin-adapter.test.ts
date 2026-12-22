@@ -71,4 +71,117 @@ describe('LinkedInPlatformAdapter', () => {
       platform: 'linkedin',
     });
   });
+
+  it('uploads an image graphic via LinkedIn Images API and attaches media URN', async () => {
+    const fetchImpl = vi
+      .fn()
+      // 1. Download source graphic
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([137, 80, 78, 71]), {
+          status: 200,
+          headers: { 'Content-Type': 'image/png' },
+        }),
+      )
+      // 2. initializeUpload
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            value: {
+              uploadUrl: 'https://api.linkedin.com/dmsUpload/C4D22',
+              image: 'urn:li:image:D4E10AQFtest123',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      // 3. PUT binary
+      .mockResolvedValueOnce(new Response('', { status: 201 }))
+      // 4. POST /rest/posts
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'urn:li:share:555000111' }), {
+          status: 201,
+          headers: { 'x-restli-id': 'urn:li:share:555000111', 'Content-Type': 'application/json' },
+        }),
+      );
+
+    const adapter = new LinkedInPlatformAdapter({
+      accessToken: 'li-access-token',
+      authorUrn: 'urn:li:organization:123456',
+      fetchImpl,
+    });
+
+    const result = await adapter.publish(
+      request({
+        title: 'Nollywood Box Office Card',
+        assetUrl: 'https://cdn.muvidb.com/social/linkedin-1200x675.png',
+      }),
+    );
+
+    expect(result.externalPostId).toBe('urn:li:share:555000111');
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl.mock.calls[1][0]).toBe('https://api.linkedin.com/rest/images?action=initializeUpload');
+    expect(fetchImpl.mock.calls[2][0]).toBe('https://api.linkedin.com/dmsUpload/C4D22');
+    const postBody = JSON.parse(fetchImpl.mock.calls[3][1].body as string);
+    expect(postBody.content).toEqual({
+      media: {
+        title: 'Nollywood Box Office Card',
+        id: 'urn:li:image:D4E10AQFtest123',
+      },
+    });
+  });
+
+  it('assembles multi-slide carousels into a PDF and publishes via LinkedIn Documents API', async () => {
+    const sharp = (await import('sharp')).default;
+    const pngA = await sharp({ create: { width: 100, height: 125, channels: 3, background: '#111111' } }).png().toBuffer();
+    const pngB = await sharp({ create: { width: 100, height: 125, channels: 3, background: '#222222' } }).png().toBuffer();
+
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(pngA, { status: 200, headers: { 'Content-Type': 'image/png' } }))
+      .mockResolvedValueOnce(new Response(pngB, { status: 200, headers: { 'Content-Type': 'image/png' } }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            value: {
+              uploadUrl: 'https://api.linkedin.com/dmsUpload/doc123',
+              document: 'urn:li:document:D4E10AQFpdf789',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response('', { status: 201 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'urn:li:share:888999000' }), {
+          status: 201,
+          headers: { 'x-restli-id': 'urn:li:share:888999000', 'Content-Type': 'application/json' },
+        }),
+      );
+
+    const adapter = new LinkedInPlatformAdapter({
+      accessToken: 'li-access-token',
+      authorUrn: 'urn:li:organization:123456',
+      fetchImpl,
+    });
+
+    const result = await adapter.publish(
+      request({
+        title: 'Actor Spotlight: Lateef Adedimeji',
+        assetUrls: ['https://cdn.muvidb.com/slide-1.png', 'https://cdn.muvidb.com/slide-2.png'],
+      }),
+    );
+
+    expect(result.externalPostId).toBe('urn:li:share:888999000');
+    expect(fetchImpl.mock.calls[2][0]).toBe('https://api.linkedin.com/rest/documents?action=initializeUpload');
+    expect(fetchImpl.mock.calls[3][1].headers['Content-Type']).toBe('application/pdf');
+    const uploadedPdf = fetchImpl.mock.calls[3][1].body as Buffer;
+    expect(uploadedPdf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    const postBody = JSON.parse(fetchImpl.mock.calls[4][1].body as string);
+    expect(postBody.content).toEqual({
+      media: {
+        title: 'Actor Spotlight: Lateef Adedimeji',
+        id: 'urn:li:document:D4E10AQFpdf789',
+      },
+    });
+  });
 });

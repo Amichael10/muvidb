@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MuviDB LinkedIn Editorial (1200×900)</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@500;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --brand:#ff5a1f;
+  --ink:#090b0f;
+  --panel:#11141b;
+  --line:rgba(255,255,255,.14);
+  --line-strong:rgba(255,255,255,.24);
+  --muted:#9aa3b2;
+  --white:#ffffff;
+}
+html,body{
+  width:1200px;
+  height:900px;
+  overflow:hidden;
+  background:var(--ink);
+  color:var(--white);
+  font-family:'Barlow',sans-serif;
+}
+.canvas{
+  position:relative;
+  width:1200px;
+  height:900px;
+  display:grid;
+  grid-template-rows:74px 1fr 58px;
+  background:var(--ink);
+  overflow:hidden;
+  isolation:isolate;
+}
+/* Subtle ambient color wash from the film poster */
+.ambient{
+  position:absolute;
+  inset:-60px;
+  width:calc(100% + 120px);
+  height:calc(100% + 120px);
+  object-fit:cover;
+  filter:blur(56px) saturate(1.3) brightness(.22);
+  opacity:.85;
+  z-index:-3;
+}
+.grid-overlay{
+  position:absolute;
+  inset:0;
+  background:
+    radial-gradient(circle at 12% 88%, rgba(255,90,31,.16) 0%, transparent 45%),
+    linear-gradient(110deg, rgba(9,11,15,.92) 0%, rgba(9,11,15,.82) 58%, rgba(9,11,15,.45) 100%);
+  z-index:-2;
+}
+
+/* 1. Top Masthead Bar */
+.masthead{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 44px;
+  border-bottom:1px solid var(--line);
+  background:rgba(9,11,15,.55);
+}
+.masthead-left{
+  display:flex;
+  align-items:center;
+  gap:18px;
+}
+.logo{
+  height:32px;
+  width:auto;
+  display:block;
+}
+.masthead-sep{
+  width:1px;
+  height:22px;
+  background:var(--line-strong);
+}
+.masthead-series{
+  font-size:14px;
+  font-weight:800;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:#d7dce5;
+}
+.masthead-right{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.edition-pill{
+  padding:6px 14px;
+  background:var(--brand);
+  color:#fff;
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  border-radius:3px;
+}
+.edition-meta{
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+
+/* 2. Main Editorial Split Body */
+.body{
+  display:grid;
+  grid-template-columns:1fr 486px;
+  min-height:0;
+}
+.left{
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:38px 44px 32px 44px;
+  border-right:1px solid var(--line);
+  min-width:0;
+}
+.kicker-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:16px;
+}
+.kicker-dot{
+  width:10px;
+  height:10px;
+  background:var(--brand);
+  border-radius:2px;
+  flex:0 0 auto;
+}
+.kicker-text{
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--brand);
+}
+.headline{
+  font-family:'Barlow Condensed','Barlow',sans-serif;
+  font-size:84px;
+  line-height:.92;
+  font-weight:800;
+  letter-spacing:-.015em;
+  text-transform:uppercase;
+  color:#fff;
+  margin-bottom:18px;
+  text-wrap:balance;
+}
+.headline.medium{font-size:70px;line-height:.94}
+.headline.long{font-size:58px;line-height:.98}
+
+/* Big Hero Metric (optional — e.g. Box Office Gross) */
+.hero-metric{
+  display:none;
+  align-items:baseline;
+  gap:14px;
+  margin:4px 0 22px;
+  padding:16px 20px;
+  background:rgba(255,90,31,.11);
+  border-left:4px solid var(--brand);
+  border-top:1px solid rgba(255,90,31,.25);
+  border-right:1px solid rgba(255,90,31,.18);
+  border-bottom:1px solid rgba(255,90,31,.18);
+}
+.hero-metric.show{display:flex}
+.hero-metric-val{
+  font-family:'Barlow Condensed','Barlow',sans-serif;
+  font-size:56px;
+  line-height:1;
+  font-weight:800;
+  color:#fff;
+  letter-spacing:-.01em;
+}
+.hero-metric-label{
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:var(--brand);
+}
+
+/* Quote block (for Critics Say / Debate) */
+.quote-block{
+  display:none;
+  margin:8px 0 22px;
+  padding-left:22px;
+  border-left:4px solid var(--brand);
+}
+.quote-block.show{display:block}
+.quote-text{
+  font-size:32px;
+  line-height:1.22;
+  font-weight:700;
+  color:#fff;
+  letter-spacing:-.015em;
+}
+.quote-author{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-top:18px;
+}
+.quote-avatar{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  object-fit:cover;
+  object-position:center top;
+  border:2px solid var(--brand);
+  display:none;
+}
+.quote-avatar.show{display:block}
+.quote-byline{
+  font-size:16px;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:.06em;
+  color:#fff;
+}
+.quote-outlet{
+  font-size:14px;
+  font-weight:600;
+  color:var(--muted);
+  margin-top:2px;
+}
+
+/* Editorial Synopsis / Commentary */
+.summary{
+  font-size:21px;
+  line-height:1.45;
+  font-weight:500;
+  color:#d8dde6;
+  max-width:600px;
+  display:-webkit-box;
+  -webkit-line-clamp:3;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+/* 3-Column Verified Data Strip */
+.stats-strip{
+  display:grid;
+  grid-template-columns:repeat(3, 1fr);
+  border-top:1px solid var(--line-strong);
+  border-bottom:1px solid var(--line);
+  margin-top:24px;
+}
+.stat-cell{
+  padding:16px 16px 16px 0;
+}
+.stat-cell + .stat-cell{
+  padding-left:18px;
+  border-left:1px solid var(--line);
+}
+.stat-label{
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin-bottom:6px;
+}
+.stat-value{
+  font-size:20px;
+  font-weight:800;
+  color:#fff;
+  line-height:1.15;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.stat-value.accent{color:var(--brand)}
+
+/* Right Poster Column — Flush Architectural Showcase */
+.right{
+  position:relative;
+  overflow:hidden;
+  background:#0c0f15;
+}
+.poster{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center top;
+  display:block;
+}
+.poster-vignette{
+  position:absolute;
+  inset:0;
+  background:linear-gradient(to top, rgba(9,11,15,.72) 0%, rgba(9,11,15,.08) 28%, transparent 55%);
+  pointer-events:none;
+}
+.poster-tag{
+  position:absolute;
+  left:20px;
+  bottom:18px;
+  padding:7px 13px;
+  background:rgba(9,11,15,.82);
+  border:1px solid rgba(255,255,255,.2);
+  backdrop-filter:blur(10px);
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:#fff;
+  border-radius:3px;
+}
+
+/* Debate Variant — Full-Width Bold Industry Question */
+.canvas.debate .body{
+  grid-template-columns:1fr 440px;
+}
+.canvas.debate .headline{
+  font-size:66px;
+  line-height:.96;
+  text-transform:none;
+  font-family:'Barlow',sans-serif;
+  font-weight:800;
+  letter-spacing:-.035em;
+}
+.canvas.debate .cta-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  margin-top:24px;
+  padding:12px 22px;
+  background:var(--brand);
+  color:#fff;
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  border-radius:4px;
+  width:fit-content;
+}
+.cta-pill{display:none}
+
+/* 3. Bottom Footer Bar */
+.footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 44px;
+  border-top:1px solid var(--line);
+  background:rgba(9,11,15,.72);
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.15em;
+  text-transform:uppercase;
+  color:var(--muted);
+}
+.footer-url{
+  color:#fff;
+  font-weight:800;
+}
+.footer-url span{color:var(--brand)}
+body.render-mode *{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+<main class="canvas" id="canvas">
+  <img class="ambient" id="ambient" alt="">
+  <div class="grid-overlay"></div>
+
+  <header class="masthead">
+    <div class="masthead-left">
+      <img class="logo" src="../../../public/images/MuviDB%20Brand/White%20Wordmark.svg" alt="MuviDB">
+      <span class="masthead-sep"></span>
+      <span class="masthead-series" id="series">INDUSTRY BRIEF</span>
+    </div>
+    <div class="masthead-right">
+      <span class="edition-meta" id="editionMeta">AFRICAN CINEMA</span>
+      <span class="edition-pill" id="badge">VERIFIED DATA</span>
+    </div>
+  </header>
+
+  <section class="body">
+    <div class="left">
+      <div>
+        <div class="kicker-row">
+          <span class="kicker-dot"></span>
+          <span class="kicker-text" id="kicker">NIGERIAN BOX OFFICE</span>
+        </div>
+        <h1 class="headline" id="headline">A Tribe Called Judah</h1>
+
+        <div class="hero-metric" id="heroMetric">
+          <span class="hero-metric-val" id="metricVal"></span>
+          <span class="hero-metric-label" id="metricLabel"></span>
+        </div>
+
+        <div class="quote-block" id="quoteBlock">
+          <p class="quote-text" id="quoteText"></p>
+          <div class="quote-author">
+            <img class="quote-avatar" id="quoteAvatar" alt="">
+            <div>
+              <div class="quote-byline" id="quoteByline"></div>
+              <div class="quote-outlet" id="quoteOutlet"></div>
+            </div>
+          </div>
+        </div>
+
+        <p class="summary" id="summary"></p>
+        <div class="cta-pill" id="ctaPill">SHARE YOUR TAKE IN THE COMMENTS</div>
+      </div>
+
+      <div class="stats-strip" id="statsStrip">
+        <div class="stat-cell">
+          <div class="stat-label" id="stat1Label">RELEASE</div>
+          <div class="stat-value" id="stat1Val">—</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label" id="stat2Label">GENRE</div>
+          <div class="stat-value" id="stat2Val">—</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-label" id="stat3Label">STATUS</div>
+          <div class="stat-value accent" id="stat3Val">—</div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="right">
+      <img class="poster" id="poster" alt="">
+      <div class="poster-vignette"></div>
+      <div class="poster-tag" id="posterTag">MUVIDB VERIFIED</div>
+    </aside>
+  </section>
+
+  <footer class="footer">
+    <div class="footer-url"><span>MUVIDB.COM</span> <span id="footerPath">/BOX-OFFICE</span></div>
+    <div id="footerRight">EVERY FILM · EVERY CREDIT · EVERY NUMBER</div>
+  </footer>
+</main>
+
+<script>
+const DEFAULTS = {
+  variant: 'release',
+  series: 'INDUSTRY BRIEF',
+  editionMeta: 'AFRICAN CINEMA',
+  badge: 'VERIFIED DATA',
+  kicker: 'BOX OFFICE',
+  headline: 'MuviDB Industry Report',
+  metricVal: '',
+  metricLabel: '',
+  quoteText: '',
+  quoteByline: '',
+  quoteOutlet: '',
+  quoteAvatar: '',
+  summary: '',
+  ctaText: 'SHARE YOUR TAKE IN THE COMMENTS',
+  stats: [
+    { label: 'RELEASE', value: '2026' },
+    { label: 'GENRE', value: 'Drama' },
+    { label: 'STATUS', value: 'Verified', accent: true },
+  ],
+  image: '',
+  posterTag: 'MUVIDB VERIFIED',
+  footerPath: '/BOX-OFFICE',
+  footerRight: 'EVERY FILM · EVERY CREDIT · EVERY NUMBER',
+};
+
+function render(input = {}) {
+  const d = { ...DEFAULTS, ...(window.MUVIDB_DATA || {}), ...input };
+  const canvas = document.getElementById('canvas');
+  canvas.className = 'canvas' + (d.variant ? ' ' + String(d.variant).replace(/[^a-z0-9_-]/gi, '') : '');
+
+  document.getElementById('series').textContent = d.series || '';
+  document.getElementById('editionMeta').textContent = d.editionMeta || '';
+  document.getElementById('badge').textContent = d.badge || '';
+  document.getElementById('kicker').textContent = d.kicker || '';
+
+  const hl = document.getElementById('headline');
+  hl.textContent = d.headline || '';
+  const len = String(d.headline || '').length;
+  hl.classList.toggle('medium', len > 20 && len <= 38);
+  hl.classList.toggle('long', len > 38);
+
+  const heroMetric = document.getElementById('heroMetric');
+  heroMetric.classList.toggle('show', Boolean(d.metricVal));
+  document.getElementById('metricVal').textContent = d.metricVal || '';
+  document.getElementById('metricLabel').textContent = d.metricLabel || '';
+
+  const quoteBlock = document.getElementById('quoteBlock');
+  quoteBlock.classList.toggle('show', Boolean(d.quoteText));
+  document.getElementById('quoteText').textContent = d.quoteText ? `“${d.quoteText}”` : '';
+  document.getElementById('quoteByline').textContent = d.quoteByline || '';
+  document.getElementById('quoteOutlet').textContent = d.quoteOutlet || '';
+  const av = document.getElementById('quoteAvatar');
+  av.src = d.quoteAvatar || '';
+  av.classList.toggle('show', Boolean(d.quoteAvatar));
+
+  const sum = document.getElementById('summary');
+  sum.textContent = d.summary || '';
+  sum.style.display = d.summary ? '' : 'none';
+
+  document.getElementById('ctaPill').textContent = d.ctaText || '';
+
+  const statsStrip = document.getElementById('statsStrip');
+  const stats = Array.isArray(d.stats) ? d.stats.slice(0, 3) : [];
+  statsStrip.style.display = stats.length ? 'grid' : 'none';
+  stats.forEach((st, idx) => {
+    const n = idx + 1;
+    const lbl = document.getElementById(`stat${n}Label`);
+    const val = document.getElementById(`stat${n}Val`);
+    if (lbl) lbl.textContent = st.label || '';
+    if (val) {
+      val.textContent = st.value || '—';
+      val.classList.toggle('accent', Boolean(st.accent));
+    }
+  });
+
+  document.getElementById('ambient').src = d.image || '';
+  document.getElementById('poster').src = d.image || '';
+  document.getElementById('posterTag').textContent = d.posterTag || '';
+  document.getElementById('footerPath').textContent = d.footerPath || '';
+  document.getElementById('footerRight').textContent = d.footerRight || '';
+}
+
+const q = new URLSearchParams(location.search);
+if (q.get('render') === '1') document.body.classList.add('render-mode');
+render();
+window.renderMuviDBLinkedIn = render;
+</script>
+</body>
+</html>

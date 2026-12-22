@@ -7,12 +7,13 @@ import { fileURLToPath } from 'node:url';
 import type { SocialSourceSnapshot, UpcomingMovieSnapshot } from './social-studio/content/snapshots.js';
 import { SOCIAL_ICONS, type SocialIconName } from './social_icons.js';
 
-export type SocialAssetFormat = 'portrait_4_5' | 'square_1_1' | 'vertical_9_16';
+export type SocialAssetFormat = 'portrait_4_5' | 'square_1_1' | 'vertical_9_16' | 'landscape_16_9';
 
 export const ASSET_FORMAT_DIMENSIONS: Record<SocialAssetFormat, { width: number; height: number }> = {
   portrait_4_5: { width: 1080, height: 1350 },
-  square_1_1: { width: 1254, height: 1254 },
+  square_1_1: { width: 1080, height: 1080 },
   vertical_9_16: { width: 1080, height: 1920 },
+  landscape_16_9: { width: 1200, height: 900 },
 };
 
 function getLibDir(): string {
@@ -425,6 +426,7 @@ function buildPersonSpotlightCard(
     portrait_4_5: { titles: 3, bio: 132, headline: 1, gap: 1 },
     square_1_1: { titles: 2, bio: 68, headline: 0.76, gap: 0.62 },
     vertical_9_16: { titles: 3, bio: 160, headline: 1, gap: 1.15 },
+    landscape_16_9: { titles: 2, bio: 80, headline: 0.56, gap: 0.42 },
   }[format];
 
   // Vertical rhythm multiplier for the left column. The stack is authored for
@@ -925,6 +927,7 @@ function buildMovieSpotlightCard(
     portrait_4_5: { synLen: 75, castCount: 3, headline: 1, gap: 1 },
     square_1_1: { synLen: 63, castCount: 2, headline: 0.78, gap: 0.65 },
     vertical_9_16: { synLen: 90, castCount: 3, headline: 1.05, gap: 1.15 },
+    landscape_16_9: { synLen: 68, castCount: 2, headline: 0.56, gap: 0.42 },
   }[format];
 
   const g = s * density.gap;
