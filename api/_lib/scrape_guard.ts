@@ -25,7 +25,7 @@ export function isTrustedSearchBot(ua: string): boolean {
  * Interactive AI chat assistants (e.g. Google-Extended, GPTBot/ChatGPT-User, ClaudeBot/Claude-Web, PerplexityBot)
  * are allowed to read public SSR pages instead of receiving decoy responses.
  */
-export const BLOCKED_BOT_RE = /crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|youbot|ccbot|petalbot|amazonbot|amzn-searchbot|Safari\/537\.36;\s*c\s*$/i;
+export const BLOCKED_BOT_RE = /mirendilbot|mirendil\.dev|crolbot|cloro\.dev|sofyabot|sofya|elevenlabs|elevenlabscrawler|bytespider|imagesiftbot|dataforseobot|omgili|diffbot|timpibot|youbot|ccbot|petalbot|amazonbot|amzn-searchbot|Safari\/537\.36;\s*c\s*$/i;
 
 export function isBlockedUserAgent(ua: string): boolean {
   if (!ua) return false;

@@ -97,6 +97,9 @@ Disallow: /watch$
 
 # AI search and AI assistants (Google-Extended, GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-Web, Claude-User, PerplexityBot, Applebot-Extended, Meta-ExternalAgent, cohere-ai) follow the User-agent: * public-page rules above.
 # Block aggressive dataset harvesters & commercial SEO crawlers.
+User-agent: MirendilBot
+Disallow: /
+
 User-agent: SofyaBot
 Disallow: /
 
