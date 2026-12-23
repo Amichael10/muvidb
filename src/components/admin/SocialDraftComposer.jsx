@@ -133,6 +133,7 @@ const PLATFORMS = [
   { value: 'instagram', label: 'Instagram', icon: 'mdi:instagram', accent: 'from-fuchsia-500 via-red-500 to-amber-400' },
   { value: 'threads', label: 'Threads', icon: 'simple-icons:threads', accent: 'from-neutral-700 to-black' },
   { value: 'facebook', label: 'Facebook', icon: 'mdi:facebook', accent: 'from-blue-600 to-blue-800' },
+  { value: 'linkedin', label: 'LinkedIn', icon: 'mdi:linkedin', accent: 'from-sky-600 to-blue-900' },
   { value: 'tiktok', label: 'TikTok', icon: 'simple-icons:tiktok', accent: 'from-cyan-400 via-black to-pink-500' },
 ];
 
@@ -169,12 +170,21 @@ export const PLATFORM_SPECS = {
     tips: '9:16 vertical video performs best. Music can be auto-added.',
     icon: 'simple-icons:tiktok',
   },
+  linkedin: {
+    label: 'LinkedIn',
+    optimalRatio: '4:3 (1200×900) Single Image or PDF Carousel',
+    carouselSupport: 'Multi-slide carousels auto-publish as swipeable PDF Documents',
+    videoSupport: 'Native photo or PDF document posts',
+    tips: 'Single graphics render at 1200×900 editorial layout; carousels publish as swipeable PDFs.',
+    icon: 'mdi:linkedin',
+  },
 };
 
 const CAPTION_LIMITS = {
   instagram: 2200,
   threads: 500,
   facebook: 2000,
+  linkedin: 3000,
   tiktok: 2200,
 };
 

@@ -442,6 +442,7 @@ export default function AdminSocialStudio() {
       facebook: null,
       tiktok: null,
       x: null,
+      linkedin: null,
       youtube: null,
     },
     accounts: [],
@@ -509,6 +510,9 @@ export default function AdminSocialStudio() {
           instagram: data.connections?.instagram || null,
           facebook: data.connections?.facebook || null,
           tiktok: data.connections?.tiktok || null,
+          x: data.connections?.x || null,
+          linkedin: data.connections?.linkedin || null,
+          youtube: data.connections?.youtube || null,
         },
         accounts: Array.isArray(data.connectionAccounts) ? data.connectionAccounts : [],
       }));

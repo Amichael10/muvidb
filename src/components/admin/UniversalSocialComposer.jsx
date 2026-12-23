@@ -125,6 +125,17 @@ const PLATFORM_CONFIGS = [
     subtext: 'Page community',
   },
   {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    icon: 'mdi:linkedin',
+    color: '#0A66C2',
+    bgLight: 'bg-[#0A66C2]/10',
+    border: 'border-[#0A66C2]/40',
+    limit: 3000,
+    hashtagsLimit: 5,
+    subtext: 'Company Page & PDF carousels',
+  },
+  {
     id: 'youtube',
     label: 'YouTube',
     icon: 'mdi:youtube',
@@ -178,7 +189,7 @@ function normalizeInitialData(data) {
   }
   if (!platforms.length) {
     // TikTok is not a default destination; it only receives clipper video.
-    platforms = ['instagram', 'threads', 'facebook', 'x'];
+    platforms = ['instagram', 'threads', 'facebook', 'x', 'linkedin'];
   }
 
   // Captions
@@ -315,7 +326,7 @@ export default function UniversalSocialComposer({
 
   // State
   const [selectedPlatforms, setSelectedPlatforms] = useState(() => 
-    parsed?.selectedPlatforms || ['instagram', 'threads', 'facebook', 'x']
+    parsed?.selectedPlatforms || ['instagram', 'threads', 'facebook', 'x', 'linkedin']
   );
   const [postFormat, setPostFormat] = useState(() => parsed?.postFormat || 'post');
   const [aspectRatio, setAspectRatio] = useState(() => parsed?.aspectRatio || 'portrait_4_5');
@@ -604,6 +615,7 @@ export default function UniversalSocialComposer({
       variations.instagram = baseCopy + '\n\n#Nollywood #AfricanCinema #MuviDB #FilmCommunity';
       variations.tiktok = `🎬 Must Watch! ${baseCopy.slice(0, 300)}\n\n#filmtok #nollywood #muvidb`;
       variations.facebook = baseCopy;
+      variations.linkedin = `${baseCopy}\n\n#Nollywood #AfricanCinema #MuviDB`;
       variations.youtube = `${title ? title + '\n\n' : ''}${baseCopy}\n\nDiscover more on https://muvidb.com`;
 
       setPlatformCaptions(variations);
@@ -618,6 +630,7 @@ export default function UniversalSocialComposer({
       variations.instagram = universalCaption + '\n\n#Nollywood #AfricanCinema #MuviDB';
       variations.tiktok = `🔥 ${universalCaption.slice(0, 350)}\n\n#filmtok #nollywood #africanmovies`;
       variations.facebook = universalCaption;
+      variations.linkedin = `${universalCaption}\n\n#Nollywood #AfricanCinema #MuviDB`;
       variations.youtube = universalCaption;
 
       setPlatformCaptions(variations);
@@ -772,6 +785,9 @@ export default function UniversalSocialComposer({
         if (primary.threads) newPlatformCaptions.threads = primary.threads;
         if (primary.tiktok) newPlatformCaptions.tiktok = primary.tiktok;
         if (primary.facebook) newPlatformCaptions.facebook = primary.facebook;
+        if (primary.linkedin || primary.facebook || primary.instagram) {
+          newPlatformCaptions.linkedin = primary.linkedin || primary.facebook || primary.instagram;
+        }
         if (primary.instagram) newPlatformCaptions.instagram = primary.instagram;
         if (primary.threads) newPlatformCaptions.x = primary.threads.slice(0, 275);
         setPlatformCaptions(prev => ({ ...prev, ...newPlatformCaptions }));
