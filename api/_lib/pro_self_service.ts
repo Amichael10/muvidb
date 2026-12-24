@@ -21,8 +21,6 @@ export const SELF_SERVICE_PROFILE_FIELDS = [
   'youtube_handle',
   'show_in_talents',
   'awards',
-  'representation',
-  'casting_profile',
 ] as const;
 
 const SELF_ACTIONS = new Set([
@@ -112,7 +110,7 @@ async function resolveClaimedPerson(userId: string, requestedPersonId?: string |
 
   const { data: person, error } = await supabase
     .from('people')
-    .select('id,name,slug,handle,bio,photo_url,known_for_department,nationality,birthplace,date_of_birth,instagram_url,twitter_url,tiktok_url,facebook_url,youtube_channel_id,youtube_handle,show_in_talents,awards,representation,casting_profile,claimed_by')
+    .select('id,name,slug,bio,photo_url,known_for_department,nationality,birthplace,date_of_birth,instagram_url,twitter_url,tiktok_url,facebook_url,youtube_channel_id,youtube_handle,show_in_talents,awards,youtube_stats,claimed_by')
     .eq('id', personId)
     .single();
   if (error || !person) return null;
@@ -159,7 +157,7 @@ function normalizeProfilePatch(body: Record<string, any>): { patch: Record<strin
       patch[field] = Boolean(val);
     } else if (field === 'youtube_channel_id' || field === 'youtube_handle' || field === 'photo_url') {
       patch[field] = typeof val === 'string' ? (val.trim() || null) : null;
-    } else if (field === 'awards' || field === 'representation' || field === 'casting_profile') {
+    } else if (field === 'awards') {
       patch[field] = val ?? null;
     } else if (typeof val === 'string') {
       patch[field] = val.trim();
@@ -187,6 +185,7 @@ async function handleProfileSelfEdit(
   const hasAliases = Array.isArray(rawAliases);
 
   let patch: Record<string, any> = {};
+  let hasRepresentationUpdate = false;
   if (kindOverride === 'awards') {
     if (!Array.isArray(body?.awards)) return { status: 400, body: { error: 'awards array is required' } };
     patch = { awards: body.awards };
@@ -194,6 +193,18 @@ async function handleProfileSelfEdit(
     const normalized = normalizeProfilePatch(body);
     if (normalized.error) return { status: 400, body: { error: normalized.error } };
     patch = normalized.patch;
+
+    const rawFields = body?.fields && typeof body.fields === 'object' ? body.fields : body;
+    if (Object.prototype.hasOwnProperty.call(rawFields || {}, 'representation')) {
+      const currentYtStats = person.youtube_stats && typeof person.youtube_stats === 'object'
+        ? { ...(person.youtube_stats as Record<string, any>) }
+        : {};
+      patch.youtube_stats = {
+        ...currentYtStats,
+        representation: rawFields.representation ?? null,
+      };
+      hasRepresentationUpdate = true;
+    }
   }
 
   // Only include fields that genuinely changed so snapshot & audit remain exact.
@@ -242,10 +253,11 @@ async function handleProfileSelfEdit(
   }
 
   const changedKeys = [...Object.keys(changedPatch), ...(aliasesUpdated ? ['aliases'] : [])];
+  const displayChangedKeys = changedKeys.map((k) => (k === 'youtube_stats' && hasRepresentationUpdate ? 'representation' : k));
   const inferredKind = kindOverride
-    || (changedKeys.length === 1 && changedKeys[0] === 'awards'
+    || (displayChangedKeys.length === 1 && displayChangedKeys[0] === 'awards'
       ? 'awards'
-      : changedKeys.length === 1 && changedKeys[0] === 'representation'
+      : displayChangedKeys.length === 1 && displayChangedKeys[0] === 'representation'
         ? 'representation'
         : 'profile');
 
@@ -255,7 +267,7 @@ async function handleProfileSelfEdit(
 
   const summary = typeof body?.changeSummary === 'string' && body.changeSummary.trim()
     ? body.changeSummary.trim()
-    : `Updated ${changedKeys.join(', ')}`;
+    : `Updated ${displayChangedKeys.join(', ')}`;
 
   const { data: auditRow, error: auditErr } = await supabase
     .from('contributions')
@@ -474,19 +486,24 @@ async function handleSelfAddCredit(user: { id: string }, body: Record<string, an
   await recomputePersonFilmCount(person.id);
 
   const { autoPublishedAt, reviewDeadlineAt } = reviewWindowTimestamps();
+  const evidenceUrl = typeof body?.evidenceUrl === 'string' && body.evidenceUrl.trim()
+    ? body.evidenceUrl.trim()
+    : null;
   const { data: reqRow, error: reqErr } = await supabase
     .from('actor_credit_requests')
     .insert({
       person_id: person.id,
-      user_id: user.id,
+      submitted_by: user.id,
       request_type: createdFilmId ? 'add_new_film' : 'add_existing',
       film_id: film.id,
+      applied_film_id: film.id,
       credit_id: creditRow.id,
+      applied_credit_id: creditRow.id,
       proposed_film: proposedFilmPayload,
       role,
       character_name: characterName,
-      billing_order: billingOrder,
-      source_note: sourceNote,
+      evidence_url: evidenceUrl,
+      note: sourceNote,
       status: 'auto_published',
       review_mode: 'auto_24h',
       auto_published_at: autoPublishedAt,
@@ -498,6 +515,7 @@ async function handleSelfAddCredit(user: { id: string }, body: Record<string, an
         createdFilmId,
         filmTitle: film.title,
         filmYear: film.year || null,
+        billingOrder,
       },
     })
     .select('id')
@@ -579,14 +597,15 @@ async function handleSelfEditCredit(user: { id: string }, body: Record<string, a
     .from('actor_credit_requests')
     .insert({
       person_id: person.id,
-      user_id: user.id,
+      submitted_by: user.id,
       request_type: 'edit',
       film_id: oldCredit.film_id,
+      applied_film_id: oldCredit.film_id,
       credit_id: creditId,
+      applied_credit_id: creditId,
       role: nextRole,
       character_name: nextChar,
-      billing_order: nextBilling,
-      source_note: sourceNote,
+      note: sourceNote,
       status: 'auto_published',
       review_mode: 'auto_24h',
       auto_published_at: autoPublishedAt,
@@ -677,14 +696,14 @@ async function handleSelfRemoveCredit(user: { id: string }, body: Record<string,
     .from('actor_credit_requests')
     .insert({
       person_id: person.id,
-      user_id: user.id,
+      submitted_by: user.id,
       request_type: 'remove',
       film_id: oldCredit.film_id,
+      applied_film_id: oldCredit.film_id,
       credit_id: null,
       role: oldCredit.role,
       character_name: oldCredit.character_name,
-      billing_order: oldCredit.billing_order,
-      reason,
+      note: reason,
       status: 'auto_published',
       review_mode: 'auto_24h',
       auto_published_at: autoPublishedAt,
@@ -903,7 +922,7 @@ async function lookupRecipient(userId?: string | null, personId?: string | null)
   if (personId) {
     const { data: pRow } = await supabase
       .from('people')
-      .select('id,name,slug,handle')
+      .select('id,name,slug')
       .eq('id', personId)
       .maybeSingle();
     person = pRow;
@@ -951,7 +970,7 @@ async function handleReviewCreditRequest(
         status: 'approved',
         reviewed_by: admin.id,
         reviewed_at: nowIso,
-        admin_notes: note || null,
+        reviewer_note: note || null,
       })
       .eq('id', id);
     if (updErr) throw updErr;
@@ -1020,12 +1039,13 @@ async function handleReviewCreditRequest(
       status: 'reverted',
       reviewed_by: admin.id,
       reviewed_at: nowIso,
-      admin_notes: note,
+      reviewer_note: note,
+      rejection_reason: note,
     })
     .eq('id', id);
   if (revErr) throw revErr;
 
-  const { email, userName, person } = await lookupRecipient(reqRow.user_id, reqRow.person_id);
+  const { email, userName, person } = await lookupRecipient(reqRow.submitted_by || reqRow.user_id, reqRow.person_id);
   let emailResult: { ok: boolean; error?: string } = { ok: false, error: 'No recipient email' };
   if (email && person) {
     const filmLabel = snap.filmTitle || reqRow.proposed_film?.title || 'Credit update';
@@ -1039,7 +1059,7 @@ async function handleReviewCreditRequest(
       userName,
       personName: person.name,
       personSlug: person.slug,
-      personHandle: person.handle,
+      personHandle: null,
       changeSummary: actionLabel,
       reason: note!,
       dashboardUrl: dashUrl,
@@ -1123,11 +1143,13 @@ async function handleReviewContributionAudit(
     }
   }
 
+  const existingPayload = item.payload && typeof item.payload === 'object' ? item.payload : {};
   const { error: revErr } = await supabase
     .from('contributions')
     .update({
       status: 'reverted',
-      rejection_reason: note,
+      payload: { ...existingPayload, rejection_reason: note },
+      note: note || item.note || null,
       reviewed_by: admin.id,
       reviewed_at: nowIso,
     })
@@ -1143,7 +1165,7 @@ async function handleReviewContributionAudit(
       userName,
       personName: person.name,
       personSlug: person.slug,
-      personHandle: person.handle,
+      personHandle: null,
       changeSummary: summary,
       reason: note!,
       dashboardUrl: dashUrl,

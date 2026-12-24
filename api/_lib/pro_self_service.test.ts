@@ -8,13 +8,12 @@ const state = vi.hoisted(() => ({
     id: 'person-1',
     name: 'Nancy Peters',
     slug: 'nancy-peters',
-    handle: 'nancypeters',
     bio: 'Original bio',
     photo_url: 'https://cdn.muvidb.test/old.jpg',
     awards: [{ name: 'AMVCA', year: 2024, status: 'Nominee' }],
-    representation: null,
-    casting_profile: null,
+    youtube_stats: {},
   } as Record<string, any>,
+  peopleSelects: [] as string[],
   creditsById: new Map<string, any>(),
   creditRequestById: new Map<string, any>(),
   contributionById: new Map<string, any>(),
@@ -94,7 +93,12 @@ vi.mock('./supabase.js', () => {
     };
 
     const chain: any = {
-      select: vi.fn(() => chain),
+      select: vi.fn((cols?: string) => {
+        if (table === 'people' && typeof cols === 'string') {
+          state.peopleSelects.push(cols);
+        }
+        return chain;
+      }),
       eq: vi.fn((col: string, val: unknown) => {
         filters[col] = val;
         return chain;
@@ -163,6 +167,8 @@ describe('pro_self_service', () => {
     state.inserts.length = 0;
     state.deletes.length = 0;
     state.upserts.length = 0;
+    state.peopleSelects.length = 0;
+    state.person.youtube_stats = {};
     sendRevertedEmailMock.mockResolvedValue({ ok: true, emailId: 'mail-1' });
     sendTelegramMock.mockResolvedValue({ ok: true });
   });
@@ -285,7 +291,7 @@ describe('pro_self_service', () => {
     state.creditRequestById.set('req-1', {
       id: 'req-1',
       person_id: 'person-1',
-      user_id: 'pro-user-1',
+      submitted_by: 'pro-user-1',
       request_type: 'remove',
       status: 'auto_published',
       review_mode: 'auto_24h',
@@ -348,7 +354,8 @@ describe('pro_self_service', () => {
       table: 'actor_credit_requests',
       patch: expect.objectContaining({
         status: 'reverted',
-        admin_notes: 'Verified in official closing credits at 1:42:10.',
+        reviewer_note: 'Verified in official closing credits at 1:42:10.',
+        rejection_reason: 'Verified in official closing credits at 1:42:10.',
       }),
     });
     expect(sendRevertedEmailMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -399,5 +406,85 @@ describe('pro_self_service', () => {
     expect(sendRevertedEmailMock).toHaveBeenCalledWith(expect.objectContaining({
       reason: 'Stage name must match official guild billing.',
     }));
+  });
+
+  it('adds a credit for a claimed pro profile without selecting nonexistent people columns', async () => {
+    state.filmById.set('film-10', {
+      id: 'film-10',
+      title: 'Oga Bello Annual Ramadan Wassi',
+      slug: 'oga-bello-annual-ramadan-wassi',
+      year: 2025,
+      poster_url: null,
+    });
+
+    const res = makeRes();
+    await handleProSelfService(
+      {
+        body: {
+          mode: 'existing',
+          filmId: 'film-10',
+          role: 'actor',
+          characterName: 'Guest',
+        },
+      } as any,
+      res,
+      {
+        action: 'self-add-credit',
+        id: '',
+        note: null,
+        user: state.user,
+        admin: null,
+        dashboardUrl: 'https://muvidb.com/pro-dashboard',
+      },
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(state.peopleSelects.join(',')).not.toMatch(/\b(handle|representation|casting_profile)\b/);
+    expect(state.inserts).toContainEqual({
+      table: 'credits',
+      row: expect.objectContaining({
+        film_id: 'film-10',
+        person_id: 'person-1',
+        role: 'actor',
+        character_name: 'Guest',
+      }),
+    });
+  });
+
+  it('stores representation updates inside youtube_stats and logs kind=representation', async () => {
+    const res = makeRes();
+    const rep = { agency: 'Nollywood Talent Co', guilds: ['agn'] };
+    await handleProSelfService(
+      {
+        body: {
+          representation: rep,
+        },
+      } as any,
+      res,
+      {
+        action: 'update-own-profile',
+        id: '',
+        note: null,
+        user: state.user,
+        admin: null,
+        dashboardUrl: 'https://muvidb.com/pro-dashboard',
+      },
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(state.updates).toContainEqual({
+      table: 'people',
+      patch: { youtube_stats: { representation: rep } },
+    });
+    expect(state.inserts).toContainEqual({
+      table: 'contributions',
+      row: expect.objectContaining({
+        payload: expect.objectContaining({
+          kind: 'representation',
+          summary: 'Updated representation',
+        }),
+      }),
+    });
   });
 });
