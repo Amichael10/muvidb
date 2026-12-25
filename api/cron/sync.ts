@@ -284,6 +284,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'social_publish':        result = await runSocialPublisher({ lockedBy: 'cron-sync' }); break;
       case 'social_prune_assets':   result = await pruneSocialAssets(); break;
       case 'morning_briefing': {
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        if (todayUtc < '2027-01-03') {
+          result = { task: 'morning_briefing', skipped: true, reason: `Holiday outreach halt through 2027-01-02 (resumes 2027-01-03); today=${todayUtc}` };
+          break;
+        }
         const { sendMorningOutreachBriefing } = await import('../_lib/outreach/morning_outreach_briefing.js');
         let outreachRes: any = null;
         try {
@@ -296,6 +301,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         break;
       }
       case 'morning_outreach': {
+        const todayUtc = new Date().toISOString().slice(0, 10);
+        if (todayUtc < '2027-01-03') {
+          result = { task: 'morning_outreach', skipped: true, reason: `Holiday outreach halt through 2027-01-02 (resumes 2027-01-03); today=${todayUtc}` };
+          break;
+        }
         const { sendMorningOutreachBriefing } = await import('../_lib/outreach/morning_outreach_briefing.js');
         result = await sendMorningOutreachBriefing();
         break;
