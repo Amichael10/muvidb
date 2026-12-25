@@ -35,7 +35,7 @@ jobs:
           fi
 
           TODAY_UTC="$(date -u +%Y-%m-%d)"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$TASK" = "morning_outreach" ] && [ "$TODAY_UTC" = "2026-12-22" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$TASK" = "morning_outreach" ] && { [ "$TODAY_UTC" = "2026-12-22" ] || [ "$TODAY_UTC" = "2026-12-25" ]; }; then
             echo "Skipping scheduled morning_outreach for $TODAY_UTC as requested."
             exit 0
           fi
