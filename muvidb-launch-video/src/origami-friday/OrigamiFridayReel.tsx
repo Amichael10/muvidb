@@ -784,9 +784,10 @@ const HeroSeatedFinaleScene: React.FC = () => {
                 scale: interpolate(stampPop, [0, 1], [0.88, 1]),
               }}
             >
-              <span style={{ fontFamily: fontFamilies.title, fontSize: 54, letterSpacing: 2.5, color: ORIGAMI_PALETTE.creamPaper }}>
-                MUVIDB.COM
-              </span>
+              <Img
+                src={staticFile("brand/wordmark-light.svg")}
+                style={{ width: 280, height: "auto", objectFit: "contain" }}
+              />
             </div>
           </AbsoluteFill>
         </AbsoluteFill>
@@ -803,7 +804,9 @@ export const OrigamiFridayReel: React.FC<OrigamiFridayProps> = ({
   return (
     <AbsoluteFill style={{ backgroundColor: ORIGAMI_PALETTE.obsidianPaper }}>
       {!muted ? (
-        <Audio src={staticFile("assets/origami/origami-friday-mix.wav")} />
+        <Sequence from={84}>
+          <Audio src={staticFile("assets/origami/friday-david-vo.mp3")} />
+        </Sequence>
       ) : null}
 
       {/* Shot 1 (0.0s - 6.2s): Desk Friday calendar flip + 5:30 PM clock */}

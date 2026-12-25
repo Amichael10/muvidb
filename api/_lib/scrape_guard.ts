@@ -12,7 +12,7 @@ const HIT_THRESHOLD = Number(process.env.SCRAPE_ALERT_THRESHOLD || 50);
 const AUTO_BLOCK_THRESHOLD = Number(process.env.SCRAPE_AUTO_BLOCK_THRESHOLD || 75);
 const COOLDOWN_MS = Number(process.env.SCRAPE_ALERT_COOLDOWN_MS || 30 * 60 * 1000);
 
-const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|adsbot-google|google-read-aloud|storebot-google|mediapartners-google|apis-google|google-site-verification|feedfetcher-google|google-extended|google-cloudvertexbot|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
+const GOOD_BOT_RE = /googlebot|google-inspectiontool|googleother|adsbot-google|google-read-aloud|storebot-google|mediapartners-google|apis-google|google-site-verification|feedfetcher-google|google-extended|google-cloudvertexbot|oai-searchbot|chatgpt-user|gptbot|claudebot|claude-web|perplexitybot|bingbot|slurp|duckduckbot|baiduspider|yandex|applebot|facebookexternalhit|twitterbot|linkedinbot|semrushbot|ahrefsbot|dotbot|whatsapp|telegrambot/i;
 
 export function isTrustedSearchBot(ua: string): boolean {
   if (!ua) return false;
@@ -164,7 +164,7 @@ async function recordAndMaybeAlert(
           `IP: ${ip}`,
           `Hits: ${hits} in ~5 min (auto threshold ${AUTO_BLOCK_THRESHOLD})`,
           `Kind: ${kind}`,
-          `UA: ${ua.slice(0, 120) || '(empty)'}`,
+          `UA: ${ua.slice(0, 240) || '(empty)'}`,
           'Serving: /archive-sample.html & /llms-sample.json',
           '',
           `Undo: /allow ${ip}`,
@@ -194,7 +194,7 @@ async function recordAndMaybeAlert(
     `IP: ${ip}`,
     `Hits: ${hits} in ~5 min (threshold ${HIT_THRESHOLD}; auto-redirect at ${AUTO_BLOCK_THRESHOLD})`,
     `Kind: ${kind}`,
-    `UA: ${ua.slice(0, 120) || '(empty)'}`,
+    `UA: ${ua.slice(0, 240) || '(empty)'}`,
     'Samples:',
     ...samplePaths.slice(0, 8).map((p) => `• ${p}`),
     '',

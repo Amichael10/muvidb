@@ -2470,7 +2470,7 @@ export default function ProDashboard() {
                     </span>
                     <div>
                       <h4 className="text-sm font-black text-text-primary">{editingAwardIndex !== null ? 'Edit Award or Nomination' : 'Add Award or Industry Nomination'}</h4>
-                      <p className="text-[11px] text-text-muted">Changes go to admin review and notify on Telegram before publishing.</p>
+                      <p className="text-[11px] text-text-muted">Changes are saved directly to your profile.</p>
                     </div>
                   </div>
                   <button type="button" onClick={() => setInlineAwardOpen(false)} className="text-text-muted hover:text-text-primary">
@@ -2564,8 +2564,8 @@ export default function ProDashboard() {
               <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300">
                 <Icon icon="solar:hourglass-line-bold" width="20" className="shrink-0 text-amber-400" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-black">Award Update Pending Editorial Review</p>
-                  <p className="text-[11px] text-amber-300/80">Your recent award submission is queued for admin approval. Admin was notified on Telegram.</p>
+                  <p className="font-black">Award Update Saved</p>
+                  <p className="text-[11px] text-amber-300/80">Your recent award submission has been saved.</p>
                 </div>
               </div>
             )}
@@ -2648,8 +2648,8 @@ export default function ProDashboard() {
               <div className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300">
                 <Icon icon="solar:hourglass-line-bold" width="20" className="shrink-0 text-amber-400" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-black">Representation Updates In Review</p>
-                  <p className="text-[11px] text-amber-300/80">Your proposed contact & guild changes are in the moderation queue awaiting approval. Admin was notified on Telegram.</p>
+                  <p className="font-black">Representation Updates Saved</p>
+                  <p className="text-[11px] text-amber-300/80">Your recent contact & guild updates have been saved.</p>
                 </div>
               </div>
             )}

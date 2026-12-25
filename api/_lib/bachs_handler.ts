@@ -105,7 +105,7 @@ async function handleInitialize(req: VercelRequest, res: VercelResponse) {
 
     if (response.ok && data) {
       const checkoutUrl = data.checkout_url || data.url || data.session_url;
-      const sessionId = data.id || data.session_id;
+      const sessionId = data.checkout_id || data.id || data.session_id;
       if (!sessionId || !checkoutUrl) return res.status(502).json({ error: 'Invalid checkout response' });
       const { error: orderError } = await supabase.from('payment_orders').update({ provider_checkout_id: String(sessionId) }).eq('reference', reference);
       if (orderError) return res.status(503).json({ error: 'Unable to record checkout session' });

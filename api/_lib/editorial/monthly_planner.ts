@@ -6,20 +6,20 @@ const BASE_TIMES = ['09:00:00', '12:00:00', '15:00:00', '18:00:00', '20:30:00'];
 const RELEASE_TIMES = ['08:00:00', '11:00:00', '16:30:00', '21:00:00'];
 
 const ROTATION = [
-  // 0: Sunday (Audience Pulse morning & evening; Weekend Watchlist & Critics midday)
-  ['audience_pulse', 'new_and_upcoming', 'weekend_watchlist', 'critics_say', 'audience_pulse'],
-  // 1: Monday (Stage, Streaming Alert, Nollywood Debate)
-  ['audience_pulse', 'whats_on_stage', 'where_to_watch', 'film_conversation', 'audience_pulse'],
-  // 2: Tuesday (Critics, By The Numbers, One Film Two Takes)
-  ['audience_pulse', 'critics_say', 'by_the_numbers', 'one_film_two_takes', 'audience_pulse'],
-  // 3: Wednesday (New & Upcoming, Now Streaming, Debate)
-  ['audience_pulse', 'new_and_upcoming', 'where_to_watch', 'film_conversation', 'audience_pulse'],
-  // 4: Thursday (Critics, Now Streaming, Weekend Watchlist)
-  ['audience_pulse', 'critics_say', 'where_to_watch', 'weekend_watchlist', 'audience_pulse'],
-  // 5: Friday (Stage, Now Streaming, THE SINGLE WEEKLY SPOTLIGHT at 18:00)
-  ['audience_pulse', 'whats_on_stage', 'where_to_watch', 'you_know_the_face', 'audience_pulse'],
-  // 6: Saturday (New & Upcoming, By The Numbers, Nollywood Debate)
-  ['audience_pulse', 'new_and_upcoming', 'by_the_numbers', 'film_conversation', 'audience_pulse'],
+  // 0: Sunday (Audience Pulse morning & evening; New & Upcoming, Now Streaming, Critics midday)
+  ['audience_pulse', 'new_and_upcoming', 'where_to_watch', 'critics_say', 'audience_pulse'],
+  // 1: Monday (Stage, Now Streaming, New & Upcoming)
+  ['audience_pulse', 'whats_on_stage', 'where_to_watch', 'new_and_upcoming', 'audience_pulse'],
+  // 2: Tuesday (Critics, Now Streaming, One Film Two Takes)
+  ['audience_pulse', 'critics_say', 'where_to_watch', 'one_film_two_takes', 'audience_pulse'],
+  // 3: Wednesday (New & Upcoming, Now Streaming, Critics)
+  ['audience_pulse', 'new_and_upcoming', 'where_to_watch', 'critics_say', 'audience_pulse'],
+  // 4: Thursday (Critics, Now Streaming, New & Upcoming)
+  ['audience_pulse', 'critics_say', 'where_to_watch', 'new_and_upcoming', 'audience_pulse'],
+  // 5: Friday (Stage, Weekend Watchlist at 15:00 UTC = 4:00 PM WAT, THE SINGLE WEEKLY SPOTLIGHT at 18:00)
+  ['audience_pulse', 'whats_on_stage', 'weekend_watchlist', 'you_know_the_face', 'audience_pulse'],
+  // 6: Saturday (New & Upcoming, Now Streaming, Critics)
+  ['audience_pulse', 'new_and_upcoming', 'where_to_watch', 'critics_say', 'audience_pulse'],
 ] as const;
 
 export const SPOTLIGHT_SERIES_SLUGS = new Set(['actor_spotlight', 'you_know_the_face', 'behind_the_camera', 'filmography']);
@@ -179,8 +179,8 @@ export async function planRollingSocialCalendar(options: {
         const count = weeklySpotlightCount.get(wk) || 0;
         if (count >= 1) {
           // A spotlight is already scheduled/approved for this week.
-          // Substitute extra spotlight slots with Nollywood Debate / Conversation.
-          slug = 'film_conversation';
+          // Substitute extra spotlight slots with Now Streaming (Film Conversation is paused indefinitely).
+          slug = 'where_to_watch';
         } else {
           // Single spotlight slot: alternate between actor spotlight and behind the camera across alternating weeks
           const weekNum = Math.floor(new Date(`${scheduledDate}T12:00:00Z`).getTime() / (7 * 86_400_000));
@@ -189,7 +189,7 @@ export async function planRollingSocialCalendar(options: {
         }
       }
 
-      const seriesId = seriesIds.get(slug) || seriesIds.get('film_conversation');
+      const seriesId = seriesIds.get(slug) || seriesIds.get('where_to_watch');
       if (!seriesId) return;
       const plannerKey = `base:${scheduledDate}:${index + 1}`;
       if (lockedBaseKeys.has(plannerKey)) return;
