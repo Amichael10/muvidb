@@ -264,6 +264,42 @@ export default function ClaimProfile() {
     const targetName = submitted.people?.name || person?.name || 'my profile';
     const targetSlug = submitted.people?.slug || person?.slug || '';
     const profileUrl = targetSlug ? `https://muvidb.com/people/${targetSlug}` : 'https://muvidb.com';
+    const isApproved = submitted.status === 'approved';
+
+    if (isApproved) {
+      return (
+        <main className="min-h-screen bg-bg px-4 pt-32 pb-20">
+          <section className="mx-auto max-w-xl rounded-2xl border border-emerald-500/30 bg-surface p-8 text-center md:p-12">
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+              <Icon icon="solar:verified-check-bold" width="34" />
+            </div>
+            <p className="mb-3 text-[10px] font-black uppercase tracking-[.25em] text-emerald-400">Claim approved</p>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">Welcome to MuviDB Pro</h1>
+            <p className="mt-5 text-sm leading-7 text-text-muted">
+              Your claim for <span className="font-bold text-text-primary">{targetName}</span> is approved and verified. You can now manage your bio, photos, filmography, awards, and representation directly from your Pro Dashboard.
+            </p>
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to="/pro-dashboard"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-xs font-black text-white hover:brightness-110 transition active:scale-95"
+              >
+                <Icon icon="solar:widget-4-bold" width="17" />
+                <span>Open Pro Dashboard</span>
+              </Link>
+              {targetSlug && (
+                <Link
+                  to={`/people/${targetSlug}`}
+                  className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl border border-border bg-surface-2 px-6 py-3 text-xs font-black text-text-primary hover:border-brand/50 transition"
+                >
+                  View Public Profile
+                </Link>
+              )}
+            </div>
+          </section>
+        </main>
+      );
+    }
+
     const igMessage = `Hi @muvidb_, I just submitted a claim for ${targetName} (${profileUrl}).\n\nClaim reference: ${claimRef}\nVerification code: ${submitted.verification_code}`;
 
     const openInstagramDm = async () => {
