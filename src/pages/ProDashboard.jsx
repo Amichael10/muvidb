@@ -1283,7 +1283,7 @@ export default function ProDashboard() {
                         onClick={() => setEditingProfile(true)}
                         className="rounded-xl border border-border bg-surface-2 py-2 text-xs font-semibold text-text-primary transition hover:border-brand/40"
                       >
-                        Edit Bio
+                        Edit Profile
                       </button>
                       <button
                         onClick={() => openShareStudio('spotlight')}
