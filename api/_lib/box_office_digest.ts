@@ -230,35 +230,80 @@ function parseSpecialSentences(text: string, issue: string, date: string): Diges
 }
 
 export async function fetchAndExtractDigest(): Promise<DigestEntry[]> {
-  let xml = '';
-  try {
-    const res = await fetch('https://filmintelligencedigest.substack.com/feed', {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) throw new Error(`Feed HTTP ${res.status}`);
-    xml = await res.text();
-  } catch (err: any) {
-    console.warn('[box_office_digest] Feed fetch failed or timed out:', err?.message || err);
-    return [];
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    Accept: 'application/rss+xml, application/xml, application/json, text/xml;q=0.9, */*;q=0.8',
+  };
+
+  type RawIssue = { title: string; date: string; html: string };
+  const rawIssues: RawIssue[] = [];
+
+  // 1. Primary: Substack RSS feed (45s timeout, 2 attempts — feed is >1 MB)
+  let rssError = '';
+  for (let attempt = 1; attempt <= 2 && rawIssues.length === 0; attempt++) {
+    try {
+      const res = await fetch('https://filmintelligencedigest.substack.com/feed', {
+        headers,
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!res.ok) throw new Error(`Feed HTTP ${res.status}`);
+      const xml = await res.text();
+      const items = xml.split('<item>').slice(1);
+      for (const item of items) {
+        const titleMatch = item.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || item.match(/<title>(.*?)<\/title>/);
+        const issueTitle = titleMatch ? titleMatch[1].trim() : '';
+        const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
+        const sourceDate = dateMatch ? new Date(dateMatch[1]).toISOString().split('T')[0] : '';
+        const contentMatch = item.match(/<content:encoded><!\[CDATA\[([\s\S]*?)\]\]><\/content:encoded>/);
+        const content = contentMatch ? contentMatch[1] : '';
+        if (issueTitle && content) rawIssues.push({ title: issueTitle, date: sourceDate, html: content });
+      }
+      if (rawIssues.length === 0) rssError = 'RSS feed parsed 0 items';
+    } catch (err: any) {
+      rssError = err?.message || String(err);
+      console.warn(`[box_office_digest] RSS attempt ${attempt} failed:`, rssError);
+    }
   }
-  const items = xml.split('<item>').slice(1);
+
+  // 2. Fallback: Substack archive JSON API (much smaller payload than 1+ MB XML)
+  if (rawIssues.length === 0) {
+    try {
+      const archRes = await fetch('https://filmintelligencedigest.substack.com/api/v1/archive?sort=new&limit=6', {
+        headers,
+        signal: AbortSignal.timeout(25_000),
+      });
+      if (!archRes.ok) throw new Error(`Archive API HTTP ${archRes.status}`);
+      const posts: any[] = await archRes.json();
+      for (const post of Array.isArray(posts) ? posts : []) {
+        if (!post?.slug) continue;
+        const postRes = await fetch(`https://filmintelligencedigest.substack.com/api/v1/posts/${encodeURIComponent(post.slug)}`, {
+          headers,
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!postRes.ok) continue;
+        const detail: any = await postRes.json();
+        const html = String(detail?.body_html || '');
+        const date = detail?.post_date ? new Date(detail.post_date).toISOString().split('T')[0] : '';
+        if (detail?.title && html) rawIssues.push({ title: String(detail.title).trim(), date, html });
+      }
+    } catch (apiErr: any) {
+      const apiMsg = apiErr?.message || String(apiErr);
+      throw new Error(`Box office digest unreachable (RSS: ${rssError || 'empty'}; API: ${apiMsg})`);
+    }
+  }
+
+  if (rawIssues.length === 0) {
+    throw new Error(`Box office digest returned 0 issues (RSS: ${rssError || 'empty'})`);
+  }
 
   const extractedData: DigestEntry[] = [];
 
-  for (const item of items) {
-    const titleMatch = item.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || item.match(/<title>(.*?)<\/title>/);
-    const issueTitle = titleMatch ? titleMatch[1].trim() : '';
-    const dateMatch = item.match(/<pubDate>(.*?)<\/pubDate>/);
-    const sourceDate = dateMatch ? new Date(dateMatch[1]).toISOString().split('T')[0] : '';
-    const contentMatch = item.match(/<content:encoded><!\[CDATA\[([\s\S]*?)\]\]><\/content:encoded>/);
-    const content = contentMatch ? contentMatch[1] : '';
-
+  for (const { title: issueTitle, date: sourceDate, html: content } of rawIssues) {
     const text = content
       .replace(/<\/(p|div|figure|h1|h2|h3|h4|li|tr)>/gi, '\n')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<[^>]+>/g, '')
-      .replace(/&#8358;/g, '₦')
+      .replace(/&#8358;|&#x20a6;/gi, '₦')
       .replace(/&#8217;/g, "'")
       .replace(/&#8216;/g, "'")
       .replace(/&#8212;/g, '—')

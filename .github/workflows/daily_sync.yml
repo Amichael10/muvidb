@@ -405,8 +405,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
-      - name: Sync Theatre Plays & Live Stages (Daily)
-        if: github.event.schedule == '17 5 * * *' || (github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'theatre'))
+      - name: Sync Theatre Plays & Live Stages (Daily — also scheduled in cinema_sync.yml)
+        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.task == 'all' || github.event.inputs.task == 'theatre')
         run: |
           echo "Scraping live stages (Terra Kulture, BAP Productions, MUSON) & auditing play statuses..."
           npx tsx scripts/sync_all_theatres_and_scrape.ts
