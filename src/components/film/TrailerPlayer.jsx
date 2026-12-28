@@ -1,7 +1,59 @@
 import { useState } from 'react'
 
+function isDirectVideoUrl(url) {
+  if (!url || typeof url !== 'string') return false
+  return /\.(mp4|webm|mov)(\?|$)/i.test(url.trim())
+}
+
 const TrailerPlayer = ({ film }) => {
   const [isPlaying, setIsPlaying] = useState(false)
+
+  // ── Direct MP4 / WebM / MOV trailer (e.g. uploaded via Social Studio → R2) ──
+  const directUrl =
+    (film.trailer_source === 'direct' || (film.trailer_source === 'external' && isDirectVideoUrl(film.trailer_external_url)))
+      ? film.trailer_external_url
+      : null
+
+  if (directUrl) {
+    const posterImg = film.backdrop_url || film.poster_url || null
+    return (
+      <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black">
+        {!isPlaying && posterImg ? (
+          <div
+            className="relative w-full h-full cursor-pointer group"
+            onClick={() => setIsPlaying(true)}
+          >
+            <img
+              src={posterImg}
+              alt={`${film.title} trailer`}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all duration-300" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="w-20 h-20 rounded-full bg-gold/90 group-hover:bg-gold group-hover:scale-110 transition-all duration-300 flex items-center justify-center shadow-2xl shadow-gold/40">
+                <svg className="w-8 h-8 text-dark ml-1" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              </div>
+            </div>
+            <div className="absolute top-4 left-4 bg-black/70 text-white text-xs px-3 py-1 rounded-xl">
+              Trailer
+            </div>
+          </div>
+        ) : (
+          <video
+            className="w-full h-full object-contain bg-black"
+            src={directUrl}
+            poster={posterImg || undefined}
+            controls
+            playsInline
+            autoPlay={isPlaying}
+            preload={isPlaying ? 'auto' : 'metadata'}
+          />
+        )}
+      </div>
+    )
+  }
 
   // ── YouTube trailer ──
   if (film.trailer_source === 'youtube' && film.trailer_youtube_id) {

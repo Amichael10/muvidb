@@ -18,7 +18,7 @@ import { getThreadsPublishingCredentials, getPlatformPublishingCredentials, isTh
 import { assertContentTransition, nextRetryAvailableAt } from './social-studio/domain/transitions.js';
 import type { SocialContentStatus } from './social-studio/domain/statuses.js';
 import { parseGenerateDraftRequest, createPublishJobIdempotencyKey } from './social-studio/domain/validation.js';
-import { deleteFromR2 } from './r2.js';
+import { deleteFromR2, uploadToR2 } from './r2.js';
 export { parseGenerateDraftRequest };
 import { areSocialReelsPaused, type SocialContentType } from './social-studio/domain/content-types.js';
 import { defaultPlatformsFor, preferredAssetFormat, type SocialPlatform } from './social-studio/domain/platform-types.js';
@@ -626,6 +626,92 @@ export async function retryFailedVariants(
   };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_TRAILER_MIRROR_BYTES = 80 * 1024 * 1024; // 80 MB safe serverless buffer cap
+
+async function maybeAttachSocialVideoAsFilmTrailer(input: {
+  filmId: string;
+  videoUrl: string;
+  mimeType?: string;
+  bucket: string;
+}): Promise<{ status: 'attached' | 'already_exists' | 'skipped' | 'failed'; url?: string; error?: string }> {
+  if (!UUID_RE.test(input.filmId) || !/^https:\/\//i.test(input.videoUrl)) {
+    return { status: 'skipped' };
+  }
+
+  try {
+    const { data: film, error: filmErr } = await supabase
+      .from('films')
+      .select('id, trailer_source, trailer_youtube_id, trailer_external_url')
+      .eq('id', input.filmId)
+      .maybeSingle();
+
+    if (filmErr || !film) return { status: 'skipped' };
+    if (film.trailer_youtube_id || film.trailer_external_url) {
+      return { status: 'already_exists' };
+    }
+
+    const headCheck = await fetch(input.videoUrl, { method: 'HEAD', signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    const contentLength = Number(headCheck?.headers?.get('content-length') || 0);
+    if (contentLength > MAX_TRAILER_MIRROR_BYTES) {
+      return { status: 'skipped', error: 'Video exceeds 80 MB auto-mirror limit' };
+    }
+
+    const resp = await fetch(input.videoUrl, { signal: AbortSignal.timeout(30_000) });
+    if (!resp.ok) return { status: 'failed', error: `Could not download video (HTTP ${resp.status})` };
+    const buf = Buffer.from(await resp.arrayBuffer());
+    if (!buf.length || buf.length > MAX_TRAILER_MIRROR_BYTES) {
+      return { status: 'skipped', error: 'Video empty or exceeds 80 MB limit' };
+    }
+
+    const lower = input.videoUrl.toLowerCase();
+    const isWebM = input.mimeType === 'video/webm' || /\.webm(\?|$)/.test(lower);
+    const isMov = input.mimeType === 'video/quicktime' || /\.mov(\?|$)/.test(lower);
+    const ext = isWebM ? 'webm' : (isMov ? 'mov' : 'mp4');
+    const contentType = isWebM ? 'video/webm' : (isMov ? 'video/quicktime' : 'video/mp4');
+    const trailerKey = `media/trailers/${input.filmId}-${crypto.randomUUID()}.${ext}`;
+
+    // Prefer Cloudflare R2 ($0 egress). Never register this key in social_assets or
+    // platform_options.r2_key so cleanupContentItemAssets will never delete the film's trailer.
+    let permanentUrl = '';
+    try {
+      const r2 = await uploadToR2(trailerKey, buf, contentType);
+      permanentUrl = r2.url;
+    } catch (r2Err) {
+      console.warn('[Social Studio] R2 trailer mirror unavailable, falling back to Supabase permanent path:', (r2Err as Error)?.message);
+      const supaPath = `trailers/${input.filmId}-${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from(input.bucket)
+        .upload(supaPath, buf, { contentType, upsert: false, cacheControl: '31536000' });
+      if (upErr) return { status: 'failed', error: upErr.message };
+      const { data: pub } = supabase.storage.from(input.bucket).getPublicUrl(supaPath);
+      permanentUrl = pub?.publicUrl || '';
+    }
+
+    if (!permanentUrl) return { status: 'failed', error: 'No permanent trailer URL returned' };
+
+    const { data: updated, error: updErr } = await supabase
+      .from('films')
+      .update({
+        trailer_source: 'external',
+        trailer_external_url: permanentUrl,
+      })
+      .eq('id', input.filmId)
+      .is('trailer_youtube_id', null)
+      .is('trailer_external_url', null)
+      .select('id')
+      .maybeSingle();
+
+    if (updErr) return { status: 'failed', error: updErr.message };
+    if (!updated) return { status: 'already_exists' };
+
+    return { status: 'attached', url: permanentUrl };
+  } catch (err) {
+    console.warn('[Social Studio] Failed to attach social video as trailer:', (err as Error)?.message);
+    return { status: 'failed', error: (err as Error)?.message };
+  }
+}
+
 export async function createUniversalSocialPost(input: {
   contentItemId?: string;
   title?: string;
@@ -635,6 +721,7 @@ export async function createUniversalSocialPost(input: {
   platformCaptions?: Record<string, string>;
   coverUrl?: string | null;
   videoCoverUrl?: string | null;
+  addVideoAsTrailer?: boolean;
   mediaAssets?: Array<{
     id?: string;
     publicUrl: string;
@@ -655,7 +742,7 @@ export async function createUniversalSocialPost(input: {
   if (!isSocialStudioEnabled()) throw httpError(409, 'Social Studio is disabled');
 
   const platforms = [...new Set(input.platforms || [])].filter((p): p is SocialPlatform =>
-    ['instagram', 'facebook', 'threads', 'tiktok', 'x', 'youtube'].includes(p as any)
+    ['instagram', 'facebook', 'threads', 'tiktok', 'x', 'linkedin', 'youtube'].includes(p as any)
   );
   if (!platforms.length) throw httpError(400, 'Choose at least one social platform');
 
@@ -712,16 +799,20 @@ export async function createUniversalSocialPost(input: {
 
     await supabase.from('social_assets').delete().eq('content_item_id', contentItemId);
   } else {
-    const sourceId = crypto.randomUUID();
+    const validSourceId = input.sourceEntityId && UUID_RE.test(input.sourceEntityId)
+      ? input.sourceEntityId
+      : crypto.randomUUID();
     const { data: contentItem, error: itemError } = await supabase.from('social_content_items').insert({
       content_type: 'general_post',
       title,
-      source_entity_type: 'universal_post',
-      source_entity_id: sourceId,
+      source_entity_type: input.sourceEntityId && UUID_RE.test(input.sourceEntityId) && input.sourceType
+        ? input.sourceType
+        : 'universal_post',
+      source_entity_id: validSourceId,
       source_snapshot: snapshot,
       status: 'draft',
       generation_method: 'universal_composer',
-      created_by: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(actor?.id || '')) ? actor.id : null,
+      created_by: UUID_RE.test(String(actor?.id || '')) ? actor.id : null,
     }).select('id').single();
     if (itemError) throw itemError;
     contentItemId = contentItem.id;
@@ -806,8 +897,30 @@ export async function createUniversalSocialPost(input: {
   const { error: variantsError } = await supabase.from('social_platform_variants').insert(variants);
   if (variantsError) throw variantsError;
 
+  // Mirror & attach video permanently as film trailer BEFORE publishing triggers
+  // cleanupContentItemAssets (which deletes the temporary social staging asset).
+  let trailerResult: { status: 'attached' | 'already_exists' | 'skipped' | 'failed'; url?: string; error?: string } | null = null;
+  const linkedFilmId =
+    (input.sourceEntityId && UUID_RE.test(input.sourceEntityId) ? input.sourceEntityId : null) ||
+    (typeof incomingSnap.filmId === 'string' && UUID_RE.test(incomingSnap.filmId) ? incomingSnap.filmId : null);
+  const firstVideoMedia = (input.mediaAssets || []).find(
+    m => m?.publicUrl && (m.mimeType?.startsWith('video/') || /\.(mp4|webm|mov)(\?|$)/i.test(m.publicUrl))
+  );
+  if (input.addVideoAsTrailer && linkedFilmId && firstVideoMedia?.publicUrl) {
+    trailerResult = await maybeAttachSocialVideoAsFilmTrailer({
+      filmId: linkedFilmId,
+      videoUrl: firstVideoMedia.publicUrl,
+      mimeType: firstVideoMedia.mimeType,
+      bucket,
+    });
+  }
+
   if (input.status === 'publish_now') {
-    return await publishContentItemNow({ contentItemId }, actor);
+    const pubRes = await publishContentItemNow({ contentItemId }, actor);
+    return {
+      ...pubRes,
+      ...(trailerResult ? { trailerStatus: trailerResult.status, trailerUrl: trailerResult.url } : {}),
+    };
   }
 
   if (input.status === 'scheduled' && input.scheduledFor) {
@@ -817,7 +930,13 @@ export async function createUniversalSocialPost(input: {
   await insertSocialEvent({
     contentItemId,
     eventType: input.contentItemId ? 'universal_post_updated' : 'universal_post_created',
-    eventData: { actor_id: actor.id, platforms, format, scheduled_for: input.scheduledFor || null },
+    eventData: {
+      actor_id: actor.id,
+      platforms,
+      format,
+      scheduled_for: input.scheduledFor || null,
+      ...(trailerResult ? { trailer_status: trailerResult.status } : {}),
+    },
   });
 
   return {
@@ -826,6 +945,7 @@ export async function createUniversalSocialPost(input: {
     status: input.status === 'scheduled' && input.scheduledFor ? 'scheduled' : 'draft',
     platforms,
     assetCount: insertedAssets.length,
+    ...(trailerResult ? { trailerStatus: trailerResult.status, trailerUrl: trailerResult.url } : {}),
   };
 }
 

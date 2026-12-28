@@ -392,6 +392,7 @@ export default function UniversalSocialComposer({
   const [selectedMovieForCaption, setSelectedMovieForCaption] = useState(null);
   const [isGeneratingEnsembleCaption, setIsGeneratingEnsembleCaption] = useState(false);
   const [ensembleInfo, setEnsembleInfo] = useState(null);
+  const [addVideoAsTrailer, setAddVideoAsTrailer] = useState(true);
 
   // Reactive sync if initialData changes while mounted
   useEffect(() => {
@@ -653,6 +654,7 @@ export default function UniversalSocialComposer({
         .from('films')
         .select(`
           id, title, year, synopsis, genres, youtube_watch_url, distributor,
+          trailer_source, trailer_youtube_id, trailer_external_url,
           credits (
             role,
             character_name,
@@ -871,6 +873,14 @@ export default function UniversalSocialComposer({
         return asset;
       });
 
+      const hasExistingTrailer = Boolean(
+        selectedMovieForCaption?.trailer_youtube_id ||
+        selectedMovieForCaption?.trailer_external_url
+      );
+      const hasVideoAttached =
+        postFormat === 'video' ||
+        formattedMediaAssets.some(m => m.mimeType?.startsWith('video/') || /\.(mp4|webm|mov)(\?|$)/i.test(m.publicUrl || ''));
+
       const payload = {
         contentItemId: parsed?.id || undefined,
         title: title || universalCaption.slice(0, 40) || 'Social Post',
@@ -885,6 +895,7 @@ export default function UniversalSocialComposer({
         status: finalStatus,
         sourceEntityId: selectedMovieForCaption?.id || undefined,
         sourceType: selectedMovieForCaption ? 'film' : undefined,
+        addVideoAsTrailer: Boolean(addVideoAsTrailer && hasVideoAttached && selectedMovieForCaption && !hasExistingTrailer),
         sourceSnapshot: selectedMovieForCaption ? {
           filmId: selectedMovieForCaption.id,
           title: selectedMovieForCaption.title,
@@ -902,12 +913,19 @@ export default function UniversalSocialComposer({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
+      const trailerSuffix =
+        data.trailerStatus === 'attached'
+          ? ' · Added as film trailer!'
+          : data.trailerStatus === 'already_exists'
+            ? ' · Existing trailer kept.'
+            : '';
+
       toast.success(
-        actionType === 'publish_now'
+        (actionType === 'publish_now'
           ? (data.processed ? `🚀 Post published to ${data.processed} channel(s)!` : '🚀 Publish triggered!')
           : actionType === 'schedule'
             ? '📅 Post scheduled successfully!'
-            : (isEditing ? '💾 Changes saved!' : '💾 Draft saved!'),
+            : (isEditing ? '💾 Changes saved!' : '💾 Draft saved!')) + trailerSuffix,
         { id: toastId }
       );
 
@@ -1349,48 +1367,70 @@ export default function UniversalSocialComposer({
               />
 
               {selectedMovieForCaption && (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-white">
-                      {selectedMovieForCaption.title} {selectedMovieForCaption.year ? `(${selectedMovieForCaption.year})` : ''}
-                    </span>
-                    {ensembleInfo && (
-                      <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-400">
-                        👥 {ensembleInfo.totalCredits} credits ({ensembleInfo.withInstagramCount} @handles)
+                <div className="space-y-2.5 pt-2 border-t border-white/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-bold text-white">
+                        {selectedMovieForCaption.title} {selectedMovieForCaption.year ? `(${selectedMovieForCaption.year})` : ''}
                       </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleInsertCastMentions}
-                      className="px-3 py-1.5 text-xs font-bold rounded-lg bg-surface-3 hover:bg-surface-4 text-white border border-white/15 flex items-center gap-1.5 transition-all"
-                      title="Quote cast as Name @handle when available, or Name only"
-                    >
-                      <Icon icon="solar:at-bold" width="14" className="text-primary" />
-                      <span>Quote Cast @Handles</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleGenerateEnsembleCaption}
-                      disabled={isGeneratingEnsembleCaption}
-                      className="px-3.5 py-1.5 text-xs font-black rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
-                    >
-                      {isGeneratingEnsembleCaption ? (
-                        <>
-                          <Icon icon="solar:spinner-line-duotone" className="animate-spin" width="14" />
-                          <span>Generating Caption with Cast @Tags…</span>
-                        </>
-                      ) : (
-                        <>
-                          <Icon icon="solar:magic-stick-3-bold" width="14" />
-                          <span>✨ Generate Caption with Ensemble @Handles</span>
-                        </>
+                      {ensembleInfo && (
+                        <span className="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-400">
+                          👥 {ensembleInfo.totalCredits} credits ({ensembleInfo.withInstagramCount} @handles)
+                        </span>
                       )}
-                    </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleInsertCastMentions}
+                        className="px-3 py-1.5 text-xs font-bold rounded-lg bg-surface-3 hover:bg-surface-4 text-white border border-white/15 flex items-center gap-1.5 transition-all"
+                        title="Quote cast as Name @handle when available, or Name only"
+                      >
+                        <Icon icon="solar:at-bold" width="14" className="text-primary" />
+                        <span>Quote Cast @Handles</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleGenerateEnsembleCaption}
+                        disabled={isGeneratingEnsembleCaption}
+                        className="px-3.5 py-1.5 text-xs font-black rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-sm flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                      >
+                        {isGeneratingEnsembleCaption ? (
+                          <>
+                            <Icon icon="solar:spinner-line-duotone" className="animate-spin" width="14" />
+                            <span>Generating Caption with Cast @Tags…</span>
+                          </>
+                        ) : (
+                          <>
+                            <Icon icon="solar:magic-stick-3-bold" width="14" />
+                            <span>✨ Generate Caption with Ensemble @Handles</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
+
+                  {(postFormat === 'video' || mediaAssets.some(m => m.mimeType?.startsWith('video/') || /\.(mp4|webm|mov)(\?|$)/i.test(m.publicUrl || ''))) && (
+                    selectedMovieForCaption.trailer_youtube_id || selectedMovieForCaption.trailer_external_url ? (
+                      <div className="flex items-center gap-2 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-[11px] font-medium text-text-muted">
+                        <Icon icon="solar:check-circle-bold" width="14" className="text-emerald-400 shrink-0" />
+                        <span>Film already has a trailer — won&apos;t overwrite it.</span>
+                      </div>
+                    ) : (
+                      <label className="flex items-center gap-2.5 rounded-lg bg-primary/10 border border-primary/30 px-3 py-2 text-xs text-white cursor-pointer hover:bg-primary/15 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={addVideoAsTrailer}
+                          onChange={e => setAddVideoAsTrailer(e.target.checked)}
+                          className="h-4 w-4 rounded border-white/30 bg-surface-2 accent-primary cursor-pointer"
+                        />
+                        <span className="font-bold">Add this video as the film&apos;s trailer</span>
+                        <span className="text-[11px] text-text-muted">(saved permanently · only if none exists)</span>
+                      </label>
+                    )
+                  )}
                 </div>
               )}
             </div>
