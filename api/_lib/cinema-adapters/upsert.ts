@@ -631,12 +631,33 @@ export async function sweepStaleCinemas(
   // 3. Keep only films that are still "live" in cinemas:
   //    - future available showtime, OR
   //    - scrape last_seen within the grace window (leaving soon).
-  const { data: fresh } = await supabase
-    .from('showtimes')
-    .select('film_id')
-    .in('film_id', flaggedIds)
-    .or(`and(show_date.gte.${today},is_available.eq.true),last_seen_at.gte.${graceCutoff}`);
-  const keepIds = new Set((fresh ?? []).map(s => s.film_id));
+  // Check each flagged film individually with a 1-row head query instead of a
+  // single bulk SELECT, which PostgREST silently caps at 1,000 rows (~7,400+
+  // fresh rows exist during peak weeks, which caused live films like
+  // Baba Segi's Wives / The Four / Five Figurines to get falsely cleared).
+  const keepIds = new Set<string>();
+  const concurrency = 10;
+  for (let i = 0; i < flaggedIds.length; i += concurrency) {
+    const batch = flaggedIds.slice(i, i + concurrency);
+    const checks = await Promise.all(
+      batch.map(async (id) => {
+        const { count, error } = await supabase
+          .from('showtimes')
+          .select('id', { count: 'exact', head: true })
+          .eq('film_id', id)
+          .or(`and(show_date.gte.${today},is_available.eq.true),last_seen_at.gte.${graceCutoff}`);
+        if (error) {
+          // On transient error, fail safe: keep the film flagged rather than falsely hiding it.
+          console.warn(`[sweepStaleCinemas] Check failed for film ${id}, keeping flagged:`, error.message);
+          return { id, keep: true };
+        }
+        return { id, keep: (count ?? 0) > 0 };
+      })
+    );
+    for (const c of checks) {
+      if (c.keep) keepIds.add(c.id);
+    }
+  }
 
   const dropIds = flaggedIds.filter(id => !keepIds.has(id));
 
