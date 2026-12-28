@@ -5,6 +5,7 @@ import { detectPlatform, platformFor, resolveSocialUrl, GENERIC_LINK, SOCIAL_PLA
 import { fetchPortfolioByHandle, savePortfolio, sanitizeHandle, formatVideoEmbed, isDirectVideoUrl } from '../../lib/portfolioClient';
 import { uploadMediaFileToCloudflare } from '../../lib/cloudflareMediaUpload';
 import MediaUploadField from '../ui/MediaUploadField';
+import BioLinkImportModal from '../shared/BioLinkImportModal';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { supabase } from '../../lib/supabase';
 import { authHeaders } from '../../lib/apiAuth';
@@ -228,6 +229,52 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
 
   const [availableFilms, setAvailableFilms] = useState([]);
   const [newLink, setNewLink] = useState({ title: '', url: '' });
+  const [showBioImport, setShowBioImport] = useState(false);
+
+  const handleApplyBioImport = (imported) => {
+    setPortfolio((prev) => {
+      const existingLinks = Array.isArray(prev.custom_links) ? prev.custom_links : [];
+      const seen = new Set(existingLinks.map((l) => String(l.url || '').trim().toLowerCase().replace(/\/+$/, '')));
+      const additions = [];
+      for (const s of imported.socials || []) {
+        const key = String(s.url || '').trim().toLowerCase().replace(/\/+$/, '');
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        additions.push({
+          id: `${Date.now()}_${additions.length}_s`,
+          title: s.label || 'Social',
+          url: s.url,
+          platform: s.platform || detectPlatform(s.url)?.key || null,
+        });
+      }
+      for (const l of imported.links || []) {
+        const key = String(l.url || '').trim().toLowerCase().replace(/\/+$/, '');
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        additions.push({
+          id: `${Date.now()}_${additions.length}_l`,
+          title: l.title || 'Link',
+          url: l.url,
+          platform: l.platform || detectPlatform(l.url)?.key || null,
+        });
+      }
+
+      return {
+        ...prev,
+        bio_statement: imported.profile?.bio
+          ? String(imported.profile.bio).slice(0, 160)
+          : prev.bio_statement,
+        tagline: !prev.tagline && imported.profile?.bio
+          ? String(imported.profile.bio).split('.')[0].slice(0, 50)
+          : prev.tagline,
+        avatar_override: imported.profile?.avatarUrl || prev.avatar_override,
+        featured_reel_url: imported.reel?.url || prev.featured_reel_url,
+        inquiry_email: imported.contact?.email || prev.inquiry_email,
+        inquiry_phone: imported.contact?.phone || prev.inquiry_phone,
+        custom_links: [...existingLinks, ...additions],
+      };
+    });
+  };
 
   // Photo gallery picker state
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
@@ -702,6 +749,14 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
             >
               {/* Linktree-Style Tab Navigation */}
               <div className={`pb-2 border-b border-hairline flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0 ${isInline ? 'px-1' : 'px-6 pt-4'}`}>
+              <button
+                type="button"
+                onClick={() => setShowBioImport(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border border-brand/35 bg-brand/10 text-brand hover:bg-brand/15 transition cursor-pointer shrink-0 mr-1"
+              >
+                <Icon icon="solar:import-bold" width="14" />
+                <span>Import Linktree</span>
+              </button>
               {[
                 { id: 'header', label: 'Header & Bio', icon: 'solar:user-bold' },
                 { id: 'showcase', label: 'Showcase & Metrics', icon: 'solar:clapperboard-play-bold' },
@@ -1800,23 +1855,48 @@ export default function PortfolioEditorModal({ isOpen = true, onClose, person, o
       </div>
   );
 
+  const bioImportModalEl = (
+    <BioLinkImportModal
+      isOpen={showBioImport}
+      onClose={() => setShowBioImport(false)}
+      onApply={handleApplyBioImport}
+      mode="pro"
+      existing={{
+        bio: portfolio.bio_statement,
+        avatar: portfolio.avatar_override,
+        featured_reel_url: portfolio.featured_reel_url,
+        email: portfolio.inquiry_email,
+        phone: portfolio.inquiry_phone,
+        urls: (portfolio.custom_links || []).map((l) => l.url).filter(Boolean),
+      }}
+    />
+  );
+
   if (isInline) {
-    return studioCard;
+    return (
+      <>
+        {studioCard}
+        {bioImportModalEl}
+      </>
+    );
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      data-lenis-prevent="true"
-      style={{ overscrollBehavior: 'contain' }}
-      onWheel={handleWheelCapture}
-      className="fixed inset-0 z-[99999] flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in overscroll-contain"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && onClose) onClose();
-      }}
-    >
-      {studioCard}
-    </div>
+    <>
+      <div
+        role="dialog"
+        aria-modal="true"
+        data-lenis-prevent="true"
+        style={{ overscrollBehavior: 'contain' }}
+        onWheel={handleWheelCapture}
+        className="fixed inset-0 z-[99999] flex items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md animate-fade-in overscroll-contain"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && onClose) onClose();
+        }}
+      >
+        {studioCard}
+      </div>
+      {bioImportModalEl}
+    </>
   );
 }

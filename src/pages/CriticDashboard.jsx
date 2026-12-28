@@ -13,6 +13,7 @@ import {
   inferRatingScale,
 } from '../lib/critics';
 import MediaUploadField from '../components/ui/MediaUploadField';
+import BioLinkImportModal from '../components/shared/BioLinkImportModal';
 
 const BEAT_OPTIONS = [
   'Nollywood Cinema',
@@ -94,6 +95,7 @@ export default function CriticDashboard() {
   const [publishing, setPublishing] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [showBioImport, setShowBioImport] = useState(false);
 
   // Profile / Shop / Links editor state
   const [savingProfile, setSavingProfile] = useState(false);
@@ -414,6 +416,52 @@ export default function CriticDashboard() {
       ...prev,
       custom_links: prev.custom_links.filter((_, i) => i !== idx),
     }));
+  };
+
+  const handleApplyBioImport = (imported) => {
+    setForm((prev) => {
+      const next = { ...prev };
+      if (imported.profile?.bio) {
+        next.bio = imported.profile.bio;
+        if (!next.tagline) next.tagline = String(imported.profile.bio).split('.')[0].slice(0, 90);
+      }
+      if (imported.profile?.avatarUrl) next.avatar_url = imported.profile.avatarUrl;
+      if (imported.contact?.email) next.booking_email = imported.contact.email;
+      if (imported.contact?.whatsapp) next.booking_whatsapp = imported.contact.whatsapp;
+
+      const existingUrls = new Set(
+        (prev.custom_links || []).map((l) => String(l.url || '').trim().toLowerCase().replace(/\/+$/, ''))
+      );
+      const extraLinks = [];
+
+      for (const s of imported.socials || []) {
+        if (s.platform === 'instagram' && !next.instagram_url) {
+          next.instagram_url = s.url;
+        } else if (s.platform === 'x' && !next.twitter_url) {
+          next.twitter_url = s.url;
+        } else if (s.platform === 'youtube' && !next.youtube_url) {
+          next.youtube_url = s.url;
+        } else if (s.platform === 'tiktok' && !next.tiktok_url) {
+          next.tiktok_url = s.url;
+        } else {
+          const key = String(s.url || '').trim().toLowerCase().replace(/\/+$/, '');
+          if (key && !existingUrls.has(key)) {
+            existingUrls.add(key);
+            extraLinks.push({ id: `${Date.now()}_${extraLinks.length}_s`, title: s.label || 'Social', url: s.url });
+          }
+        }
+      }
+
+      for (const l of imported.links || []) {
+        const key = String(l.url || '').trim().toLowerCase().replace(/\/+$/, '');
+        if (!key || existingUrls.has(key)) continue;
+        existingUrls.add(key);
+        extraLinks.push({ id: `${Date.now()}_${extraLinks.length}_l`, title: l.title || 'Link', url: l.url });
+      }
+
+      next.custom_links = [...(prev.custom_links || []), ...extraLinks];
+      return next;
+    });
   };
 
   const avgRating = useMemo(() => {
@@ -1362,15 +1410,25 @@ export default function CriticDashboard() {
                       Pick your custom handle and editorial skin — opens as a standalone mobile press page.
                     </p>
                   </div>
-                  {isCreatorLinkPublished && creatorPath && (
-                    <Link
-                      to={creatorPath}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand/35 bg-brand/10 px-3.5 py-2 text-xs font-bold text-brand hover:bg-brand/15"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowBioImport(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand/35 bg-brand/10 px-3.5 py-2 text-xs font-bold text-brand hover:bg-brand/15 cursor-pointer"
                     >
-                      <span>Open Live Link</span>
-                      <Icon icon="solar:arrow-right-up-linear" width="14" />
-                    </Link>
-                  )}
+                      <Icon icon="solar:import-bold" width="14" />
+                      <span>Import from Linktree</span>
+                    </button>
+                    {isCreatorLinkPublished && creatorPath && (
+                      <Link
+                        to={creatorPath}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-xs font-bold text-text-primary hover:border-brand/40"
+                      >
+                        <span>Open Live Link</span>
+                        <Icon icon="solar:arrow-right-up-linear" width="14" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1879,6 +1937,24 @@ export default function CriticDashboard() {
           )}
         </div>
       </div>
+      <BioLinkImportModal
+        isOpen={showBioImport}
+        onClose={() => setShowBioImport(false)}
+        onApply={handleApplyBioImport}
+        mode="critic"
+        existing={{
+          bio: form.bio,
+          avatar: form.avatar_url,
+          email: form.booking_email,
+          whatsapp: form.booking_whatsapp,
+          instagram_url: form.instagram_url,
+          twitter_url: form.twitter_url,
+          youtube_url: form.youtube_url,
+          tiktok_url: form.tiktok_url,
+          profile_url: form.profile_url,
+          urls: (form.custom_links || []).map((l) => l.url).filter(Boolean),
+        }}
+      />
     </main>
   );
 }

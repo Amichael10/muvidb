@@ -378,6 +378,10 @@
       "destination": "/api/social?task=threads_callback"
     },
     {
+      "source": "/api/import-bio-link",
+      "destination": "/api/data?_r=import-bio-link"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/seo?type=sitemap&slug=index"
     },

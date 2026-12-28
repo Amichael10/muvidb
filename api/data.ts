@@ -137,6 +137,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const { handleCriticVideos } = await import('./_lib/critic_videos_handler.js');
       return handleCriticVideos(req, res);
     }
+    if (key === 'import-bio-link') {
+      const { handleBioLinkImport } = await import('./_lib/bio_link_import.js');
+      return handleBioLinkImport(req, res);
+    }
     if (key === 'automation') {
       const { default: handleAutomation } = await import('./automation.js');
       return handleAutomation(req, res);
