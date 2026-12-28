@@ -21,7 +21,6 @@ import CookieConsent from './components/CookieConsent';
 import QuickViewModal from './components/film/QuickViewModal';
 import PostSignupWhatsAppModal from './components/auth/PostSignupWhatsAppModal';
 import AppToaster from './components/ui/AppToaster';
-import SnowfallOverlay from './components/ui/SnowfallOverlay';
 import ErrorPage from './components/ErrorPage';
 
 import './index.css';
@@ -57,9 +56,14 @@ const SITE_JSONLD = {
  */
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="UTF-8" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('theme');var b=localStorage.getItem('theme_base');var r=t==='light'||t==='dark'?t:(b==='light'||b==='dark'?b:'dark');var el=document.documentElement;el.classList.remove('light','dark','christmas');el.classList.add(r);}catch(e){}})();`,
+          }}
+        />
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
@@ -225,7 +229,6 @@ export default function Root() {
             <PostSignupWhatsAppModal />
             {/* Signature: subtle film grain over the whole app */}
             <div className="film-grain" aria-hidden="true" />
-            <SnowfallOverlay />
             <AppChrome>
               <Outlet />
             </AppChrome>

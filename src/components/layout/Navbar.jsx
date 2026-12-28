@@ -27,7 +27,7 @@ export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
-  const { theme, isChristmas, toggleTheme, toggleChristmas } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const searchInputRef = useRef(null);
   const moreMenuRef = useRef(null);
   const isHome = location.pathname === '/';
@@ -441,45 +441,12 @@ export default function Navbar() {
             </>
             )}
 
-            {/* Festive Christmas Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleChristmas}
-              aria-pressed={isChristmas}
-              aria-label={isChristmas ? 'Exit Christmas theme' : 'Enable Christmas theme'}
-              title={isChristmas ? 'Christmas Theme Active — Click to restore' : 'Switch to Christmas Theme'}
-              className={`w-10 h-10 flex items-center justify-center rounded-full transition-all active:scale-90 cursor-pointer border ${
-                isChristmas
-                  ? 'bg-sky-400/20 text-sky-200 border-sky-300/50 shadow-[0_0_16px_rgba(56,189,248,0.35)] hover:bg-sky-400/30'
-                  : 'border-transparent text-text-secondary hover:text-sky-300 hover:bg-sky-400/10'
-              }`}
-            >
-              <svg
-                width="19"
-                height="19"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className={isChristmas ? 'animate-[spin_16s_linear_infinite]' : ''}
-              >
-                <path d="M12 2v20" />
-                <path d="m17 5-5 3-5-3" />
-                <path d="m17 19-5-3-5 3" />
-                <path d="M2 12h20" />
-                <path d="m5 7 3 5-3 5" />
-                <path d="m19 7-3 5 3 5" />
-              </svg>
-            </button>
-
             {/* Theme Toggle */}
             <button 
               onClick={toggleTheme}
               className="w-10 h-10 flex items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90 cursor-pointer"
               aria-label="Toggle theme"
+              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
             >
               <Icon icon={theme === 'light' ? 'solar:moon-linear' : 'solar:sun-2-linear'} width="21" height="21" />
             </button>

@@ -10,8 +10,8 @@ export default function Waitlist() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const { theme, isChristmas, toggleTheme } = useTheme();
-  const isDark = theme === 'dark' || isChristmas;
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === 'dark';
 
   useEffect(() => {
     document.title = "MuviDB | The Home of African Cinema";

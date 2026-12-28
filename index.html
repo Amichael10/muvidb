@@ -2,6 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('theme');
+          var b = localStorage.getItem('theme_base');
+          var r = t === 'light' || t === 'dark' ? t : (b === 'light' || b === 'dark' ? b : 'dark');
+          var el = document.documentElement;
+          el.classList.remove('light', 'dark', 'christmas');
+          el.classList.add(r);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#FF5C00" />
     <meta name="p:domain_verify" content="8ad6cd73dc27274ad787bc4a69d26c36" />
