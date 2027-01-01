@@ -63,8 +63,8 @@ export default function MobileShowtimesView({
 
   return (
     <div className="w-full pb-28 md:hidden">
-      {/* 1. STICKY TOP CONTROLLER (Date slider + quick city chips) */}
-      <div className="sticky top-14 z-30 w-full bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/5 py-2 px-3 shadow-md shadow-black/50">
+      {/* 1. STICKY LIQUID GLASS TOP CONTROLLER (Date slider + quick city chips) */}
+      <div className="sticky top-[72px] z-30 w-full liquid-glass-bar py-2 px-3">
         {/* Date Horizontal Slider */}
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1">
           {next7Days.map((dateStr) => {
@@ -75,10 +75,10 @@ export default function MobileShowtimesView({
               <button
                 key={dateStr}
                 onClick={() => setSelectedDate(dateStr)}
-                className={`shrink-0 flex flex-col items-center justify-center min-w-[62px] py-2 px-2.5 rounded-2xl border transition-all duration-200 select-none ${
+                className={`shrink-0 flex flex-col items-center justify-center min-w-[62px] py-2 px-2.5 rounded-2xl transition-all duration-200 select-none cursor-pointer ${
                   isSelected
-                    ? 'bg-brand text-white border-brand shadow-lg shadow-brand/30 scale-[1.03]'
-                    : 'bg-surface/80 border-border/60 text-text-muted hover:text-text-primary active:scale-95'
+                    ? 'bg-brand text-white shadow-lg shadow-brand/30 scale-[1.03]'
+                    : 'liquid-glass-tile text-text-secondary hover:text-text-primary active:scale-95'
                 }`}
               >
                 <span className={`text-[9px] font-black tracking-wider leading-tight ${isSelected ? 'text-white/90' : isToday ? 'text-brand' : 'text-text-muted'}`}>
@@ -96,7 +96,7 @@ export default function MobileShowtimesView({
         </div>
 
         {/* Quick City Filters & Filter Toggle */}
-        <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-white/5">
+        <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-border/40">
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide flex-1 py-0.5">
             {cities.map((city) => {
               const isSelected = selectedCity === city;
@@ -104,10 +104,10 @@ export default function MobileShowtimesView({
                 <button
                   key={city}
                   onClick={() => setSelectedCity(city)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-all min-h-[34px] select-none ${
+                  className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-all min-h-[34px] select-none cursor-pointer ${
                     isSelected
-                      ? 'bg-brand/20 text-brand border border-brand/50'
-                      : 'bg-surface/60 text-text-muted border border-border/50 hover:text-text-primary'
+                      ? 'liquid-glass-active text-brand'
+                      : 'liquid-glass-tile text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   {city === 'All' ? 'All Cities' : city}
@@ -119,10 +119,10 @@ export default function MobileShowtimesView({
           {/* More Filters Trigger (Cinema & Format) */}
           <button
             onClick={() => setIsFilterSheetOpen(true)}
-            className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all min-h-[34px] ${
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all min-h-[34px] cursor-pointer ${
               selectedCinema !== 'All' || selectedFormat !== 'All'
-                ? 'bg-brand text-white border-brand shadow-sm shadow-brand/30'
-                : 'bg-surface text-text-secondary border-border/70 hover:border-brand/40'
+                ? 'bg-brand text-white shadow-sm shadow-brand/30'
+                : 'liquid-glass-tile text-text-primary'
             }`}
           >
             <Icon icon="solar:filter-linear" className="text-sm" />

@@ -612,8 +612,8 @@ export default function HomeIndustryEcosystem({
             </div>
 
             {/* Ecosystem Type Filter Tabs */}
-            <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="flex items-center gap-2 max-w-full">
+              <div className="inline-flex rounded-xl border border-border bg-surface p-1 overflow-x-auto scrollbar-none max-w-full">
                 <button
                   type="button"
                   onClick={() => setEcosystemTab('all')}

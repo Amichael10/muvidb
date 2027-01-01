@@ -23,6 +23,7 @@ import HomeIndustryTools from '../components/home/HomeIndustryTools';
 import HomeTheatreSection from '../components/home/HomeTheatreSection';
 import HomeSponsoredBanner from '../components/home/HomeSponsoredBanner';
 import HomeIndustryEcosystem from '../components/home/HomeIndustryEcosystem';
+import MobileAppHome from '../components/home/mobile/MobileAppHome';
 
 // Below-fold sections — lazy loaded to keep initial bundle lean
 const CriticsLoungeSection = lazy(() => import('../components/film/CriticsLoungeSection'));
@@ -731,7 +732,35 @@ export default function Home() {
   }, [featuredFilms, inCinemas]);
 
   return (
-    <div className="w-full min-h-screen bg-bg text-text-primary pb-16">
+    <div className="w-full min-h-screen bg-bg text-text-primary md:pb-16">
+      {/* ─── DEDICATED NATIVE-APP MOBILE HOME (< md) ─── */}
+      <MobileAppHome
+        featuredFilms={heroSlides}
+        inCinemas={inCinemas}
+        newReleases={newReleases}
+        comingSoon={comingSoon}
+        streamingByPlatform={streamingByPlatform}
+        youtubeFeed={youtubeFeed}
+        upcomingPlays={upcomingPlays}
+        boxOfficeRecent={boxOfficeRecent}
+        boxOfficeAllTime={boxOfficeAllTime}
+        companies={companies}
+        talent={talent}
+        crew={crew}
+        birthdayPool={birthdayPool}
+        watchlistIds={watchlistIds}
+        watchlistStreamingAlerts={watchlistStreamingAlerts}
+        dismissedAlert={dismissedAlert}
+        onDismissAlert={() => setDismissedAlert(true)}
+        onToggleWatchlist={handleToggleWatchlist}
+        isCinemaLoading={isCinemaLoading}
+        isComingSoonLoading={isComingSoonLoading}
+        isStreamingLoading={isStreamingLoading}
+        cinemaFilmIds={cinemaFilmIds}
+      />
+
+      {/* ─── DESKTOP & TABLET HOME (md+, untouched) ─── */}
+      <div className="hidden md:block">
       {/* 1. COMMAND HERO: Full-Width Cinematic Spotlight + Up Next Selector */}
       <HomeCommandHero
         featuredFilms={heroSlides}
@@ -852,6 +881,7 @@ export default function Home() {
 
       {/* 11. BUILT FOR AFRICAN CINEMA: GENRES + INDUSTRY TOOLKIT */}
       <HomeIndustryTools isAuthenticated={isAuthenticated} />
+      </div>
     </div>
   );
 }

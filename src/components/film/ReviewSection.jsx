@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useReviews } from '../../hooks/useReviews'
 import { Icon } from '@iconify/react'
+import RatingHistogram, { matchesScoreFilter } from './RatingHistogram'
 
 const StarRating = ({ value, onChange, readonly = false }) => {
     const [hover, setHover] = useState(0)
@@ -666,6 +667,7 @@ const ReviewSection = ({ filmId, playId, currentUser, filmTitle = '', filmSlug =
     const [showForm, setShowForm] = useState(false)
     const [editingReview, setEditingReview] = useState(null)
     const [activeTab, setActiveTab] = useState('all') // 'all' | 'community' | 'audience'
+    const [scoreFilter, setScoreFilter] = useState(null) // { type: 'exact'|'band', value }
     const [visibleLimit, setVisibleLimit] = useState(6)
     const [showAllOverlay, setShowAllOverlay] = useState(false)
 
@@ -728,9 +730,19 @@ const ReviewSection = ({ filmId, playId, currentUser, filmTitle = '', filmSlug =
     const allItems = [...communityItems, ...audienceItems]
 
     const displayedList = (() => {
-        if (activeTab === 'community') return communityItems
-        if (activeTab === 'audience') return audienceItems
-        return allItems
+        const base =
+            activeTab === 'community'
+                ? communityItems
+                : activeTab === 'audience'
+                    ? audienceItems
+                    : allItems
+        if (!scoreFilter) return base
+        return base.filter((item) =>
+            matchesScoreFilter(
+                item.type === 'community' ? item.data?.rating : item.data?.sentiment_score,
+                scoreFilter
+            )
+        )
     })()
 
     const visibleItems = displayedList.slice(0, visibleLimit)
@@ -779,6 +791,20 @@ const ReviewSection = ({ filmId, playId, currentUser, filmTitle = '', filmSlug =
                     </div>
                 </div>
             </div>
+
+            {/* Letterboxd-Style Rating Distribution Histogram (hidden automatically if < 3 ratings) */}
+            {!loading && (reviews.length + externalReviews.length >= 3) && (
+                <RatingHistogram
+                    reviews={reviews}
+                    externalReviews={externalReviews}
+                    activeFilter={scoreFilter}
+                    onFilterChange={(next) => {
+                        setScoreFilter(next)
+                        setVisibleLimit(6)
+                    }}
+                    minCount={3}
+                />
+            )}
 
             {/* Posting Context */}
             {(showForm || editingReview) && (
@@ -905,6 +931,17 @@ const ReviewSection = ({ filmId, playId, currentUser, filmTitle = '', filmSlug =
                                 </button>
                             </div>
                         )}
+                    </div>
+                ) : scoreFilter ? (
+                    <div className="rounded-2xl liquid-glass py-8 px-4 text-center space-y-3">
+                        <p className="text-sm font-bold text-text-primary">No reviews match this rating filter</p>
+                        <button
+                            type="button"
+                            onClick={() => setScoreFilter(null)}
+                            className="px-4 py-1.5 rounded-full bg-brand text-white text-xs font-bold cursor-pointer"
+                        >
+                            Clear filter
+                        </button>
                     </div>
                 ) : (
                     <div className="bg-surface-2/40 border border-dashed border-border rounded-xl py-8 px-4 text-center">

@@ -15,6 +15,7 @@ import {
 } from '../lib/youtubeBoxOffice';
 import { formatPersonName, formatViews, formatNaira } from '../utils/format';
 import { RankBadge, FilterPill, EmptyState, StatCard } from '../components/ui';
+import MobileBoxOfficeView from '../components/charts/MobileBoxOfficeView';
 
 const CINEMA_TABS = [
   { id: 'all', label: 'All-Time Highest Grossing' },
@@ -379,6 +380,37 @@ export default function BoxOffice() {
         }
       />
 
+      {/* Mobile-First Liquid Glass Charts (< md) */}
+      <MobileBoxOfficeView
+        activeSection={activeSection}
+        onSectionChange={handleSectionChange}
+        cinemaTab={cinemaTab}
+        setCinemaTab={setCinemaTab}
+        playsTab={playsTab}
+        setPlaysTab={setPlaysTab}
+        youtubeTab={youtubeTab}
+        setYoutubeTab={setYoutubeTab}
+        cinemaTabs={CINEMA_TABS}
+        playsTabs={PLAYS_TABS}
+        youtubeTabs={YOUTUBE_TABS}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        filteredFilms={filteredFilms}
+        filteredPlays={filteredPlays}
+        filteredYoutube={filteredYoutube}
+        totalCinemaGross={totalCinemaGross}
+        totalPlaysGross={totalPlaysGross}
+        billionClubCount={billionClubFilms.length}
+        totalTicketsSold={totalTicketsSold}
+        totalYoutubeViews={totalYoutubeViews}
+        tenMillionCount={tenMillionClub.length}
+        loading={loading}
+        onSelectFilm={setSelectedFilmForModal}
+        onSelectYoutubeFilm={setSelectedYoutubeFilmForModal}
+      />
+
+      {/* Desktop Charts (>= md) */}
+      <div className="hidden md:block">
       {/* Hero Banner */}
       <section className="relative w-full border-b border-border bg-surface-2/30 py-8 sm:py-12">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
@@ -1310,6 +1342,7 @@ export default function BoxOffice() {
           )
         )}
       </main>
+      </div>
 
       {/* Box Office Breakdown Modal */}
       {selectedFilmForModal && (

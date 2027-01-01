@@ -39,7 +39,7 @@ export default function MobilePlaysListView({
   return (
     <div className="w-full pb-28 md:hidden">
       {/* 1. COMPACT MOBILE HERO & SEARCH TRIGGER */}
-      <div className="px-4 pt-4 pb-3 bg-gradient-to-b from-surface/80 to-[#0B0D10] border-b border-white/5">
+      <div className="px-4 pt-5 pb-3 bg-bg border-b border-border/50">
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-1.5 text-brand text-[10px] font-black uppercase tracking-[0.2em]">
@@ -51,16 +51,25 @@ export default function MobilePlaysListView({
             </h1>
           </div>
 
-          <button
+            <button
             onClick={() => setShowSearch(!showSearch)}
-            className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
               showSearch || search
-                ? 'bg-brand text-white border-brand shadow-sm shadow-brand/30'
-                : 'bg-surface border-border text-text-muted hover:text-text-primary'
+                ? 'bg-brand text-white shadow-sm shadow-brand/30'
+                : 'liquid-glass-tile text-text-primary'
             }`}
             aria-label="Toggle search"
           >
-            <Icon icon={showSearch ? 'solar:close-circle-bold' : 'solar:magnifer-linear'} className="text-lg" />
+            {showSearch ? (
+              <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+            )}
           </button>
         </div>
 
@@ -76,7 +85,7 @@ export default function MobilePlaysListView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search play, venue, playwright, cast..."
-              className="w-full h-11 bg-surface border border-border/80 focus:border-brand rounded-xl pl-10 pr-9 text-xs text-text-primary outline-none placeholder:text-text-muted transition-all"
+              className="w-full h-11 liquid-glass rounded-full pl-10 pr-9 text-xs text-text-primary outline-none placeholder:text-text-muted transition-all focus:ring-2 focus:ring-brand/40"
               autoFocus={showSearch && !search}
             />
             {search && (
@@ -91,8 +100,8 @@ export default function MobilePlaysListView({
         )}
       </div>
 
-      {/* 2. STICKY CATEGORY & LOCATION SLIDER */}
-      <div className="sticky top-14 z-30 w-full bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/5 py-2 px-3 shadow-md shadow-black/40">
+      {/* 2. STICKY LIQUID GLASS CATEGORY & LOCATION SLIDER */}
+      <div className="sticky top-[72px] z-30 w-full liquid-glass-bar py-2 px-3">
         {/* Status Segment Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-1">
           {tabs.map((tab) => {
@@ -101,18 +110,18 @@ export default function MobilePlaysListView({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] select-none ${
+                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition-all min-h-[38px] select-none cursor-pointer ${
                   isActive
-                    ? 'bg-brand text-white border border-brand shadow-md shadow-brand/25 scale-[1.02]'
-                    : 'bg-surface/80 border border-border/60 text-text-secondary hover:text-text-primary active:scale-95'
+                    ? 'liquid-glass-active text-text-primary'
+                    : 'liquid-glass-tile text-text-secondary hover:text-text-primary active:scale-95'
                 }`}
               >
                 {tab.pulse && (
                   <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse mr-0.5" />
                 )}
                 <span>{tab.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-black ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-surface-2 text-text-muted'
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                  isActive ? 'bg-brand/20 text-brand' : 'bg-surface-2 text-text-muted'
                 }`}>
                   {tab.count || 0}
                 </span>
@@ -122,7 +131,7 @@ export default function MobilePlaysListView({
         </div>
 
         {/* City Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pt-1.5 mt-1 border-t border-white/5">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pt-1.5 mt-1 border-t border-border/40">
           <span className="text-[10px] font-black uppercase tracking-wider text-text-muted shrink-0 mr-1 flex items-center gap-1">
             <Icon icon="solar:map-point-linear" className="text-brand text-xs" />
             City:
@@ -133,10 +142,10 @@ export default function MobilePlaysListView({
               <button
                 key={city}
                 onClick={() => setSelectedCity(city)}
-                className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize transition-all select-none ${
+                className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold capitalize transition-all select-none cursor-pointer ${
                   isSelected
-                    ? 'bg-brand/20 text-brand border border-brand/50'
-                    : 'bg-surface/60 text-text-muted border border-border/50 hover:text-text-primary'
+                    ? 'bg-brand text-white shadow-sm shadow-brand/30'
+                    : 'liquid-glass-tile text-text-secondary hover:text-text-primary'
                 }`}
               >
                 {city === 'all' ? 'All Locations' : city}

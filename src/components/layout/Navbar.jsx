@@ -31,7 +31,6 @@ export default function Navbar() {
   const searchInputRef = useRef(null);
   const moreMenuRef = useRef(null);
   const isHome = location.pathname === '/';
-  const hasBottomMobileNav = !/^\/(films?|plays)\/[^/]+(\/)?$/.test(location.pathname);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -163,11 +162,7 @@ export default function Navbar() {
   return (
     <>
       <nav 
-        className={`fixed top-0 left-0 right-0 z-[100] h-[72px] transition-all duration-300 border-b
-          ${isScrolled || isDashboardRoute
-            ? 'bg-surface/95 backdrop-blur-xl border-border shadow-[0_8px_24px_rgba(0,0,0,0.12)]' 
-            : 'bg-gradient-to-b from-bg via-bg/80 to-bg/0 border-transparent'}
-        `}
+        className="fixed top-0 left-0 right-0 z-[100] h-[72px] liquid-glass-bar transition-colors duration-200"
       >
         <div className="max-w-[1440px] mx-auto h-full flex items-center gap-3 xl:gap-5 px-4 sm:px-6 lg:px-8">
           {/* Left: Brand Logo */}
@@ -430,32 +425,44 @@ export default function Navbar() {
               </kbd>
             </button>
 
-            {/* Mobile Search Icon */}
+            {/* Mobile Search Icon (instant inline SVG so header never flashes blank) */}
             <button 
               onClick={() => setIsSearchOpen(true)}
-              className="md:hidden w-10 h-10 flex items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90"
+              className="md:hidden w-10 h-10 flex items-center justify-center text-text-primary liquid-glass-tile rounded-full transition-all active:scale-90 cursor-pointer"
               aria-label="Search"
             >
-              <Icon icon="solar:magnifer-linear" width="21" height="21" />
+              <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
             </button>
             </>
             )}
 
-            {/* Theme Toggle */}
+            {/* Theme Toggle — desktop only (moved inside Avatar menu & More sheet on mobile for a calmer 2-icon bar) */}
             <button 
               onClick={toggleTheme}
-              className="w-10 h-10 flex items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90 cursor-pointer"
+              className="hidden md:flex w-10 h-10 items-center justify-center text-text-primary liquid-glass-tile rounded-full transition-all active:scale-90 cursor-pointer"
               aria-label="Toggle theme"
               title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
             >
-              <Icon icon={theme === 'light' ? 'solar:moon-linear' : 'solar:sun-2-linear'} width="21" height="21" />
+              {theme === 'light' ? (
+                <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                </svg>
+              )}
             </button>
 
             {/* User Session */}
             {isAuthenticated ? (
               <div className="flex items-center gap-2.5">
-                {/* Notification Bell */}
-                <button className="relative w-10 h-10 flex items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90 cursor-pointer">
+                {/* Notification Bell — desktop only (dot shown on avatar + row inside menu on mobile) */}
+                <button className="hidden md:flex relative w-10 h-10 items-center justify-center text-text-secondary hover:text-brand hover:bg-brand/10 rounded-full transition-all active:scale-90 cursor-pointer">
                   <Icon icon="solar:bell-linear" width="21" height="21" />
                   {unreadNotifications && (
                     <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-brand rounded-full border-2 border-surface"></span>
@@ -467,18 +474,21 @@ export default function Navbar() {
                   <button
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                     aria-label="Account menu"
-                    className="w-10 h-10 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-brand font-bold text-sm overflow-hidden transition-all active:scale-95 hover:ring-2 hover:ring-brand/40 cursor-pointer"
+                    className="relative w-10 h-10 rounded-full bg-brand/20 border border-brand/30 flex items-center justify-center text-brand font-bold text-sm overflow-hidden transition-all active:scale-95 hover:ring-2 hover:ring-brand/40 cursor-pointer"
                   >
                     {user.avatar_url ? (
                       <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
                     ) : (
                       avatarInitial
                     )}
+                    {unreadNotifications && (
+                      <span className="md:hidden absolute top-0.5 right-0.5 w-2.5 h-2.5 bg-brand rounded-full ring-2 ring-bg" />
+                    )}
                   </button>
 
-                  {/* User Dropdown Menu */}
+                  {/* User Dropdown Menu (Liquid Glass) */}
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-3 w-56 bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[110]">
+                    <div className="absolute right-0 mt-3 w-60 liquid-glass-sheet rounded-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[110]">
                       <div className="p-4 border-b border-border bg-surface-2/50">
                         <p className="text-sm font-bold text-text-primary line-clamp-1">{user.name}</p>
                         <p className="text-xs text-text-muted line-clamp-1">{user.email}</p>
@@ -523,6 +533,36 @@ export default function Navbar() {
                             <span>Admin Panel</span>
                           </Link>
                         )}
+                        {/* Appearance Toggle (handy on mobile where header stays ultra-compact) */}
+                        <button
+                          type="button"
+                          onClick={toggleTheme}
+                          className="md:hidden w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-text-secondary hover:text-text-primary hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-3">
+                            {theme === 'light' ? (
+                              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                              </svg>
+                            ) : (
+                              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4" />
+                                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                              </svg>
+                            )}
+                            <span>Appearance</span>
+                          </span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface-2 text-text-primary">
+                            {theme === 'light' ? 'Light' : 'Dark'}
+                          </span>
+                        </button>
+                        <div className="md:hidden flex items-center justify-between px-3 py-2 text-xs font-semibold text-text-secondary rounded-lg">
+                          <span className="flex items-center gap-3">
+                            <Icon icon="solar:bell-linear" width="16" height="16" />
+                            <span>Notifications</span>
+                          </span>
+                          {unreadNotifications && <span className="w-2 h-2 rounded-full bg-brand" />}
+                        </div>
                         <button 
                           onClick={logout}
                           className="w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold text-text-muted hover:text-text-primary hover:bg-white/5 rounded-lg transition-colors mt-1 cursor-pointer"
@@ -536,25 +576,24 @@ export default function Navbar() {
                 </div>
               </div>
             ) : (
-              <Link 
-                to="/login"
-                className="hidden sm:inline-flex px-5 h-10 items-center bg-brand hover:bg-brand/90 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-brand/20"
-              >
-                Sign In
-              </Link>
-            )}
-
-            {/* Mobile Hamburger Drawer Button (only shown when MobileNav bottom bar is hidden, e.g. film/play detail pages) */}
-            {!hasBottomMobileNav && (
-              <button
-                type="button"
-                onClick={() => setIsMobileMenuOpen((open) => !open)}
-                className="lg:hidden w-10 h-10 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface-2 rounded-xl border border-border/70 transition-all active:scale-90 cursor-pointer"
-                aria-label={isMobileMenuOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
-                aria-expanded={isMobileMenuOpen}
-              >
-                <Icon icon={isMobileMenuOpen ? 'solar:close-circle-bold' : 'solar:hamburger-menu-linear'} width="22" height="22" className={isMobileMenuOpen ? 'text-brand' : ''} />
-              </button>
+              <>
+                <Link 
+                  to="/login"
+                  aria-label="Sign in"
+                  className="sm:hidden w-10 h-10 flex items-center justify-center rounded-full liquid-glass-tile text-text-primary active:scale-90 transition-transform"
+                >
+                  <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
+                  </svg>
+                </Link>
+                <Link 
+                  to="/login"
+                  className="hidden sm:inline-flex px-5 h-10 items-center bg-brand hover:bg-brand/90 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-brand/20"
+                >
+                  Sign In
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -570,16 +609,16 @@ export default function Navbar() {
           />
 
           {/* Drawer Sheet */}
-          <div className="absolute right-0 top-0 bottom-0 w-[84vw] max-w-sm bg-surface border-l border-border shadow-2xl flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-300">
+          <div className="absolute right-0 top-0 bottom-0 w-[84vw] max-w-sm liquid-glass-sheet border-r-0 border-y-0 rounded-l-[28px] flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-300">
             {/* Top Bar inside Drawer */}
-            <div className="p-4 border-b border-border/80 flex items-center justify-between">
+            <div className="p-4 border-b border-border/60 flex items-center justify-between">
               <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center group">
                 <BrandWordmark className="h-7" />
               </Link>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="w-9 h-9 rounded-xl bg-surface-2 flex items-center justify-center text-text-secondary hover:text-text-primary border border-border cursor-pointer"
+                className="w-9 h-9 rounded-full liquid-glass-tile flex items-center justify-center text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 <Icon icon="solar:close-circle-bold" className="text-xl" />
               </button>

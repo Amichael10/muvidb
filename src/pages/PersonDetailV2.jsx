@@ -13,6 +13,8 @@ import {
 import { getPersonYoutubeChannelUrl } from '../lib/youtube'
 import { normalizeRole, formatRole, canonicalizeRole } from '../lib/creditRoles'
 import { Skeleton } from '../components/ui/Skeleton'
+import MobileSegmentedTabs from '../components/ui/MobileSegmentedTabs'
+import MobilePersonView from '../components/person/MobilePersonView'
 import ShareAction from '../components/ui/ShareAction'
 import ImageWithFallback from '../components/ui/ImageWithFallback'
 import { slugOrId, fetchBySlugOrId } from '../utils/slug'
@@ -276,6 +278,18 @@ export default function PersonDetailV2() {
   const [activeVideoModal, setActiveVideoModal] = useState(null)
   const [activeLightboxIndex, setActiveLightboxIndex] = useState(null)
   const [inlinePlayingVideoId, setInlinePlayingVideoId] = useState(null)
+
+  // Mobile app-style compartmentalization state (< md only)
+  const [mobileSection, setMobileSection] = useState('filmography') // 'filmography' | 'media' | 'about' | 'awards' | 'brands'
+  const [showStickyMiniHeader, setShowStickyMiniHeader] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowStickyMiniHeader(window.scrollY > 360)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const awardsRef = useRef(null)
 
@@ -996,9 +1010,39 @@ export default function PersonDetailV2() {
 
   return (
     <div className="min-h-screen bg-bg text-text-primary selection:bg-brand selection:text-white">
+      {/* ─── DEDICATED NATIVE-APP MOBILE ARTIST PROFILE (< md) ─── */}
+      <MobilePersonView
+        person={person}
+        heroRoles={heroRoles}
+        allCredits={allCredits}
+        stageCredits={stageCredits}
+        knownFor={knownFor}
+        videos={videos}
+        photos={photos}
+        commercials={commercials}
+        canonicalAwardEntries={canonicalAwardEntries}
+        awardSummary={awardSummary}
+        totalFilms={totalFilms}
+        followerCount={followerCount}
+        displayBoxOffice={displayBoxOffice}
+        fmtMoneyMobile={fmtMoneyMobile}
+        getCreditBoxOffice={getCreditBoxOffice}
+        isFollowing={isFollowing}
+        followLoading={followLoading}
+        onFollow={handleFollow}
+        hasBooking={Boolean(person.booking_email || person.booking_phone || person.booking_whatsapp || representations?.length > 0)}
+        onBooking={() => setBookingModalOpen(true)}
+        onSuggestEdit={() => setShowEdit(true)}
+        onAddMedia={() => setShowAddMedia(true)}
+        onOpenLightbox={(idx) => setActiveLightboxIndex(idx)}
+        onOpenVideo={(v) => setActiveVideoModal(v)}
+        castingProfile={castingProfile}
+      />
 
+      {/* ─── DESKTOP & TABLET PROFILE (md+, untouched) ─── */}
+      <div className="hidden md:block">
       {/* ── 1. PRESTIGE HERO (Theatrical Backdrop & Vital Profile) ── */}
-      <section className="relative border-b border-border bg-gradient-to-b from-surface-2/30 via-bg to-bg pt-8 pb-12">
+      <section className="relative border-b border-border bg-gradient-to-b from-surface-2/30 via-bg to-bg pt-5 md:pt-8 pb-6 md:pb-12">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute inset-0 grid-bg opacity-15" />
         </div>
@@ -1174,8 +1218,11 @@ export default function PersonDetailV2() {
             {/* Accolades Ribbon (if any) */}
             {canonicalAwardEntries.length > 0 && (
               <div
-                onClick={() => awardsRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                className="cursor-pointer flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs"
+                onClick={() => {
+                  setMobileSection('awards')
+                  setTimeout(() => document.getElementById('person-mobile-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
+                }}
+                className="cursor-pointer flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs active:scale-[0.99] transition-transform"
               >
                 <Icon icon="solar:cup-star-bold" width="16" className="text-amber-400 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -1183,15 +1230,27 @@ export default function PersonDetailV2() {
                     {awardSummary || `${canonicalAwardEntries.length} Listed Honors`}
                   </p>
                 </div>
-                <Icon icon="solar:alt-arrow-down-linear" width="14" className="text-amber-400 shrink-0" />
+                <Icon icon="solar:alt-arrow-right-linear" width="14" className="text-amber-400 shrink-0" />
               </div>
             )}
 
-            {/* Editorial Bio */}
+            {/* Compact 2-line bio teaser on mobile (full bio lives in About tab) */}
             {(person.biography || person.bio) && (
-              <div className="pt-0.5">
-                <Biography text={toSentenceCase(person.biography || person.bio)} />
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSection('about')
+                  setTimeout(() => document.getElementById('person-mobile-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
+                }}
+                className="text-left w-full group"
+              >
+                <p className="text-xs text-text-secondary leading-relaxed line-clamp-2">
+                  {toSentenceCase(person.biography || person.bio)}
+                </p>
+                <span className="text-[10px] font-black uppercase tracking-widest text-brand mt-1 inline-block">
+                  More about {formatPersonName(person.name).split(' ')[0]} →
+                </span>
+              </button>
             )}
           </div>
 
@@ -1669,9 +1728,102 @@ export default function PersonDetailV2() {
         </div>
       </section>
 
+      {/* ── MOBILE STICKY MINI-HEADER (appears after scrolling past hero) ── */}
+      {showStickyMiniHeader && (
+        <div className="md:hidden fixed top-[56px] left-0 right-0 z-40 h-12 bg-surface/95 backdrop-blur-xl border-b border-border px-4 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-full overflow-hidden bg-surface-2 border border-border shrink-0">
+              <ImageWithFallback
+                src={person.photo_url || person.photo}
+                alt=""
+                fallbackType="avatar"
+                name={formatPersonName(person.name)}
+                className="w-full h-full object-cover object-top"
+                width={56}
+              />
+            </div>
+            <span className="font-heading font-black text-sm text-text-primary truncate">
+              {formatPersonName(person.name)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleFollow}
+            disabled={followLoading}
+            className={`shrink-0 px-3.5 py-1.5 rounded-full text-[11px] font-black transition active:scale-95 ${
+              isFollowing
+                ? 'bg-surface-2 border border-brand text-brand'
+                : 'bg-brand text-white'
+            }`}
+          >
+            {isFollowing ? 'Following' : 'Follow'}
+          </button>
+        </div>
+      )}
+
+      {/* ── MOBILE SEGMENTED SECTION TABS (md:hidden) ── */}
+      <div id="person-mobile-tabs" className="scroll-mt-[56px]">
+        <MobileSegmentedTabs
+          activeTab={mobileSection}
+          onChange={(id) => {
+            setMobileSection(id)
+            document.getElementById('person-mobile-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+          tabs={[
+            { id: 'filmography', label: 'Filmography', count: allCredits.length + stageCredits.length },
+            ...((videos.length > 0 || photos.length > 0) ? [{ id: 'media', label: 'Media', count: videos.length + photos.length }] : []),
+            { id: 'about', label: 'About' },
+            ...(canonicalAwardEntries.length > 0 ? [{ id: 'awards', label: 'Awards', count: canonicalAwardEntries.length }] : []),
+            ...(commercials.length > 0 ? [{ id: 'brands', label: 'Brands', count: commercials.length }] : []),
+          ]}
+        />
+      </div>
+
+      {/* Mobile-only full About compartment (Bio + Vital Facts + Known For preview) */}
+      {mobileSection === 'about' && (
+        <section className="md:hidden border-b border-border py-6 bg-bg">
+          <div className="max-w-7xl mx-auto px-4 space-y-5">
+            {(person.biography || person.bio) && (
+              <div className="space-y-2">
+                <p className="text-brand text-[10px] font-black uppercase tracking-[0.22em]">Biography</p>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  {toSentenceCase(person.biography || person.bio)}
+                </p>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2.5">
+              {person.place_of_birth && (
+                <div className="p-3 rounded-xl bg-surface border border-border">
+                  <p className="text-[9px] font-black uppercase tracking-wider text-text-muted">Birthplace</p>
+                  <p className="text-xs font-bold text-text-primary mt-0.5">{person.place_of_birth}</p>
+                </div>
+              )}
+              {person.nationality && (
+                <div className="p-3 rounded-xl bg-surface border border-border">
+                  <p className="text-[9px] font-black uppercase tracking-wider text-text-muted">Nationality</p>
+                  <p className="text-xs font-bold text-text-primary mt-0.5">{toTitleCase(person.nationality)}</p>
+                </div>
+              )}
+              {person.date_of_birth && (
+                <div className="p-3 rounded-xl bg-surface border border-border">
+                  <p className="text-[9px] font-black uppercase tracking-wider text-text-muted">Born</p>
+                  <p className="text-xs font-bold text-text-primary mt-0.5">{formatDateOfBirth(person.date_of_birth)}</p>
+                </div>
+              )}
+              {person.known_for_department && (
+                <div className="p-3 rounded-xl bg-surface border border-border">
+                  <p className="text-[9px] font-black uppercase tracking-wider text-text-muted">Department</p>
+                  <p className="text-xs font-bold text-text-primary mt-0.5">{person.known_for_department}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ── 2. VISUAL MEDIA HUB (Videos · Monologues · Showreels · Photos) ── */}
       {(videos.length > 0 || photos.length > 0) && (
-        <section className="border-b border-border bg-surface-2/30 py-10">
+        <section className={`${mobileSection === 'media' ? 'block' : 'hidden md:block'} border-b border-border bg-surface-2/30 py-6 md:py-10`}>
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
               <div>
@@ -1963,7 +2115,7 @@ export default function PersonDetailV2() {
 
       {/* ── 3. SIGNATURE ROLES ("KNOWN FOR") ── */}
       {knownFor.length > 0 && (
-        <section className="border-b border-border py-10 bg-bg">
+        <section className={`${mobileSection === 'about' ? 'block' : 'hidden md:block'} border-b border-border py-6 md:py-10 bg-bg`}>
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <p className="text-brand text-[10px] font-black uppercase tracking-[0.25em] mb-1">Hallmark Work</p>
             <h2 className="text-2xl sm:text-3xl font-heading font-black text-text-primary tracking-tight mb-6">Known For</h2>
@@ -2028,7 +2180,7 @@ export default function PersonDetailV2() {
           return null;
         }
         return (
-        <section className="border-b border-border py-10 bg-surface/10">
+        <section className={`${mobileSection === 'about' ? 'block' : 'hidden md:block'} border-b border-border py-6 md:py-10 bg-surface/10`}>
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
               <div>
@@ -2110,7 +2262,7 @@ export default function PersonDetailV2() {
       })()}
 
       {/* ── 4. COMPREHENSIVE FILMOGRAPHY & THEATRE HUB ── */}
-      <section className="py-12 bg-bg border-b border-border">
+      <section className={`${mobileSection === 'filmography' ? 'block' : 'hidden md:block'} py-6 md:py-12 bg-bg border-b border-border`}>
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           
           {/* Section Header */}
@@ -2276,8 +2428,8 @@ export default function PersonDetailV2() {
               {visibleActiveCredits.length > 0 ? (
                 <>
                   {filmographyView === 'grid' ? (
-                    /* ── POSTER GRID VIEW ── */
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
+                    /* ── POSTER GRID VIEW (3-col on mobile for native app density) ── */
+                    <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-5 md:gap-6">
                       {visibleActiveCredits.map((credit) => {
                         const film = credit.films || {}
                         return (
@@ -2623,7 +2775,7 @@ export default function PersonDetailV2() {
 
       {/* ── 4B. COMMERCIALS & BRAND WORK ── */}
       {commercials.length > 0 && (
-        <section id="commercials-brand-work" className="border-b border-border py-12 bg-surface/15">
+        <section id="commercials-brand-work" className={`${mobileSection === 'brands' ? 'block' : 'hidden md:block'} border-b border-border py-6 md:py-12 bg-surface/15`}>
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
               <div>
@@ -2798,7 +2950,7 @@ export default function PersonDetailV2() {
 
       {/* ── 5. AWARDS & HONORS ARCHIVE (Now Placed BELOW Filmography & Redesigned as Prestige Ledger) ── */}
       {canonicalAwardEntries.length > 0 && (
-        <section ref={awardsRef} id="awards-archive" className="border-b border-border py-12 bg-surface/20">
+        <section ref={awardsRef} id="awards-archive" className={`${mobileSection === 'awards' ? 'block' : 'hidden md:block'} border-b border-border py-6 md:py-12 bg-surface/20`}>
           <div className="max-w-7xl mx-auto px-4 md:px-8">
             
             {/* Header with Title & Stats in a clean, non-wrapping straight line */}
@@ -2992,6 +3144,7 @@ export default function PersonDetailV2() {
         </section>
       )}
 
+      </div>
       {/* ── 7. MODALS ── */}
       {activeVideoModal && (
         <ProVideoTheaterModal

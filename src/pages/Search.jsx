@@ -152,7 +152,7 @@ export default function Search() {
 
       <div className="max-w-7xl mx-auto border-x border-border min-h-screen pb-20 overflow-x-hidden">
         {/* Categories Tabs */}
-        <div className="flex justify-start md:justify-center border-b border-border bg-surface-2/5 divide-x divide-border overflow-x-auto scrollbar-hide">
+        <div className="sticky top-[72px] z-20 flex justify-start md:justify-center liquid-glass-bar md:bg-none md:bg-surface-2/5 md:backdrop-blur-none md:shadow-none border-b border-border md:divide-x md:divide-border overflow-x-auto scrollbar-hide">
           {[
             { id: 'films', label: 'Movies', count: films.length },
             { id: 'people', label: 'People', count: people.length },

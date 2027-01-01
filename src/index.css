@@ -179,8 +179,19 @@
     overflow-x: hidden;
   }
 
+  input,
+  textarea,
   select {
     color: var(--color-text-primary);
+    caret-color: var(--color-text-primary);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-muted);
+  }
+
+  select {
     background-color: var(--color-surface-2);
   }
 
@@ -1000,6 +1011,211 @@
   .light .hero-meta { color: #4B5563; }
   .light .hero-panel-heading { color: #4B5563; }
   .light .hero-panel-sub { color: #6B7280; }
+
+  /* ─── Apple-Style Liquid Glass System (Dark + .light) ─── */
+  .liquid-glass {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.05) 55%,
+      rgba(255, 255, 255, 0.08) 100%
+    );
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    backdrop-filter: blur(26px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      0 8px 28px rgba(0, 0, 0, 0.28);
+  }
+
+  .light .liquid-glass {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(255, 255, 255, 0.52) 60%,
+      rgba(255, 255, 255, 0.66) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+      0 8px 26px rgba(15, 23, 42, 0.10),
+      0 0 0 1px rgba(15, 23, 42, 0.05);
+  }
+
+  /* Frosted horizontal sticky bar (mode tabs, underline tabs, mini-header) */
+  .liquid-glass-bar {
+    background: linear-gradient(
+      180deg,
+      rgba(14, 16, 20, 0.84) 0%,
+      rgba(10, 12, 16, 0.78) 100%
+    );
+    -webkit-backdrop-filter: blur(30px) saturate(200%);
+    backdrop-filter: blur(30px) saturate(200%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 6px 24px rgba(0, 0, 0, 0.24);
+  }
+
+  .light .liquid-glass-bar {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.90) 0%,
+      rgba(248, 250, 252, 0.84) 100%
+    );
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      0 6px 20px rgba(15, 23, 42, 0.07);
+  }
+
+  /* Floating capsule dock (MobileNav bottom bar, segmented pill track) */
+  .liquid-glass-pill {
+    position: relative;
+    background: linear-gradient(
+      165deg,
+      rgba(34, 37, 44, 0.62) 0%,
+      rgba(18, 20, 26, 0.50) 55%,
+      rgba(28, 30, 38, 0.58) 100%
+    );
+    -webkit-backdrop-filter: blur(32px) saturate(210%);
+    backdrop-filter: blur(32px) saturate(210%);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0.5px rgba(255, 255, 255, 0.08),
+      0 14px 40px rgba(0, 0, 0, 0.46),
+      0 2px 8px rgba(0, 0, 0, 0.26);
+  }
+
+  .light .liquid-glass-pill {
+    background: linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.80) 0%,
+      rgba(244, 246, 250, 0.60) 55%,
+      rgba(255, 255, 255, 0.72) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+      0 14px 36px rgba(15, 23, 42, 0.14),
+      0 0 0 1px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Active raised glass lens inside a dock or segmented bar */
+  .liquid-glass-active {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.10) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.44),
+      0 4px 14px rgba(0, 0, 0, 0.24);
+  }
+
+  .light .liquid-glass-active {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(241, 245, 249, 0.86) 100%
+    );
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px rgba(15, 23, 42, 0.10);
+  }
+
+  /* Subtle frosted button/tile inside sheets & menus */
+  .liquid-glass-tile {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.04) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+
+  .light .liquid-glass-tile {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(248, 250, 252, 0.56) 100%
+    );
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Slide-up / slide-over Liquid Glass sheet */
+  .liquid-glass-sheet {
+    background: linear-gradient(
+      180deg,
+      rgba(28, 30, 38, 0.76) 0%,
+      rgba(14, 16, 22, 0.86) 100%
+    );
+    -webkit-backdrop-filter: blur(36px) saturate(210%);
+    backdrop-filter: blur(36px) saturate(210%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+      0 -24px 64px rgba(0, 0, 0, 0.52);
+  }
+
+  .light .liquid-glass-sheet {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(245, 247, 250, 0.80) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 1),
+      0 -20px 56px rgba(15, 23, 42, 0.16),
+      0 0 0 1px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Always-dark translucent glass for controls & badges sitting directly over posters/photos */
+  .liquid-glass-overlay {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(15, 17, 22, 0.42) 55%,
+      rgba(10, 12, 16, 0.52) 100%
+    );
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 8px 24px rgba(0, 0, 0, 0.34);
+  }
+
+  /* Accessibility: honor reduced transparency preference */
+  @media (prefers-reduced-transparency: reduce) {
+    .liquid-glass,
+    .liquid-glass-bar,
+    .liquid-glass-pill,
+    .liquid-glass-sheet,
+    .liquid-glass-tile {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: var(--color-surface);
+      border-color: var(--color-border);
+    }
+    .liquid-glass-overlay {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: rgba(12, 14, 18, 0.9);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+  }
 }
 
 /* Prevent accidental horizontal page wobble on mobile while preserving sticky headers */

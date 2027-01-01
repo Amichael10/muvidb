@@ -74,21 +74,20 @@ const DEFAULT_METRICS = [
 export default function Footer() {
   const { theme } = useTheme();
   const { isAuthenticated } = useAuth();
-  const [metrics, setMetrics] = useState(() => {
+  // Always render DEFAULT_METRICS on first pass so SSR & hydration match; read session cache in useEffect.
+  const [metrics, setMetrics] = useState(DEFAULT_METRICS);
+
+  useEffect(() => {
+    let isMounted = true;
     try {
       const cached = sessionStorage.getItem('muvidb_live_metrics_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed.metrics && Date.now() - parsed.timestamp < 30 * 60 * 1000) {
-          return parsed.metrics;
+          setMetrics(parsed.metrics);
         }
       }
     } catch (_) {}
-    return DEFAULT_METRICS;
-  });
-
-  useEffect(() => {
-    let isMounted = true;
     async function fetchLiveMetrics() {
       try {
         const statsRes = await fetch('/api/content?resource=site-stats');

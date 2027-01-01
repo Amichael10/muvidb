@@ -1087,7 +1087,7 @@ const PeopleList = () => {
 
       <div className="max-w-7xl mx-auto border-x border-border min-h-[600px] pb-24">
         {/* Tier 1: Main Search & Filter Toolbar */}
-        <div className="bg-surface/80 backdrop-blur-md border-b border-border sticky top-16 z-20 transition-all">
+        <div className="liquid-glass-bar md:bg-none md:bg-surface/80 md:backdrop-blur-md md:shadow-none border-b border-border sticky top-[72px] z-20 transition-all">
           <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4">
             {/* Top Toolbar: Search + Action Controls */}
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 sm:gap-3">

@@ -19,6 +19,7 @@ import BoxOfficeBreakdownModal from '../components/film/BoxOfficeBreakdownModal'
 import YouTubeBreakdownModal from '../components/film/YouTubeBreakdownModal';
 import RateMoviePrompt from '../components/film/RateMoviePrompt';
 import WatchOptions from '../components/film/WatchOptions';
+import MobileFilmView from '../components/film/MobileFilmView';
 import { PLATFORMS, isFilmOnPlatform, getWatchUrl } from '../lib/platforms';
 import { getFilmBackdrop, getFilmPoster } from '../lib/filmImages';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -354,8 +355,9 @@ export default function FilmDetail() {
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [activeTab, setActiveTab] = useState('overview-section');
 
-  // Scrollspy observer for sticky tabs
+  // Scrollspy observer for sticky tabs (desktop/tablet only; mobile uses active tab compartment)
   useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
     const sectionIds = [
       'overview-section',
       'episodes-section',
@@ -388,6 +390,11 @@ export default function FilmDetail() {
 
   const scrollToTab = (id) => {
     setActiveTab(id);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      const mainEl = document.getElementById('film-main-tabs');
+      if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -795,7 +802,66 @@ export default function FilmDetail() {
   ];
 
   return (
-    <div className="w-full bg-bg min-h-screen pb-28 md:pb-20">
+    <div className="w-full bg-bg min-h-screen pb-8 md:pb-20">
+      {/* ─── DEDICATED NATIVE-APP MOBILE FILM SHEET (< md) ─── */}
+      <MobileFilmView
+        film={film}
+        slug={slug}
+        user={user}
+        cast={cast}
+        crew={crew}
+        episodes={episodes}
+        relatedFilms={relatedFilms}
+        availablePlatforms={availablePlatforms}
+        fullYoutubeUrl={fullYoutubeUrl}
+        trailerVideoId={trailerVideoId}
+        domGross={domGross}
+        symbol={symbol}
+        formattedGross={formattedGross}
+        showYoutubeViews={showYoutubeViews}
+        criticSummary={criticSummary}
+        ratingValue={ratingValue}
+        inWatchlist={inWatchlist}
+        watchlistLoading={watchlistLoading}
+        onWatchlist={handleWatchlist}
+        userReaction={userReaction}
+        likesCount={likesCount}
+        dislikesCount={dislikesCount}
+        reactionLoading={reactionLoading}
+        onReaction={handleReaction}
+        onSuggestEdit={() => setShowFilmEdit(true)}
+        onReport={() => setShowReport(true)}
+        showReviewForm={showReviewForm}
+        onOpenReviewForm={() => setShowReviewForm(true)}
+        onCloseReviewForm={() => setShowReviewForm(false)}
+        heroLanguages={heroLanguages}
+      />
+
+      {/* Shared Modals (active on both Mobile & Desktop) */}
+      {showFilmEdit && (
+        <SuggestEditModal
+          target="film"
+          targetId={filmId}
+          targetName={formatFilmTitle(film.title)}
+          current={{
+            title: film.title,
+            year: film.year,
+            synopsis: film.synopsis,
+            runtime_minutes: film.runtime_minutes ?? film.duration,
+            language: film.language,
+            countries: film.countries,
+            trailer_youtube_id: film.trailer_youtube_id,
+            tagline: film.tagline,
+          }}
+          onClose={() => setShowFilmEdit(false)}
+        />
+      )}
+      {showReport && (
+        <ReportModal kind="link" targetId={filmId} targetName={formatFilmTitle(film.title)} onClose={() => setShowReport(false)} />
+      )}
+
+      {/* ─── DESKTOP & TABLET FILM PAGE (md+, untouched) ─── */}
+      <div className="hidden md:block">
       {/* 1. CINEMATIC IMDB & NOLLYWIRE HERO STAGE */}
       <section className="relative w-full bg-[#12141a] text-white border-b border-border overflow-hidden">
         {/* Subtle radial ambient atmosphere */}
@@ -823,6 +889,16 @@ export default function FilmDetail() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-black/20" />
 
+              {/* Floating translucent Back button for app-like return */}
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/browse'))}
+                aria-label="Go back"
+                className="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+              >
+                <Icon icon="solar:alt-arrow-left-linear" className="text-lg" />
+              </button>
+
               {/* Central Play Trailer Button or In Cinema Pill */}
               {trailerVideoId ? (
                 <a
@@ -839,7 +915,7 @@ export default function FilmDetail() {
                   </span>
                 </a>
               ) : film.is_in_cinemas ? (
-                <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/85 backdrop-blur-md border border-brand/40 text-[10px] font-black uppercase tracking-wider text-brand shadow-xl">
+                <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/85 backdrop-blur-md border border-brand/40 text-[10px] font-black uppercase tracking-wider text-brand shadow-xl">
                   <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" />
                   <span>In Cinemas</span>
                 </div>
@@ -930,7 +1006,7 @@ export default function FilmDetail() {
                   </div>
                 </div>
                 {film.is_in_cinemas ? (
-                  <Link to="/cinemas" className="shrink-0 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold shadow-md active:scale-95 transition-transform">
+                  <Link to={`/showtimes?film=${encodeURIComponent(film.slug || film.id)}`} className="shrink-0 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-bold shadow-md active:scale-95 transition-transform">
                     Showtimes →
                   </Link>
                 ) : availablePlatforms.length === 1 && (availablePlatforms[0].id === 'youtube' && fullYoutubeUrl) ? (
@@ -1154,8 +1230,52 @@ export default function FilmDetail() {
             </div>
           </div>
 
-          {/* INTEGRATED HERO SCORECARD STRIP (Critics Meter + Audience Popcornmeter + Box Office & YouTube Views) */}
-          <div className="pt-4 sm:pt-6 pb-1">
+          {/* MOBILE COMPACT 1-ROW SCORECARD STRIP (md:hidden) */}
+          <div className="md:hidden pt-3 pb-1 -mx-1 px-1 flex items-stretch gap-2 overflow-x-auto scrollbar-none snap-x snap-mandatory">
+            <button
+              type="button"
+              onClick={() => scrollToTab('reviews-section')}
+              className="snap-start shrink-0 min-w-[104px] px-3 py-2 rounded-xl bg-white/[0.07] border border-white/10 text-left active:scale-95 transition-transform"
+            >
+              <p className="text-[9px] font-black uppercase tracking-wider text-white/55">Critics</p>
+              <p className="text-base font-black text-white leading-tight mt-0.5">
+                {criticSummary.score != null ? `${Math.round(criticSummary.score)}%` : '—'}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToTab('reviews-section')}
+              className="snap-start shrink-0 min-w-[104px] px-3 py-2 rounded-xl bg-white/[0.07] border border-white/10 text-left active:scale-95 transition-transform"
+            >
+              <p className="text-[9px] font-black uppercase tracking-wider text-white/55">Audience</p>
+              <p className="text-base font-black text-amber-400 leading-tight mt-0.5">
+                {ratingValue ? `★ ${ratingValue}` : (film.liked_percent != null ? `${film.liked_percent}%` : '—')}
+              </p>
+            </button>
+            {domGross > 0 && (
+              <Link
+                to={`/films/${film.slug || film.id}/box-office`}
+                className="snap-start shrink-0 min-w-[116px] px-3 py-2 rounded-xl bg-brand/15 border border-brand/35 text-left active:scale-95 transition-transform"
+              >
+                <p className="text-[9px] font-black uppercase tracking-wider text-brand">Box Office</p>
+                <p className="text-base font-black text-white leading-tight mt-0.5">{symbol}{formattedGross}</p>
+              </Link>
+            )}
+            {showYoutubeViews && (
+              <a
+                href={fullYoutubeUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(film.title)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="snap-start shrink-0 min-w-[116px] px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/35 text-left active:scale-95 transition-transform"
+              >
+                <p className="text-[9px] font-black uppercase tracking-wider text-red-400">YouTube</p>
+                <p className="text-base font-black text-white leading-tight mt-0.5">{formatViewCount(film.view_count)}</p>
+              </a>
+            )}
+          </div>
+
+          {/* INTEGRATED HERO SCORECARD STRIP (Desktop md+) */}
+          <div className="hidden md:block pt-4 sm:pt-6 pb-1">
             <div className="flex flex-col lg:flex-row items-stretch gap-3.5 sm:gap-4 w-full">
               <div className="flex-1 min-w-0">
                 <RottenTomatoesScorecard
@@ -1760,10 +1880,11 @@ export default function FilmDetail() {
         </div>
       </section>
 
-      {/* 2. STICKY SUB-NAVIGATION BAR (Nollywire/IMDb scrollspy with native design tokens) */}
+      {/* 2. STICKY SUB-NAVIGATION BAR (True compartments on mobile, scrollspy on md+) */}
       <nav 
+        id="film-main-tabs"
         aria-label="Film sub-navigation"
-        className="sticky top-16 z-30 bg-bg/95 backdrop-blur-md border-b border-border shadow-sm transition-all"
+        className="sticky top-[56px] md:top-16 z-30 bg-bg/95 backdrop-blur-md border-b border-border shadow-sm transition-all scroll-mt-[56px]"
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 flex items-center justify-start gap-1 sm:gap-2 overflow-x-auto no-scrollbar py-2">
           {navTabs.map((tab) => {
@@ -1790,7 +1911,7 @@ export default function FilmDetail() {
       {/* 3. CONTENT SECTIONS (Nollywire & IMDb Clean Architecture) */}
       <main className="max-w-[1440px] mx-auto min-h-[600px] divide-y divide-border">
             {/* Unified Movie Info (Storyline & Synopsis + Production & Industry Specs) */}
-            <div id="overview-section" className="scroll-mt-28">
+            <div id="overview-section" className={`${activeTab === 'overview-section' ? 'block' : 'hidden md:block'} scroll-mt-28`}>
               <FilmSpecsTable
                 film={film}
                 cast={cast}
@@ -1827,27 +1948,6 @@ export default function FilmDetail() {
                 onClose={() => setShowYouTubeBreakdownModal(false)}
               />
             )}
-            {showFilmEdit && (
-              <SuggestEditModal
-                target="film"
-                targetId={filmId}
-                targetName={formatFilmTitle(film.title)}
-                current={{
-                  title: film.title,
-                  year: film.year,
-                  synopsis: film.synopsis,
-                  runtime_minutes: film.runtime_minutes ?? film.duration,
-                  language: film.language,
-                  countries: film.countries,
-                  trailer_youtube_id: film.trailer_youtube_id,
-                  tagline: film.tagline,
-                }}
-                onClose={() => setShowFilmEdit(false)}
-              />
-            )}
-            {showReport && (
-              <ReportModal kind="link" targetId={filmId} targetName={formatFilmTitle(film.title)} onClose={() => setShowReport(false)} />
-            )}
 
             {/* Episodes (for series) */}
             {episodes.length > 0 && (() => {
@@ -1869,7 +1969,7 @@ export default function FilmDetail() {
               });
 
               return (
-              <section id="episodes-section" className="p-8 md:p-12 border-b border-border bg-surface-2/5 scroll-mt-28">
+              <section id="episodes-section" className={`${activeTab === 'episodes-section' ? 'block' : 'hidden md:block'} p-4 sm:p-8 md:p-12 border-b border-border bg-surface-2/5 scroll-mt-28`}>
                 <div className="flex flex-col gap-5 mb-6">
                   <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
                     <h2 className="font-heading font-bold text-2xl md:text-[1.75rem] text-text-primary tracking-tight leading-none flex items-center gap-2">
@@ -2077,7 +2177,7 @@ export default function FilmDetail() {
 
             {/* Cast (Nollywire / IMDb Responsive Grid) */}
             {cast.length > 0 && (
-              <section id="cast-section" className="p-5 sm:p-6 md:p-8 border-b border-border scroll-mt-28">
+              <section id="cast-section" className={`${activeTab === 'cast-section' ? 'block' : 'hidden md:block'} p-4 sm:p-6 md:p-8 border-b border-border scroll-mt-28`}>
                 <div className="flex items-center justify-between mb-5 sm:mb-6">
                   <div className="flex items-center gap-2.5 sm:gap-3">
                     <span className="w-1.5 h-5 sm:h-6 rounded-full bg-brand shrink-0" />
@@ -2146,7 +2246,7 @@ export default function FilmDetail() {
 
             {/* Crew */}
             {crew.length > 0 && (
-              <section id="crew-section" className="p-5 sm:p-6 md:p-8 border-b border-border scroll-mt-28">
+              <section id="crew-section" className={`${activeTab === 'crew-section' ? 'block' : 'hidden md:block'} p-4 sm:p-6 md:p-8 border-b border-border scroll-mt-28`}>
                 <div className="flex items-center gap-2.5 sm:gap-3 mb-2">
                   <span className="w-1.5 h-5 sm:h-6 rounded-full bg-brand shrink-0" />
                   <h2 className="font-heading font-black text-xl sm:text-2xl text-text-primary tracking-tight leading-none">Crew</h2>
@@ -2188,7 +2288,7 @@ export default function FilmDetail() {
               const wins = cleanAwards.filter((a) => a.won !== false).length;
               const nominations = cleanAwards.filter((a) => a.won === false).length;
               return (
-              <section id="awards-section" className="p-8 md:p-12 border-b border-border scroll-mt-28">
+              <section id="awards-section" className={`${activeTab === 'awards-section' ? 'block' : 'hidden md:block'} p-4 sm:p-8 md:p-12 border-b border-border scroll-mt-28`}>
                 <button
                   type="button"
                   onClick={() => setAwardsOpen((prev) => !prev)}
@@ -2265,12 +2365,12 @@ export default function FilmDetail() {
             })()}
 
             {/* Critic Reviews & Quotes */}
-            <div className="px-5 sm:px-6 md:px-8 pt-4">
+            <div className={`${activeTab === 'reviews-section' ? 'block' : 'hidden md:block'} px-4 sm:px-6 md:px-8 pt-4`}>
               <CriticReviewsSection filmId={film.id} user={user} filmSlug={film.slug || slug} />
             </div>
 
             {/* Rotten Tomatoes "What did you think? / Rate it" interactive banner */}
-            <div id="rate-prompt-section" className="px-5 sm:px-6 md:px-8 pt-5">
+            <div id="rate-prompt-section" className={`${activeTab === 'reviews-section' ? 'block' : 'hidden md:block'} px-4 sm:px-6 md:px-8 pt-5`}>
               <RateMoviePrompt
                 filmTitle={formatFilmTitle(film.title)}
                 userReaction={userReaction}
@@ -2286,7 +2386,7 @@ export default function FilmDetail() {
             </div>
 
             {/* Reviews */}
-            <section id="reviews-section" className="p-5 sm:p-6 md:p-8 scroll-mt-28">
+            <section id="reviews-section" className={`${activeTab === 'reviews-section' ? 'block' : 'hidden md:block'} p-4 sm:p-6 md:p-8 scroll-mt-28`}>
               <ReviewSection
                 filmId={film.id}
                 currentUser={user}
@@ -2298,7 +2398,7 @@ export default function FilmDetail() {
             </section>
       {/* More Like This (Nollywire / IMDb Style Responsive Grid) */}
       {relatedFilms.length > 0 && (
-        <section id="related-section" className="p-5 sm:p-6 md:p-8 scroll-mt-28">
+        <section id="related-section" className={`${activeTab === 'related-section' ? 'block' : 'hidden md:block'} p-4 sm:p-6 md:p-8 scroll-mt-28`}>
           <div className="flex items-center justify-between mb-5 sm:mb-6">
             <div className="flex items-center gap-2.5 sm:gap-3">
               <span className="w-1.5 h-5 sm:h-6 rounded-full bg-brand shrink-0" />
@@ -2350,8 +2450,8 @@ export default function FilmDetail() {
       )}
     </main>
 
-    {/* ── MOBILE STICKY BOTTOM ACTION DOCK (md:hidden) ── */}
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#0B0D10]/95 backdrop-blur-xl border-t border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2.5 md:hidden shadow-[0_-8px_25px_rgba(0,0,0,0.85)] pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+    {/* ── MOBILE STICKY BOTTOM ACTION DOCK (md:hidden, theme-aware) ── */}
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-xl border-t border-border px-3.5 py-2.5 flex items-center justify-between gap-2.5 md:hidden shadow-[0_-8px_25px_rgba(0,0,0,0.22)] pb-[max(0.625rem,env(safe-area-inset-bottom))]">
       {/* 1. Primary Action Button */}
       {availablePlatforms.length > 0 && availablePlatforms[0].id === 'youtube' && fullYoutubeUrl ? (
         <a
@@ -2365,11 +2465,11 @@ export default function FilmDetail() {
         </a>
       ) : film.is_in_cinemas ? (
         <Link
-          to="/cinemas"
+          to={`/showtimes?film=${encodeURIComponent(film.slug || film.id)}`}
           className="flex-1 min-h-[42px] px-3.5 rounded-xl bg-brand hover:bg-brand/90 text-white text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg active:scale-98 transition-all"
         >
           <Icon icon="solar:ticket-bold" className="text-base" />
-          <span className="truncate">In Cinemas</span>
+          <span className="truncate">Showtimes</span>
         </Link>
       ) : availablePlatforms.length > 0 ? (
         <button
@@ -2410,7 +2510,7 @@ export default function FilmDetail() {
         className={`w-11 h-11 shrink-0 rounded-xl border flex items-center justify-center transition-all active:scale-95 ${
           inWatchlist
             ? 'bg-brand/20 border-brand text-brand'
-            : 'bg-white/[0.08] border-white/15 text-white/80 hover:text-white'
+            : 'bg-surface-2 border-border text-text-primary hover:text-brand'
         }`}
         title={inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
         aria-label="Toggle Watchlist"
@@ -2423,10 +2523,9 @@ export default function FilmDetail() {
         type="button"
         onClick={() => {
           setShowReviewForm(true);
-          const el = document.getElementById('rate-prompt-section') || document.getElementById('reviews-section');
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
+          scrollToTab('reviews-section');
         }}
-        className="w-11 h-11 shrink-0 rounded-xl bg-white/[0.08] border border-white/15 text-amber-400 hover:text-amber-300 flex items-center justify-center transition-all active:scale-95"
+        className="w-11 h-11 shrink-0 rounded-xl bg-surface-2 border border-border text-amber-500 hover:text-amber-400 flex items-center justify-center transition-all active:scale-95"
         title="Rate & Review"
         aria-label="Rate this movie"
       >
@@ -2448,13 +2547,14 @@ export default function FilmDetail() {
             toast.success('Link copied to clipboard!');
           }
         }}
-        className="w-11 h-11 shrink-0 rounded-xl bg-white/[0.08] border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-all active:scale-95"
+        className="w-11 h-11 shrink-0 rounded-xl bg-surface-2 border border-border text-text-primary hover:text-brand flex items-center justify-center transition-all active:scale-95"
         title="Share Film"
         aria-label="Share Film"
       >
         <Icon icon="solar:share-linear" className="text-lg" />
       </button>
     </div>
+      </div>
   </div>
 );
 }

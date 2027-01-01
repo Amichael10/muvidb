@@ -101,7 +101,7 @@ export default function HomeCommandHero({
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full h-[calc(76vh+72px)] min-h-[612px] max-h-[832px] md:h-[calc(64vh+72px)] md:min-h-[592px] md:max-h-[752px] lg:min-h-[672px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
+        className="relative w-full h-[calc(58vh+72px)] min-h-[455px] max-h-[560px] md:h-[calc(64vh+72px)] md:min-h-[592px] md:max-h-[752px] lg:min-h-[672px] overflow-hidden bg-surface flex flex-col justify-end group select-none"
       >
         {isLoadingHero && !activeFilm ? (
           <div className="absolute inset-0 bg-surface-2 animate-pulse" />
@@ -280,9 +280,29 @@ export default function HomeCommandHero({
                   </div>
                 </div>
 
-                {/* Square Poster Thumbnails Switcher */}
+                {/* Mobile: Slim progress-bar pager dots (saves vertical fold space) */}
                 {slides.length > 1 && (
-                  <div className="flex items-center gap-1.5 sm:gap-2 self-start lg:self-end max-w-full overflow-x-auto scrollbar-hide bg-black/45 backdrop-blur-md p-1.5 rounded-xl border border-white/15">
+                  <div className="flex md:hidden items-center gap-1.5 self-start pt-1" role="tablist" aria-label="Featured slides">
+                    {slides.map((s, idx) => {
+                      const isActive = idx === safeIdx;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setSlideIdx(idx)}
+                          aria-label={`Show slide ${idx + 1}`}
+                          className={`h-1 rounded-full transition-all cursor-pointer ${
+                            isActive ? 'w-7 bg-brand' : 'w-2 bg-white/40 hover:bg-white/70'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Desktop & Tablet: Square Poster Thumbnails Switcher */}
+                {slides.length > 1 && (
+                  <div className="hidden md:flex items-center gap-2 self-start lg:self-end max-w-full overflow-x-auto scrollbar-hide bg-black/45 backdrop-blur-md p-1.5 rounded-xl border border-white/15">
                     {slides.map((s, idx) => {
                       const isActive = idx === safeIdx;
                       const sTitle = formatFilmTitle(s.title);
@@ -318,8 +338,8 @@ export default function HomeCommandHero({
         ) : null}
       </div>
 
-      {/* ─── ANCHORED QUICK DISCOVERY BAR ─── */}
-      <div className="bg-surface/90 backdrop-blur-xl border-t border-border/70">
+      {/* ─── ANCHORED QUICK DISCOVERY BAR (Sticky below header on mobile) ─── */}
+      <div className="sticky top-[56px] md:static z-30 bg-bg/92 md:bg-surface/90 backdrop-blur-xl border-t border-b md:border-b-0 border-border/70">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center gap-2 overflow-x-auto scrollbar-hide snap-x snap-mandatory">
           {QUICK_JUMPS.map((item) => (
             <Link

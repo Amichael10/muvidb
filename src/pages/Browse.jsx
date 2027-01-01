@@ -7,6 +7,7 @@ import FilmCard from '../components/film/FilmCard';
 import SkeletonCard from '../components/ui/SkeletonCard';
 import { Skeleton } from '../components/ui/Skeleton';
 import PageHeader from '../components/ui/PageHeader';
+import MobileBrowseView from '../components/browse/MobileBrowseView';
 import { PLATFORMS, platformFilter } from '../lib/platforms';
 import { NFVCB_RATING_OPTIONS } from '../lib/contributions';
 import { AFRICAN_COUNTRY_NAMES } from '../utils/africanCountries';
@@ -312,6 +313,39 @@ export default function Browse() {
 
   return (
     <div className="min-h-screen bg-bg overflow-x-clip">
+      <MobileBrowseView
+        activeTab={activeTab}
+        onTypeSwitch={handleTypeSwitch}
+        films={films}
+        totalCount={totalCount}
+        loading={loading}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        dbGenres={dbGenres}
+        dbCountries={dbCountries}
+        platforms={PLATFORMS}
+        yearOptions={yearOptions}
+        nfvcbRatings={nfvcbRatings}
+        selectedGenres={selectedGenres}
+        selectedCountries={selectedCountries}
+        selectedPlatform={selectedPlatform}
+        setSelectedPlatform={setSelectedPlatform}
+        selectedYear={selectedYear}
+        setSelectedYear={setSelectedYear}
+        selectedRatings={selectedRatings}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        toggleGenre={toggleGenre}
+        toggleCountry={toggleCountry}
+        toggleRating={toggleRating}
+        clearAll={clearAll}
+        resetPage={resetPage}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        goToPage={goToPage}
+      />
+
+      <div className="hidden md:block">
       <PageHeader
         icon={activeTab === 'series' ? 'solar:tv-bold' : 'solar:clapperboard-play-bold'}
         eyebrow="Browse"
@@ -667,6 +701,7 @@ export default function Browse() {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

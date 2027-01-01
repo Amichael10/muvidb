@@ -51,25 +51,31 @@ export default function MobilePlayDetailView({
         />
 
         {/* Ambient Gradient Scrims */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D10] via-[#0B0D10]/50 to-black/40 pointer-events-none" />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.08) 32%, rgba(0,0,0,0.72) 72%, var(--color-bg, #080A0D) 100%)',
+          }}
+        />
 
         {/* Top Floating Navigation */}
         <div className="absolute top-3 left-4 right-4 flex items-center justify-between z-20">
           <Link
             to="/plays"
-            className="w-10 h-10 rounded-full bg-black/60 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-95 transition-all shadow-md"
+            className="w-10 h-10 rounded-full liquid-glass-overlay flex items-center justify-center text-white active:scale-95 transition-all"
             aria-label="Back to Theatre Index"
           >
             <Icon icon="solar:alt-arrow-left-linear" className="text-xl" />
           </Link>
 
           {/* Status Badge */}
-          <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider backdrop-blur-md border shadow-lg ${
+          <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider liquid-glass-overlay ${
             isRunning
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+              ? 'text-emerald-300'
               : isUpcoming
-                ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
-                : 'bg-black/60 text-text-muted border-white/10'
+                ? 'text-sky-300'
+                : 'text-white/80'
           }`}>
             {isRunning && (
               <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -147,9 +153,9 @@ export default function MobilePlayDetailView({
         </div>
       </div>
 
-      {/* 2. TABBED SECTION CONTROLLER */}
-      <div className="sticky top-14 z-30 w-full bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/5 px-4 py-2 shadow-md shadow-black/40">
-        <div className="grid grid-cols-3 gap-1 bg-surface-2/60 p-1 rounded-xl border border-border/60">
+      {/* 2. LIQUID GLASS TABBED SECTION CONTROLLER */}
+      <div className="sticky top-[72px] z-30 w-full liquid-glass-bar px-4 py-2">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-full liquid-glass-pill">
           {[
             { id: 'overview', label: 'Overview', icon: 'solar:info-circle-linear' },
             { id: 'ensemble', label: `Cast (${uniquePerformers.length})`, icon: 'solar:users-group-two-rounded-linear' },
@@ -160,9 +166,9 @@ export default function MobilePlayDetailView({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all min-h-[38px] select-none ${
+                className={`flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-bold transition-all min-h-[36px] select-none cursor-pointer ${
                   isActive
-                    ? 'bg-brand text-white shadow-sm shadow-brand/30'
+                    ? 'liquid-glass-active text-text-primary'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
