@@ -54,6 +54,40 @@
     font: inherit;
   }
 
+  /* Fat, thumb-friendly range sliders for mobile & desktop */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 3px solid #ff5c00;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    transition: transform 140ms ease;
+  }
+  input[type='range']::-webkit-slider-thumb:active {
+    transform: scale(1.16);
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 3px solid #ff5c00;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;

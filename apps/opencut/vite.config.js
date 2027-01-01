@@ -743,7 +743,7 @@ function renderPlugin() {
         }
       });
 
-      // SetSnitch-style Storyboard / Anime Panel Generator (Gemini Imagen if enabled, else instant SVG panel)
+      // SetSnitch-style Storyboard / Anime Panel Generator (Gemini Flash Image + clear quota message)
       server.middlewares.use('/api/selftape-sketch', async (request, response) => {
         if (request.method !== 'POST') {
           response.statusCode = 405;
@@ -754,46 +754,60 @@ function renderPlugin() {
           const body = await readRequestBody(request);
           const { visualPrompt, styleMode = 'anime' } = JSON.parse(body || '{}');
           const styleHint = {
-            sketch: 'rough black and white film director pencil storyboard sketch on off-white drafting paper, expressive charcoal shading, framing marks, no text',
+            sketch: 'rough black and white film director pencil storyboard sketch on off-white drafting paper, expressive charcoal shading, framing marks, no text or letters',
             anime: 'crisp Japanese anime manga panel illustration, dramatic ink linework, screentone shading, expressive cinematic composition, high contrast, no speech bubbles or text',
-            comic: 'rich graphic novel comic book panel, bold ink outlines, warm amber and deep indigo noir lighting, halftone texture, no text',
-            lookbook: 'cinematic 35mm movie still color lookbook frame, African Nollywood cinema aesthetic, dramatic motivated lighting, shallow depth of field, no text',
+            comic: 'rich graphic novel comic book panel, bold ink outlines, warm amber and deep indigo noir lighting, halftone texture, no text or letters',
+            lookbook: 'cinematic 35mm movie still color lookbook frame, African Nollywood cinema aesthetic, dramatic motivated lighting, shallow depth of field, no text or letters',
           }[styleMode] || 'clean film storyboard sketch, no text';
 
           const prompt = `${styleHint}. ${String(visualPrompt || '').slice(0, 260)}.`;
-          const geminiKeys = [rootEnv.GEMINI_API_KEY, rootEnv.GEMINI_API_KEY_2, rootEnv.GEMINI_API_KEY_3].filter(Boolean);
+          const geminiKeys = [
+            rootEnv.GEMINI_API_KEY, rootEnv.GEMINI_API_KEY_2, rootEnv.GEMINI_API_KEY_3,
+            rootEnv.GEMINI_API_KEY_4, rootEnv.GEMINI_API_KEY_5, rootEnv.GEMINI_API_KEY_6, rootEnv.GEMINI_API_KEY_7,
+          ].filter(Boolean);
 
-          for (const gKey of geminiKeys) {
-            try {
-              const gRes = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(gKey)}`,
-                {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    instances: [{ prompt }],
-                    parameters: { sampleCount: 1, aspectRatio: '16:9' },
-                  }),
-                }
-              );
-              if (gRes.ok) {
+          let lastStatus = 0;
+          let lastErr = '';
+          for (const model of ['gemini-2.5-flash-image', 'gemini-3.1-flash-lite-image']) {
+            for (const gKey of geminiKeys) {
+              try {
+                const gRes = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gKey)}`,
+                  {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      contents: [{ parts: [{ text: prompt }] }],
+                      generationConfig: { responseModalities: ['IMAGE'] },
+                    }),
+                  }
+                );
                 const gJson = await gRes.json();
-                const b64 = gJson?.predictions?.[0]?.bytesBase64Encoded;
-                if (b64) {
-                  response.statusCode = 200;
-                  response.setHeader('Content-Type', 'application/json');
-                  response.end(JSON.stringify({ imageUrl: `data:image/png;base64,${b64}`, engine: 'gemini-imagen-3' }));
-                  return;
+                if (gRes.ok) {
+                  const imgPart = (gJson?.candidates?.[0]?.content?.parts || []).find((p) => p?.inlineData?.data);
+                  if (imgPart) {
+                    const mime = imgPart.inlineData.mimeType || 'image/png';
+                    response.statusCode = 200;
+                    response.setHeader('Content-Type', 'application/json');
+                    response.end(JSON.stringify({ imageUrl: `data:${mime};base64,${imgPart.inlineData.data}`, engine: model }));
+                    return;
+                  }
+                } else {
+                  lastStatus = gRes.status;
+                  lastErr = String(gJson?.error?.message || '').slice(0, 140);
                 }
+              } catch (e) {
+                lastErr = e.message;
               }
-            } catch {
-              // try next key or fall back gracefully
             }
           }
 
           response.statusCode = 200;
           response.setHeader('Content-Type', 'application/json');
-          response.end(JSON.stringify({ imageUrl: null, engine: 'svg-fallback', message: 'Using instant illustrated storyboard panel (enable Gemini Imagen billing for photoreal AI panels).' }));
+          const msg = lastStatus === 402 || lastStatus === 429
+            ? 'Gemini image credits/quota are depleted — top up AI Studio billing (or add OPENAI_API_KEY) to paint real AI artwork. Showing instant illustrated panel.'
+            : (lastErr || 'AI image generation unavailable — showing instant illustrated panel.');
+          response.end(JSON.stringify({ imageUrl: null, engine: 'svg-fallback', status: lastStatus, message: msg }));
         } catch (error) {
           response.statusCode = 200;
           response.setHeader('Content-Type', 'application/json');

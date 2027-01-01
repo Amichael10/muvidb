@@ -17,6 +17,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return handleSemanticSearch(req, res);
   }
 
+  if (op.startsWith('selftape-') || pathname.includes('/selftape-')) {
+    const selftapeOp = op.startsWith('selftape-')
+      ? op
+      : pathname.match(/\/(selftape-[a-z]+)/)?.[1] || op;
+    const { handleSelfTapeOp } = await import('./_lib/selftape_handler.js');
+    return handleSelfTapeOp(req, res, selftapeOp);
+  }
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   // This endpoint performs privileged, service-role DB writes (renaming

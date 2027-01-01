@@ -38,6 +38,8 @@ export default function StoryboardBookTab({
 }) {
   const [runningBreakdown, setRunningBreakdown] = useState(false);
   const [sketchingId, setSketchingId] = useState('');
+  const [batchProgress, setBatchProgress] = useState(null); // { done, total }
+  const [aiNotice, setAiNotice] = useState('');
   const [bookModalOpen, setBookModalOpen] = useState(false);
   const [activeSceneIdx, setActiveSceneIdx] = useState(0);
   const [engineLabel, setEngineLabel] = useState('');
@@ -88,6 +90,7 @@ export default function StoryboardBookTab({
 
   const renderAiPanel = async (sceneId, shot) => {
     setSketchingId(shot.id);
+    setAiNotice('');
     try {
       const res = await fetch('/api/selftape-sketch', {
         method: 'POST',
@@ -105,15 +108,65 @@ export default function StoryboardBookTab({
               }
         );
         setScenes(base);
-        showToast?.(`AI panel rendered (${data.engine})`);
-      } else {
-        showToast?.(data.message || 'Showing instant illustrated panel');
+        showToast?.(`AI panel painted (${data.engine})`);
+        return { ok: true };
       }
+      const msg = data.message || 'Showing instant illustrated panel.';
+      setAiNotice(msg);
+      showToast?.(msg);
+      return { ok: false, message: msg };
     } catch {
-      showToast?.('Showing instant illustrated panel');
+      const msg = 'Could not reach AI painter — showing instant illustrated panel.';
+      setAiNotice(msg);
+      showToast?.(msg);
+      return { ok: false, message: msg };
     } finally {
       setSketchingId('');
     }
+  };
+
+  // One-tap: paint every shot in the active scene in the selected style!
+  const generateAllPanels = async () => {
+    if (!activeScene?.shots?.length || batchProgress) return;
+    setAiNotice('');
+    let working = effectiveScenes;
+    const total = activeScene.shots.length;
+    for (let i = 0; i < total; i++) {
+      const shot = activeScene.shots[i];
+      setBatchProgress({ done: i, total });
+      try {
+        const res = await fetch('/api/selftape-sketch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visualPrompt: shot.visualPrompt || shot.action, styleMode }),
+        });
+        const data = await res.json();
+        if (data.imageUrl) {
+          working = working.map((sc) =>
+            sc.id !== activeScene.id
+              ? sc
+              : {
+                  ...sc,
+                  shots: sc.shots.map((sh) => (sh.id === shot.id ? { ...sh, imageUrl: data.imageUrl } : sh)),
+                }
+          );
+          setScenes(working);
+        } else {
+          // Stop batch early if key credits/quota are depleted
+          const msg = data.message || 'AI image credits unavailable right now.';
+          setAiNotice(msg);
+          showToast?.(msg);
+          setBatchProgress(null);
+          return;
+        }
+      } catch {
+        setAiNotice('AI painter unreachable right now.');
+        setBatchProgress(null);
+        return;
+      }
+    }
+    setBatchProgress(null);
+    showToast?.(`Painted all ${total} panels in ${BOOK_STYLES.find((s) => s.id === styleMode)?.label}!`);
   };
 
   const cycleShotEmotion = (sceneId, shotId) => {
@@ -183,59 +236,85 @@ export default function StoryboardBookTab({
 
   return (
     <div className="space-y-3.5">
-      {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Top Action Bar (thumb-friendly mobile sizes!) */}
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={runningBreakdown}
           onClick={runAiBreakdown}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#ff5c00] px-3 py-2 text-[11px] font-bold text-white shadow-[0_0_20px_rgba(255,92,0,0.3)] transition hover:bg-[#ff7020] disabled:opacity-70"
+          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#ff5c00] px-3.5 py-2.5 text-xs font-bold text-white shadow-[0_0_20px_rgba(255,92,0,0.3)] transition hover:bg-[#ff7020] disabled:opacity-70"
         >
           {runningBreakdown ? (
-            <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white" />
           ) : (
-            <Icon name="sparkles" className="h-3.5 w-3.5" />
+            <Icon name="sparkles" className="h-4 w-4" />
           )}
-          <span>{runningBreakdown ? 'Breaking down script...' : 'AI Breakdown'}</span>
+          <span>{runningBreakdown ? 'Analyzing...' : 'AI Breakdown'}</span>
         </button>
         <button
           type="button"
           onClick={() => setBookModalOpen(true)}
-          className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-[11px] font-bold text-white transition hover:bg-white/[0.12]"
+          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/[0.14]"
         >
-          <Icon name="eye" className="h-3.5 w-3.5" />
+          <Icon name="eye" className="h-4 w-4" />
           <span>Open Book</span>
         </button>
       </div>
 
       {/* Style Switcher */}
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-2.5">
-        <div className="mb-1.5 flex items-center justify-between text-[10px]">
-          <span className="font-mono font-bold uppercase tracking-[0.14em] text-white/55">
-            Book Visual Style
+      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3">
+        <div className="mb-2 flex items-center justify-between text-xs">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-white/65">
+            Book Style
           </span>
           {engineLabel && (
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300">
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
               {engineLabel}
             </span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-1">
+        <div className="grid grid-cols-2 gap-1.5">
           {BOOK_STYLES.map((st) => (
             <button
               key={st.id}
               type="button"
               onClick={() => setStyleMode(st.id)}
-              className={`rounded-lg py-1.5 text-[10px] font-bold transition ${
+              className={`min-h-[40px] rounded-xl py-2 text-xs font-bold transition ${
                 styleMode === st.id
                   ? 'bg-white text-black shadow-sm'
-                  : 'bg-white/[0.04] text-white/60 hover:text-white'
+                  : 'bg-white/[0.06] text-white/75 hover:text-white'
               }`}
             >
               {st.label}
             </button>
           ))}
         </div>
+
+        {/* One-tap Generate All Panels in Selected Style */}
+        <button
+          type="button"
+          disabled={Boolean(batchProgress) || !activeScene?.shots?.length}
+          onClick={generateAllPanels}
+          className="mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#ff5c00]/45 bg-[#ff5c00]/18 px-3 py-2 text-xs font-bold text-orange-100 transition hover:bg-[#ff5c00]/30 disabled:opacity-60"
+        >
+          {batchProgress ? (
+            <>
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+              <span>Painting panel {batchProgress.done + 1} / {batchProgress.total}...</span>
+            </>
+          ) : (
+            <>
+              <Icon name="sparkles" className="h-4 w-4 text-[#ff8a4c]" />
+              <span>Paint All Panels as {BOOK_STYLES.find((s) => s.id === styleMode)?.label}</span>
+            </>
+          )}
+        </button>
+
+        {aiNotice && (
+          <p className="mt-2 rounded-xl border border-amber-400/35 bg-amber-500/12 px-3 py-2 text-xs leading-relaxed text-amber-100">
+            {aiNotice}
+          </p>
+        )}
       </div>
 
       {/* Scene Picker */}

@@ -2176,72 +2176,72 @@ export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
                   <p className="text-[11px] font-bold text-white/70">Video Quality</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {RESOLUTION_PRESETS.slice(1).map((rp) => (
-                      <button
-                        key={rp.id}
-                        type="button"
-                        onClick={() => setResId(rp.id)}
-                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
-                          resId === rp.id ? 'bg-[#ff5c00] text-white' : 'bg-white/[0.06] text-white/70'
-                        }`}
-                      >
-                        {rp.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
-                  <p className="text-[11px] font-bold text-white/70">Clean Audio</p>
-                  <button
-                    type="button"
-                    onClick={() => setMagicAudioMode((m) => (m === 'off' ? 'studio' : 'off'))}
-                    className={`w-full rounded-xl py-2 text-xs font-bold ${
-                      magicAudioMode !== 'off' ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' : 'bg-white/[0.06] text-white/70'
-                    }`}
-                  >
-                    {magicAudioMode !== 'off' ? 'Noise Filter ON' : 'Noise Filter OFF'}
-                  </button>
+                <div className="flex flex-wrap gap-2">
+                  {RESOLUTION_PRESETS.slice(1).map((rp) => (
+                    <button
+                      key={rp.id}
+                      type="button"
+                      onClick={() => setResId(rp.id)}
+                      className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-bold ${
+                        resId === rp.id ? 'bg-[#ff5c00] text-white' : 'bg-white/[0.08] text-white/80'
+                      }`}
+                    >
+                      {rp.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-
-              {/* Simple toggles */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 space-y-2.5">
+                <p className="text-xs font-bold text-white/80">Clean Audio</p>
                 <button
                   type="button"
-                  onClick={() => setShowGuides((v) => !v)}
-                  className={`rounded-2xl border py-3 text-xs font-bold ${
-                    showGuides ? 'border-[#ff5c00]/50 bg-[#ff5c00]/20 text-orange-100' : 'border-white/10 bg-white/[0.04] text-white/75'
+                  onClick={() => setMagicAudioMode((m) => (m === 'off' ? 'studio' : 'off'))}
+                  className={`min-h-[42px] w-full rounded-xl py-2.5 text-xs font-bold ${
+                    magicAudioMode !== 'off' ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' : 'bg-white/[0.08] text-white/80'
                   }`}
                 >
-                  Eyeline Grid: {showGuides ? 'On' : 'Off'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setShowSlateCard((v) => !v); setShowMobileMore(false); }}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
-                >
-                  Audition Slate
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileMore(false);
-                    if (!liveRoomCode) setLiveRoomCode(createRoomCode());
-                    setShowLiveModal(true);
-                  }}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
-                >
-                  Invite Live Reader
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCamEnabled((v) => !v)}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
-                >
-                  Camera: {camEnabled ? 'On' : 'Off'}
+                  {magicAudioMode !== 'off' ? 'Noise Filter ON' : 'Noise Filter OFF'}
                 </button>
               </div>
+            </div>
+
+            {/* Simple toggles */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowGuides((v) => !v)}
+                className={`min-h-[46px] rounded-2xl border py-3 text-xs font-bold ${
+                  showGuides ? 'border-[#ff5c00]/50 bg-[#ff5c00]/20 text-orange-100' : 'border-white/10 bg-white/[0.06] text-white/80'
+                }`}
+              >
+                Eyeline Grid: {showGuides ? 'On' : 'Off'}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowSlateCard((v) => !v); setShowMobileMore(false); }}
+                className="min-h-[46px] rounded-2xl border border-white/10 bg-white/[0.06] py-3 text-xs font-bold text-white"
+              >
+                Audition Slate
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMobileMore(false);
+                  if (!liveRoomCode) setLiveRoomCode(createRoomCode());
+                  setShowLiveModal(true);
+                }}
+                className="min-h-[46px] rounded-2xl border border-white/10 bg-white/[0.06] py-3 text-xs font-bold text-white"
+              >
+                Invite Live Reader
+              </button>
+              <button
+                type="button"
+                onClick={() => setCamEnabled((v) => !v)}
+                className="min-h-[46px] rounded-2xl border border-white/10 bg-white/[0.06] py-3 text-xs font-bold text-white"
+              >
+                Camera: {camEnabled ? 'On' : 'Off'}
+              </button>
+            </div>
 
               {onOpenEditor && (
                 <button
@@ -2272,26 +2272,26 @@ export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
           style={{ backgroundColor: 'rgba(14, 16, 21, 0.97)' }}
         >
           <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/25 lg:hidden" />
-          {/* Drawer Tabs */}
-          <div className="grid grid-cols-5 border-b border-white/[0.08] p-1.5">
+          {/* Drawer Tabs (bigger thumb-friendly labels!) */}
+          <div className="grid grid-cols-5 border-b border-white/[0.08] p-1.5 gap-1">
             {[
               { id: 'rehearse', label: 'Rehearse', icon: 'headphones' },
-              { id: 'script', label: 'Sides', icon: 'script' },
+              { id: 'script', label: 'Script', icon: 'script' },
               { id: 'book', label: 'Book', icon: 'sparkles' },
               { id: 'brief', label: 'Brief', icon: 'list' },
-              { id: 'takes', label: `Takes (${takes.length})`, icon: 'film' },
+              { id: 'takes', label: `Takes${takes.length ? ` (${takes.length})` : ''}`, icon: 'film' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-bold transition ${
+                className={`flex min-h-[46px] flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold transition ${
                   activeTab === tab.id
-                    ? 'bg-white/[0.1] text-white shadow-inner'
-                    : 'text-white/50 hover:bg-white/[0.04] hover:text-white/80'
+                    ? 'bg-white/[0.12] text-white shadow-inner'
+                    : 'text-white/55 hover:bg-white/[0.05] hover:text-white/85'
                 }`}
               >
-                <Icon name={tab.icon} className="h-3.5 w-3.5" />
+                <Icon name={tab.icon} className="h-4 w-4" />
                 <span>{tab.label}</span>
               </button>
             ))}
@@ -2393,16 +2393,16 @@ export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
                       Hold Peek
                     </button>
                   </div>
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className="grid grid-cols-4 gap-1.5">
                     {MEMORY_MODES.map((mm) => (
                       <button
                         key={mm.id}
                         type="button"
                         onClick={() => setMemoryMode(mm.id)}
-                        className={`rounded-lg py-1.5 text-[10px] font-bold transition ${
+                        className={`min-h-[38px] rounded-xl py-2 text-[11px] font-bold transition ${
                           memoryMode === mm.id
                             ? 'bg-white text-black'
-                            : 'bg-white/[0.05] text-white/60 hover:text-white'
+                            : 'bg-white/[0.06] text-white/75 hover:text-white'
                         }`}
                       >
                         {mm.label}
@@ -2424,14 +2424,14 @@ export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
                   </div>
 
                   {/* Engine switcher */}
-                  <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-black/40 p-0.5">
+                  <div className="mt-2.5 grid grid-cols-2 gap-1 rounded-xl bg-black/40 p-1">
                     <button
                       type="button"
                       onClick={() => setTtsEngine('elevenlabs')}
-                      className={`rounded-md py-1 text-[10px] font-bold transition ${
+                      className={`min-h-[38px] rounded-lg py-2 text-xs font-bold transition ${
                         ttsEngine === 'elevenlabs'
                           ? 'bg-[#ff5c00] text-white'
-                          : 'text-white/55 hover:text-white'
+                          : 'text-white/65 hover:text-white'
                       }`}
                     >
                       ElevenLabs {studioConfig.hasElevenLabs ? '●' : '(off)'}
@@ -2439,10 +2439,10 @@ export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
                     <button
                       type="button"
                       onClick={() => setTtsEngine('browser')}
-                      className={`rounded-md py-1 text-[10px] font-bold transition ${
+                      className={`min-h-[38px] rounded-lg py-2 text-xs font-bold transition ${
                         ttsEngine === 'browser'
                           ? 'bg-white text-black'
-                          : 'text-white/55 hover:text-white'
+                          : 'text-white/65 hover:text-white'
                       }`}
                     >
                       Browser (Free)

@@ -226,6 +226,10 @@
       "destination": "/api/ai?op=semantic-search"
     },
     {
+      "source": "/api/selftape-:op",
+      "destination": "/api/ai?op=selftape-:op"
+    },
+    {
       "source": "/api/external",
       "destination": "/api/media?op=external"
     },
