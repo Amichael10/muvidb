@@ -28,7 +28,7 @@ export default function StudioShell() {
 
   return (
     <div className="min-h-screen bg-[#07080a] text-white">
-      <header className="sticky top-0 z-50 flex h-[52px] items-center justify-between border-b border-white/[0.08] bg-[#0a0b0e]/95 px-4 backdrop-blur-xl">
+      <header className={`${!isGuest && mode === 'selftape' ? 'hidden lg:flex' : 'flex'} sticky top-0 z-50 h-[52px] items-center justify-between border-b border-white/[0.08] bg-[#0a0b0e]/95 px-4 backdrop-blur-xl`}>
         <div className="flex items-center gap-3">
           <img
             src="/assets/images/muvidb-logo.svg"
@@ -87,7 +87,7 @@ export default function StudioShell() {
           supabaseAnonKey={studioConfig.supabaseAnonKey}
         />
       ) : mode === 'selftape' ? (
-        <SelfTapeStudio studioConfig={studioConfig} />
+        <SelfTapeStudio studioConfig={studioConfig} onOpenEditor={() => setMode('editor')} />
       ) : (
         <PromoReelApp />
       )}

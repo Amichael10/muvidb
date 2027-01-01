@@ -55,7 +55,7 @@ const MEMORY_MODES = [
   { id: 'offbook', label: 'Off-Book' },
 ];
 
-export default function SelfTapeStudio({ studioConfig = {} }) {
+export default function SelfTapeStudio({ studioConfig = {}, onOpenEditor }) {
   const saved = useMemo(() => loadStudioState() || {}, []);
   const urlParams = useMemo(() => new URLSearchParams(window.location.search), []);
 
@@ -93,6 +93,7 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
   const [softEnhance, setSoftEnhance] = useState(saved.softEnhance ?? true);
   const [bakeEnhance, setBakeEnhance] = useState(saved.bakeEnhance ?? false);
   const [showLightPopover, setShowLightPopover] = useState(false);
+  const [showMobileMore, setShowMobileMore] = useState(false);
 
   // Recording state
   const [countdown, setCountdown] = useState(0);
@@ -1142,11 +1143,11 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
     : resId.toUpperCase();
 
   return (
-    <div className="st-root relative flex h-[calc(100dvh-52px)] w-full flex-col overflow-hidden bg-[#07080a] text-white lg:flex-row">
+    <div className="st-root relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#07080a] text-white lg:h-[calc(100vh-52px)] lg:flex-row">
       {/* SNAPCHAT-STYLE FULL-SCREEN BEAUTY FILL LIGHT (bright white bounce illuminates your real face!) */}
       {(lightMode === 'ring' || lightMode === 'softbox') && (
         <div
-          className="pointer-events-none absolute inset-0 z-0 transition-all duration-300"
+          className="pointer-events-none absolute inset-0 z-0 hidden transition-all duration-300 lg:block"
           style={{ background: lightSurroundBg }}
         />
       )}
@@ -1159,10 +1160,10 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
         />
       )}
 
-      {/* CENTER STAGE (Friendly Guided Bar + Hero Monitor + Compact Controls) */}
-      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col items-center justify-between px-3 py-2 sm:px-5 sm:py-3">
-        {/* Intuitive Guided Top Bar (3 simple steps for everyone, dark-frosted over bright flash!) */}
-        <div className="mb-2 flex w-full max-w-5xl items-center justify-between gap-2 rounded-2xl border border-white/15 px-2 py-1.5 backdrop-blur-xl" style={{ backgroundColor: 'rgba(10, 12, 16, 0.88)' }}>
+      {/* CENTER STAGE (Full-bleed TikTok/Snapchat camera on Mobile · Guided Studio on Desktop!) */}
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col items-center justify-between p-0 lg:px-5 lg:py-3">
+        {/* Intuitive Guided Top Bar (Desktop lg+ only — mobile uses floating minimal overlay!) */}
+        <div className="mb-2 hidden w-full max-w-5xl items-center justify-between gap-2 rounded-2xl border border-white/15 px-2 py-1.5 backdrop-blur-xl lg:flex" style={{ backgroundColor: 'rgba(10, 12, 16, 0.88)' }}>
           {/* Friendly 3-Step Flow */}
           <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
             {[
@@ -1275,24 +1276,24 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
           </div>
         </div>
 
-        {/* HERO CAMERA VIEWPORT + INBUILT RING LIGHT */}
+        {/* HERO CAMERA VIEWPORT (Edge-to-edge full screen on mobile · Framed monitor on desktop!) */}
         <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">
           <div
-            className="relative flex h-full items-center justify-center overflow-hidden rounded-[26px] bg-[#0b0d11] shadow-[0_30px_100px_rgba(0,0,0,0.8)] transition-all duration-300"
+            className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#0b0d11] transition-all duration-300 lg:w-auto lg:rounded-[26px] lg:shadow-[0_30px_100px_rgba(0,0,0,0.8)]"
             style={{
-              ...viewportAspectStyle,
+              ...(typeof window !== 'undefined' && window.innerWidth >= 1024 ? viewportAspectStyle : {}),
               border:
                 lightMode === 'ring'
-                  ? `${ringBorderWidth}px solid rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},0.98)`
+                  ? `${typeof window !== 'undefined' && window.innerWidth < 1024 ? 10 : ringBorderWidth}px solid rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},0.98)`
                   : lightMode === 'softbox'
                     ? `6px solid rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},0.95)`
-                    : '1px solid rgba(255,255,255,0.12)',
+                    : 'none',
               boxShadow:
                 lightMode === 'ring'
-                  ? `0 0 ${60 + lightIntensity * 1.4}px ${10 + Math.round(lightStrength * 22)}px rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},${Math.min(1, 0.5 + lightStrength * 0.48).toFixed(2)}), inset 0 0 28px rgba(0,0,0,0.45), 0 28px 80px rgba(0,0,0,0.45)`
+                  ? `0 0 ${60 + lightIntensity * 1.4}px ${10 + Math.round(lightStrength * 22)}px rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},${Math.min(1, 0.5 + lightStrength * 0.48).toFixed(2)}), inset 0 0 28px rgba(0,0,0,0.35)`
                   : lightMode === 'softbox'
-                    ? `0 0 80px rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},0.65), 0 28px 80px rgba(0,0,0,0.45)`
-                    : '0 30px 100px rgba(0,0,0,0.75)',
+                    ? `0 0 80px rgba(${lightRgb.r},${lightRgb.g},${lightRgb.b},0.65)`
+                    : 'none',
             }}
           >
             {/* Live Camera Video */}
@@ -1362,8 +1363,8 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
                   )}
                 </div>
 
-                {/* Simple 3-step guide */}
-                <div className="mt-5 grid w-full max-w-[290px] gap-1.5 text-left">
+                {/* Simple 3-step guide (Desktop only — mobile stays ultra-clean!) */}
+                <div className="mt-5 hidden w-full max-w-[290px] gap-1.5 text-left lg:grid">
                   {[
                     ['1', 'Add your script or PDF'],
                     ['2', 'Pick your role & rehearse with AI'],
@@ -1560,6 +1561,174 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
             )}
           </div>
 
+          {/* ─── MOBILE-ONLY TIKTOK / SNAPCHAT CAMERA OVERLAYS (< lg) ─── */}
+          {/* Top Floating Bar: Script Pill + Light + Mic */}
+          <div className="absolute inset-x-3 top-[max(0.9rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('script');
+                setDrawerOpen(true);
+              }}
+              className="flex max-w-[58%] items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3.5 py-2 text-left text-xs font-bold text-white shadow-lg backdrop-blur-xl active:scale-95"
+            >
+              <span className={`h-2 w-2 shrink-0 rounded-full ${parsedScript.characters.length > 0 ? 'bg-emerald-400' : 'bg-[#ff5c00]'}`} />
+              <span className="truncate">
+                {parsedScript.characters.length > 0 ? (projectTitle || 'Your Script') : '+ Add Script'}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLightMode((m) => (m === 'off' ? 'ring' : 'off'))}
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-bold shadow-lg backdrop-blur-xl active:scale-95 ${
+                  lightMode !== 'off'
+                    ? 'border-white bg-white text-black'
+                    : 'border-white/20 bg-black/55 text-white'
+                }`}
+              >
+                <Icon name="sun" className="h-3.5 w-3.5" />
+                <span>{lightMode !== 'off' ? 'Light On' : 'Light'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMicEnabled((v) => !v)}
+                aria-label={micEnabled ? 'Mute mic' : 'Unmute mic'}
+                className={`grid h-9 w-9 place-items-center rounded-full border shadow-lg backdrop-blur-xl active:scale-95 ${
+                  micEnabled
+                    ? 'border-white/20 bg-black/55 text-white'
+                    : 'border-red-400/60 bg-red-500/80 text-white'
+                }`}
+              >
+                <Icon name={micEnabled ? 'mic' : 'micOff'} className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Right-Side Vertical Labeled Rail (exact TikTok / Reels / Snapchat layout!) */}
+          <div className="absolute right-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-3.5 lg:hidden">
+            {[
+              {
+                label: 'Script',
+                icon: 'script',
+                active: drawerOpen && activeTab === 'script',
+                onClick: () => { setActiveTab('script'); setDrawerOpen(true); },
+              },
+              {
+                label: 'Rehearse',
+                icon: 'headphones',
+                active: drawerOpen && activeTab === 'rehearse',
+                onClick: () => { setActiveTab('rehearse'); setDrawerOpen(true); },
+              },
+              {
+                label: 'Book',
+                icon: 'sparkles',
+                active: drawerOpen && activeTab === 'book',
+                onClick: () => { setActiveTab('book'); setDrawerOpen(true); },
+              },
+              {
+                label: 'Flip',
+                icon: 'flip',
+                active: false,
+                onClick: () => setMirror((v) => !v),
+              },
+              {
+                label: 'More',
+                icon: 'sliders',
+                active: showMobileMore,
+                onClick: () => setShowMobileMore(true),
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.onClick}
+                className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
+              >
+                <span className={`grid h-11 w-11 place-items-center rounded-full border shadow-lg backdrop-blur-xl ${
+                  item.active
+                    ? 'border-[#ff5c00] bg-[#ff5c00] text-white'
+                    : 'border-white/20 bg-black/50 text-white'
+                }`}>
+                  <Icon name={item.icon} className="h-5 w-5" />
+                </span>
+                <span className="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                  {item.label}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {/* Bottom Iconic Shutter Bar (Takes · Big RECORD Circle · Prompt) */}
+          <div className="absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2.5 lg:hidden">
+            {isRecording && (
+              <div className="flex items-center gap-2 rounded-full bg-red-600/95 px-3.5 py-1 text-xs font-black tracking-wider text-white shadow-lg">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-white" />
+                <span className="font-mono">{formatDuration(recSeconds)}</span>
+              </div>
+            )}
+
+            <div className="flex w-full items-center justify-evenly px-6">
+              {/* Takes Gallery */}
+              <button
+                type="button"
+                onClick={() => { setActiveTab('takes'); setDrawerOpen(true); }}
+                className="flex w-16 flex-col items-center gap-1 active:scale-90 transition-transform"
+              >
+                <span className="relative grid h-12 w-12 place-items-center rounded-2xl border border-white/25 bg-black/55 text-white shadow-lg backdrop-blur-xl">
+                  <Icon name="film" className="h-5 w-5" />
+                  {takes.length > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-[#ff5c00] px-1 text-[10px] font-black text-white">
+                      {takes.length}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                  Takes
+                </span>
+              </button>
+
+              {/* Big Iconic Shutter Button */}
+              <button
+                type="button"
+                onClick={triggerRecord}
+                aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+                className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
+              >
+                <span className="grid h-[76px] w-[76px] place-items-center rounded-full border-[4px] border-white bg-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+                  <span className={`transition-all duration-200 ${
+                    isRecording
+                      ? 'h-7 w-7 rounded-lg bg-red-500 shadow-[0_0_24px_rgba(239,68,68,0.8)]'
+                      : 'h-[60px] w-[60px] rounded-full bg-[#ff5c00] shadow-[0_0_24px_rgba(255,92,0,0.65)]'
+                  }`} />
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                  {isRecording ? 'Stop' : 'Record'}
+                </span>
+              </button>
+
+              {/* Teleprompter Toggle */}
+              <button
+                type="button"
+                onClick={() => setPrompterVisible((v) => !v)}
+                className="flex w-16 flex-col items-center gap-1 active:scale-90 transition-transform"
+              >
+                <span className={`grid h-12 w-12 place-items-center rounded-2xl border shadow-lg backdrop-blur-xl ${
+                  prompterVisible
+                    ? 'border-[#ff5c00] bg-[#ff5c00] text-white'
+                    : 'border-white/25 bg-black/55 text-white'
+                }`}>
+                  <Icon name="script" className="h-5 w-5" />
+                </span>
+                <span className="text-[10px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+                  Prompt
+                </span>
+              </button>
+            </div>
+          </div>
+
           {/* RIVERSIDE-STYLE PARTNER AVATAR / LIVE REMOTE HUMAN READER TILE */}
           {showPartnerTile && (
             <div className="absolute bottom-3 right-2 z-20 hidden sm:block lg:right-4">
@@ -1584,8 +1753,8 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
           )}
         </div>
 
-        {/* FLOATING GLASS TRANSPORT BAR (VEED.io clarity + Riverside polish!) */}
-        <div className="relative z-40 mt-2.5 flex w-full max-w-full items-center justify-start gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-white/15 bg-[#111318]/95 px-2 py-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:mt-3 sm:w-auto sm:justify-center sm:gap-2 sm:overflow-visible sm:px-3 sm:py-2">
+        {/* FLOATING GLASS TRANSPORT BAR (Desktop lg+ only — mobile uses TikTok shutter bar!) */}
+        <div className="relative z-40 mt-3 hidden w-auto items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#111318]/95 px-3 py-2 shadow-[0_18px_50px_rgba(0,0,0,0.65)] backdrop-blur-xl lg:flex">
           {/* Mic + Live VU */}
           <button
             type="button"
@@ -1951,6 +2120,142 @@ export default function SelfTapeStudio({ studioConfig = {} }) {
           </div>
         </div>
       </main>
+
+      {/* MOBILE QUICK SETTINGS SHEET (clean labeled controls instead of mystery icons!) */}
+      {showMobileMore && (
+        <div className="fixed inset-0 z-[70] lg:hidden">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowMobileMore(false)} />
+          <div
+            className="st-sheet-up absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[28px] border-t border-white/15 px-5 pb-8 pt-3 shadow-[0_-24px_64px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+            style={{ backgroundColor: 'rgba(14, 16, 21, 0.98)' }}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-black text-white">Camera &amp; Studio Settings</h3>
+              <button
+                type="button"
+                onClick={() => setShowMobileMore(false)}
+                className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-white"
+              >
+                Done
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {/* Soft Light Brightness */}
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span>Screen Light &amp; Face Brighten</span>
+                  <span className="font-mono text-amber-200">{lightMode === 'off' ? 'Off' : `${lightIntensity}%`}</span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {RING_LIGHT_PRESETS.map((lp) => (
+                    <button
+                      key={lp.id}
+                      type="button"
+                      onClick={() => setLightMode(lp.id)}
+                      className={`rounded-xl py-2 text-[11px] font-bold ${
+                        lightMode === lp.id ? 'bg-white text-black' : 'bg-white/[0.06] text-white/70'
+                      }`}
+                    >
+                      {lp.label}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="range"
+                  min="15"
+                  max="100"
+                  value={lightIntensity}
+                  onChange={(e) => setLightIntensity(Number(e.target.value))}
+                  className="w-full accent-white"
+                />
+              </div>
+
+              {/* Quality & Audio */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
+                  <p className="text-[11px] font-bold text-white/70">Video Quality</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {RESOLUTION_PRESETS.slice(1).map((rp) => (
+                      <button
+                        key={rp.id}
+                        type="button"
+                        onClick={() => setResId(rp.id)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                          resId === rp.id ? 'bg-[#ff5c00] text-white' : 'bg-white/[0.06] text-white/70'
+                        }`}
+                      >
+                        {rp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 space-y-2">
+                  <p className="text-[11px] font-bold text-white/70">Clean Audio</p>
+                  <button
+                    type="button"
+                    onClick={() => setMagicAudioMode((m) => (m === 'off' ? 'studio' : 'off'))}
+                    className={`w-full rounded-xl py-2 text-xs font-bold ${
+                      magicAudioMode !== 'off' ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40' : 'bg-white/[0.06] text-white/70'
+                    }`}
+                  >
+                    {magicAudioMode !== 'off' ? 'Noise Filter ON' : 'Noise Filter OFF'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Simple toggles */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowGuides((v) => !v)}
+                  className={`rounded-2xl border py-3 text-xs font-bold ${
+                    showGuides ? 'border-[#ff5c00]/50 bg-[#ff5c00]/20 text-orange-100' : 'border-white/10 bg-white/[0.04] text-white/75'
+                  }`}
+                >
+                  Eyeline Grid: {showGuides ? 'On' : 'Off'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowSlateCard((v) => !v); setShowMobileMore(false); }}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
+                >
+                  Audition Slate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMobileMore(false);
+                    if (!liveRoomCode) setLiveRoomCode(createRoomCode());
+                    setShowLiveModal(true);
+                  }}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
+                >
+                  Invite Live Reader
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCamEnabled((v) => !v)}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] py-3 text-xs font-bold text-white/85"
+                >
+                  Camera: {camEnabled ? 'On' : 'Off'}
+                </button>
+              </div>
+
+              {onOpenEditor && (
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileMore(false); onOpenEditor(); }}
+                  className="w-full rounded-2xl border border-white/15 bg-white/[0.08] py-3 text-xs font-bold text-white"
+                >
+                  Switch to Promo Reel Editor →
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MOBILE SHEET BACKDROP (< lg) */}
       {drawerOpen && (
