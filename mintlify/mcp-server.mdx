@@ -13,6 +13,17 @@ https://muvidb.com/api/mcp
 
 Authentication uses **OAuth 2.1 / Bearer Token** (`https://muvidb.com/.well-known/oauth-protected-resource`).
 
+## OAuth discovery
+
+MCP hosts such as Claude and ChatGPT discover and register with MuviDB automatically:
+
+- Protected resource metadata: `https://muvidb.com/.well-known/oauth-protected-resource`
+- Authorization server metadata: `https://muvidb.com/.well-known/oauth-authorization-server` (also served at `/.well-known/openid-configuration`)
+- Dynamic client registration: `POST https://muvidb.com/api/oauth/register`
+- Token endpoint: `POST https://muvidb.com/api/oauth/token`
+
+Authorization uses the authorization code grant with PKCE (`S256`) and the `mcp:tools` scope. The registration and token endpoints accept JSON or `application/x-www-form-urlencoded` bodies. If a client registers without `redirect_uris`, MuviDB defaults to the ChatGPT and Claude callback URLs.
+
 ## Available Tools
 
 - `search_films` — Search African films & series by title, year, genre, or country
@@ -23,3 +34,5 @@ Authentication uses **OAuth 2.1 / Bearer Token** (`https://muvidb.com/.well-know
 - `get_person_filmography` — Full verified filmography for any person
 - `get_awards_and_nominations` — AMVCA, AMAA, AFRIFF, and festival honors
 - `get_box_office_rankings` — Theatrical box office charts
+
+All tools are read-only. Each tool declares the MCP annotations `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` and `openWorldHint: false`. MCP hosts can use these hints to treat every MuviDB tool call as a safe lookup.
