@@ -2,8 +2,8 @@ name: YouTube Upload Notification Maintenance
 
 on:
   schedule:
-    # Renew expiring WebSub leases once daily, away from the top of the hour.
-    - cron: '17 4 * * *'
+    # Renew expiring WebSub leases twice daily directly (avoids Cloudflare 403 & Vercel 60s timeout).
+    - cron: '17 4,16 * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -13,6 +13,7 @@ on:
         type: choice
         options:
           - renew
+          - force-renew
 
 concurrency:
   group: youtube-upload-notification-maintenance
@@ -25,34 +26,36 @@ jobs:
   maintain-youtube-notifications:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      BASE_URL: https://muvidb.com
-      CRON_SECRET: ${{ secrets.CRON_SECRET }}
 
     steps:
-      - name: Verify maintenance secret
-        shell: bash
-        run: |
-          if [ -z "$CRON_SECRET" ]; then
-            echo "::error::CRON_SECRET is missing from GitHub Actions secrets."
-            exit 1
-          fi
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
-      - name: Renew WebSub subscriptions
-        shell: bash
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci --omit=dev --ignore-scripts || npm install --omit=dev
+
+      - name: Renew WebSub subscriptions directly
         run: |
-          response="$(curl --silent --show-error --fail-with-body \
-            --retry 2 --retry-delay 2 --retry-all-errors --max-time 240 \
-            -H "x-cron-secret: $CRON_SECRET" \
-            "$BASE_URL/api/automation?action=youtube-websub-renew")"
-          echo "$response" | jq .
-          failed="$(echo "$response" | jq -r '.failed // 0')"
-          total="$(echo "$response" | jq -r '.channels // 0')"
-          if [ "$failed" -gt 0 ]; then
-            if [ "$failed" -ge "$total" ] && [ "$total" -gt 0 ]; then
-              echo "::error::All $failed YouTube WebSub subscription requests failed."
-              exit 1
-            else
-              echo "::warning::$failed out of $total YouTube WebSub subscription request(s) failed."
-            fi
+          if [ "${{ github.event.inputs.task }}" = "force-renew" ]; then
+            npx tsx scripts/renew-youtube-websub.ts --force
+          else
+            npx tsx scripts/renew-youtube-websub.ts
           fi
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY || secrets.YOUTUBE_API_KEY }}
+          VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY || secrets.YOUTUBE_API_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          YOUTUBE_WEBSUB_SECRET: ${{ secrets.YOUTUBE_WEBSUB_SECRET }}
+          YOUTUBE_WEBSUB_CALLBACK_TOKEN: ${{ secrets.YOUTUBE_WEBSUB_CALLBACK_TOKEN }}
+          VITE_PUBLIC_SITE_URL: https://muvidb.com

@@ -335,7 +335,10 @@ async function handleVerification(req: VercelRequest, res: VercelResponse) {
 }
 
 export async function youtubeWebSubHandler(req: VercelRequest, res: VercelResponse) {
-  if (!callbackTokenIsValid(req)) return res.status(401).json({ error: 'Invalid YouTube callback token' });
+  if (!callbackTokenIsValid(req)) {
+    console.warn(`[youtube_websub] Rejected ${req.method} callback: invalid token`);
+    return res.status(401).json({ error: 'Invalid YouTube callback token' });
+  }
 
   if (req.method === 'GET') return handleVerification(req, res);
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -347,11 +350,16 @@ export async function youtubeWebSubHandler(req: VercelRequest, res: VercelRespon
   const signature = String(req.headers['x-hub-signature'] || '');
   const isValidSignature = secrets.some((sec) => verifyWebSubSignature(rawBody, signature, sec));
   if (!isValidSignature) {
+    const algo = signature.includes('=') ? signature.slice(0, signature.indexOf('=')) : 'missing';
+    console.warn(`[youtube_websub] Signature mismatch (algo=${algo}, bytes=${rawBody.length})`);
     return res.status(202).json({ accepted: false, reason: 'invalid_signature' });
   }
 
   const entries = parseYouTubeAtomFeed(rawBody.toString('utf8'));
   const result = await processYouTubeWebSubEntries(entries);
+  console.log(
+    `[youtube_websub] Processed push received=${result.received} notified=${result.notified} skipped=${result.skipped}`,
+  );
   return res.status(200).json({ accepted: true, ...result });
 }
 
