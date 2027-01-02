@@ -9,9 +9,21 @@ Every actor, director, writer, producer, and crew member credited in a film or s
 
 ## `/talents` — Bookable Industry Talents
 
-When a professional claims their profile or applies for a verified **Pro Talent** listing, they appear in `/talents` with:
+A person appears in `/talents` when their profile has been claimed and is complete: it has a photo, bio, department, nationality, birthplace, at least one social link, and at least one credit.
 
-- Availability status (`Available`, `Booked`, `On Set`)
-- Primary craft, skills, and union/guild affiliations
-- Direct representation / booking contacts
-- Showreels and portfolio links
+Profile owners can opt out of `/talents`. Opting out hides the profile from `/talents` only; the `/people` page and credits are unaffected.
+
+## Querying talents
+
+```bash
+curl "https://muvidb.com/api/marketplace?resource=talents&department=acting&location=Lagos"
+```
+
+The response is an object with a `talents` array and an `isAuthenticated` flag. Filters: `q`, `department`, `location`, and `availability`.
+
+Without a signed-in session token, each talent includes `name`, `slug`, `photo_url`, `bio`, `known_for_department`, `nationality`, `birthplace`, and `film_count`. With a token (`Authorization: Bearer <token>`), each talent also includes:
+
+- `casting_profile`: playing age, location, languages, skills, experience level, and `availability_status` (`Available for Bookings`, `Available with Notice`, `Currently on Production`)
+- `representation`: agency and guilds
+
+The `availability` filter only applies to signed-in requests.

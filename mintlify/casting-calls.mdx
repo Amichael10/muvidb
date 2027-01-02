@@ -6,7 +6,23 @@ description: "Browse and query open casting calls and crew opportunities on Muvi
 ## Fetching Open Opportunities
 
 ```bash
-curl "https://muvidb.com/api/marketplace?resource=opportunities&limit=20"
+curl "https://muvidb.com/api/marketplace?resource=opportunities&discipline=acting&city=Lagos&limit=20"
 ```
 
-Each opportunity includes `title`, `role_type` (`acting`, `crew`, `writing`, etc.), `location`, `compensation`, `deadline`, and `company` details.
+The response is an object with an `opportunities` array. Only published, approved opportunities are returned, newest first.
+
+Each opportunity includes `title`, `slug`, `discipline` (`acting`, `crew`, `mixed`, `training`, `grant`, `festival`), `category` (for example `casting_call`, `crew_job`, `voice_over`), `country`, `city`, `compensation_type` (`paid`, `unpaid`, `stipend`, `undisclosed`), `compensation_min`, `compensation_max`, `currency`, `application_deadline`, `company`, `poster_url` (casting poster or flyer image URL, or `null`), and its open `roles`.
+
+## Filters
+
+| Parameter | Description |
+| --- | --- |
+| `q` | Full-text search. |
+| `discipline` | Exact match on `discipline`. |
+| `category` | Exact match on `category`. |
+| `country` | Partial, case-insensitive match. |
+| `city` | Partial, case-insensitive match. |
+| `paid_only` | `true` or `1` returns only `compensation_type=paid`. |
+| `limit` | Defaults to 24, maximum 60. |
+
+To fetch a single opportunity, use `resource=opportunity&slug=<slug>`.

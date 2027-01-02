@@ -135,10 +135,11 @@
             "name": "resource",
             "in": "query",
             "required": true,
-            "schema": { "type": "string", "enum": ["talents", "opportunities", "equipment"] }
+            "schema": { "type": "string", "enum": ["talents", "opportunities", "opportunity", "equipment", "equipment_detail"] }
           },
           { "name": "q", "in": "query", "schema": { "type": "string" } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 24 } }
+          { "name": "slug", "in": "query", "description": "Required for opportunity and equipment_detail.", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 24, "maximum": 60 } }
         ],
         "responses": {
           "200": { "description": "Marketplace resource list" }

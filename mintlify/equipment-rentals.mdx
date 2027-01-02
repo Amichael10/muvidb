@@ -6,7 +6,20 @@ description: "Query camera, lighting, audio, and studio rentals on the MuviDB Ma
 ## Listing Available Gear
 
 ```bash
-curl "https://muvidb.com/api/marketplace?resource=equipment&limit=20"
+curl "https://muvidb.com/api/marketplace?resource=equipment&category=camera&city=Lagos&limit=20"
 ```
 
-Listings include daily/weekly rental rates, currency, city/location, owner/company verification, and direct enquiry support.
+The response is an object with an `equipment` array. Only published, approved listings are returned, newest first.
+
+Listings include `daily_rate_minor` and `weekly_rate_minor` (amounts in minor currency units, for example kobo), `currency`, `country`, `city`, `vendor_name`, `is_verified`, and pickup, delivery and operator options.
+
+## Filters
+
+| Parameter | Description |
+| --- | --- |
+| `q` | Full-text search. |
+| `category` | `camera`, `lens`, `lighting`, `audio_sound`, `drone`, `gimbal_grip`, `power_generator`, `monitor_recorder`, `editing_workstation`, `studio_location`, `vehicle`, `props_costume`, or `other`. |
+| `city` | Partial, case-insensitive match. |
+| `limit` | Defaults to 24, maximum 60. |
+
+To fetch a single listing, use `resource=equipment_detail&slug=<slug>`.
